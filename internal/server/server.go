@@ -8,8 +8,11 @@ import (
 	"embed"
 	"encoding/hex"
 	"encoding/json"
+	"github.com/johnny4091-allstar/aurora-media-server/internal/dlna"
+	"github.com/johnny4091-allstar/aurora-media-server/internal/meta"
 	"io/fs"
 	"log"
+	"mime"
 	"net/http"
 	"path/filepath"
 	"strconv"
@@ -32,7 +35,10 @@ type Server struct {
 	TC      *transcode.Manager
 	Upd     *updater.Updater
 	Restart func() // called after a successful update is applied
+	TMDB    *meta.TMDB
+	DLNA    *dlna.Server
 
+	limiter  limiter
 	scanMu   sync.Mutex
 	scanning map[int64]bool
 }
@@ -46,6 +52,8 @@ type user struct {
 	Name  string `json:"name"`
 	Admin bool   `json:"admin"`
 }
+
+func init() { mime.AddExtensionType(".webmanifest", "application/manifest+json") }
 
 func New(cfg *config.Config, db *sql.DB, sc *scanner.Scanner, tc *transcode.Manager, upd *updater.Updater) *Server {
 	return &Server{Cfg: cfg, DB: db, Scan: sc, TC: tc, Upd: upd, scanning: map[int64]bool{}}
@@ -81,7 +89,9 @@ func (s *Server) Handler() http.Handler {
 	mux.Handle("GET /api/media/{id}/subtitle/{n}", s.authOrToken(s.serveSub))
 	mux.Handle("GET /api/media/{id}/thumb", s.authOrToken(s.thumb))
 	pub("OPTIONS /api/media/{id}/{rest...}", preflight)
+	mux.Handle("GET /api/media/{id}/embsub/{n}", s.authOrToken(s.embSub))
 	usr("GET /api/media/{id}/subtitles", s.listSubs)
+	usr("GET /api/media/{id}/streams", s.streams)
 	usr("GET /api/media/{id}/cast", s.castInfo)
 	usr("GET /api/media/{id}/next", s.nextEpisode)
 	adm("GET /api/stats", s.stats)
@@ -95,8 +105,21 @@ func (s *Server) Handler() http.Handler {
 	adm("GET /api/update/check", s.updateCheck)
 	adm("POST /api/update/apply", s.updateApply)
 
+	adm("GET /api/match/search", s.matchSearch)
+	adm("POST /api/media/{id}/match", s.applyMatch)
+	adm("GET /api/encoders", s.listEncoders)
+	adm("POST /api/encoders/test", s.testEncoder)
+	if s.DLNA != nil {
+		s.DLNA.Register(mux, s.thumb)
+	}
 	sub, _ := fs.Sub(webFS, "web")
-	mux.Handle("/", http.FileServer(http.FS(sub)))
+	static := http.FileServer(http.FS(sub))
+	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/sw.js" || r.URL.Path == "/" || r.URL.Path == "/index.html" {
+			w.Header().Set("Cache-Control", "no-cache") // always revalidate the shell and service worker
+		}
+		static.ServeHTTP(w, r)
+	})
 	return mux
 }
 

@@ -2,8 +2,10 @@ package server
 
 import (
 	"context"
+	"net"
 	"net/http"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/johnny4091-allstar/aurora-media-server/internal/version"
@@ -87,14 +89,21 @@ func (s *Server) login(w http.ResponseWriter, r *http.Request) {
 		fail(w, 400, "bad request")
 		return
 	}
+	ip, _, _ := net.SplitHostPort(r.RemoteAddr)
+	if !s.limiter.allow(ip) {
+		fail(w, 429, "too many failed attempts — try again in 15 minutes")
+		return
+	}
 	var u user
 	var hash string
 	var adm int
 	err := s.DB.QueryRow(`SELECT id,name,hash,admin FROM users WHERE name=?`, strings.TrimSpace(c.Name)).Scan(&u.ID, &u.Name, &hash, &adm)
 	if err != nil || bcrypt.CompareHashAndPassword([]byte(hash), []byte(c.Password)) != nil {
+		s.limiter.fail(ip)
 		fail(w, 401, "wrong name or password")
 		return
 	}
+	s.limiter.reset(ip)
 	u.Admin = adm == 1
 	tok := randToken()
 	exp := time.Now().Add(30 * 24 * time.Hour)
@@ -140,4 +149,42 @@ func (s *Server) changePassword(w http.ResponseWriter, r *http.Request) {
 	nh, _ := bcrypt.GenerateFromPassword([]byte(b.New), bcrypt.DefaultCost)
 	s.DB.Exec(`UPDATE users SET hash=? WHERE id=?`, string(nh), u.ID)
 	writeJSON(w, 200, map[string]bool{"ok": true})
+}
+
+// limiter blocks an IP after 10 failed logins within 15 minutes.
+type limiter struct {
+	mu sync.Mutex
+	m  map[string][]time.Time
+}
+
+func (l *limiter) recent(ip string) []time.Time {
+	var keep []time.Time
+	for _, t := range l.m[ip] {
+		if time.Since(t) < 15*time.Minute {
+			keep = append(keep, t)
+		}
+	}
+	l.m[ip] = keep
+	return keep
+}
+func (l *limiter) allow(ip string) bool {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if l.m == nil {
+		l.m = map[string][]time.Time{}
+	}
+	return len(l.recent(ip)) < 10
+}
+func (l *limiter) fail(ip string) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if l.m == nil {
+		l.m = map[string][]time.Time{}
+	}
+	l.m[ip] = append(l.recent(ip), time.Now())
+}
+func (l *limiter) reset(ip string) {
+	l.mu.Lock()
+	delete(l.m, ip)
+	l.mu.Unlock()
 }

@@ -1,0 +1,100 @@
+package server
+
+import (
+	"context"
+	"net/http"
+	"os/exec"
+	"strings"
+	"time"
+)
+
+func (s *Server) matchSearch(w http.ResponseWriter, r *http.Request) {
+	q := strings.TrimSpace(r.URL.Query().Get("q"))
+	if q == "" {
+		fail(w, 400, "query required")
+		return
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), 15*time.Second)
+	defer cancel()
+	res, err := s.TMDB.Search(ctx, r.URL.Query().Get("kind"), q)
+	if err != nil {
+		fail(w, 502, err.Error())
+		return
+	}
+	writeJSON(w, 200, res)
+}
+
+// applyMatch stores a chosen TMDb result on one item, or on every episode of its show.
+func (s *Server) applyMatch(w http.ResponseWriter, r *http.Request) {
+	var b struct {
+		Title    string `json:"title"`
+		Year     int    `json:"year"`
+		Overview string `json:"overview"`
+		Poster   string `json:"poster"`
+		Scope    string `json:"scope"` // "show" applies overview+poster to all episodes
+	}
+	if !readJSON(r, &b) {
+		fail(w, 400, "bad request")
+		return
+	}
+	id := pathID(r)
+	var kind, show string
+	if s.DB.QueryRow(`SELECT kind,COALESCE(show,'') FROM media WHERE id=?`, id).Scan(&kind, &show) != nil {
+		fail(w, 404, "not found")
+		return
+	}
+	if kind == "show" && b.Scope == "show" && show != "" {
+		s.DB.Exec(`UPDATE media SET overview=?,poster=? WHERE kind='show' AND show=?`, b.Overview, b.Poster, show)
+	} else if kind == "movie" && strings.TrimSpace(b.Title) != "" {
+		s.DB.Exec(`UPDATE media SET title=?,year=?,overview=?,poster=? WHERE id=?`, strings.TrimSpace(b.Title), nz(b.Year), b.Overview, b.Poster, id)
+	} else {
+		s.DB.Exec(`UPDATE media SET overview=?,poster=? WHERE id=?`, b.Overview, b.Poster, id)
+	}
+	writeJSON(w, 200, map[string]bool{"ok": true})
+}
+
+func nz(n int) any {
+	if n == 0 {
+		return nil
+	}
+	return n
+}
+
+var hwEncoders = []string{"h264_nvenc", "h264_qsv", "h264_amf", "h264_videotoolbox"}
+
+// listEncoders reports which hardware H.264 encoders this ffmpeg build contains.
+func (s *Server) listEncoders(w http.ResponseWriter, r *http.Request) {
+	out := []string{}
+	if bin := s.ffmpeg(); bin != "" {
+		b, _ := exec.Command(bin, "-hide_banner", "-encoders").Output()
+		for _, e := range hwEncoders {
+			if strings.Contains(string(b), e) {
+				out = append(out, e)
+			}
+		}
+	}
+	writeJSON(w, 200, out)
+}
+
+// testEncoder tries a 5-frame encode: being compiled in does not prove the GPU supports it.
+func (s *Server) testEncoder(w http.ResponseWriter, r *http.Request) {
+	var b struct{ Encoder string }
+	ok := false
+	for _, e := range hwEncoders {
+		if readJSON(r, &b) && b.Encoder == e {
+			ok = true
+		}
+	}
+	if !ok || s.ffmpeg() == "" {
+		fail(w, 400, "unknown encoder or ffmpeg missing")
+		return
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), 20*time.Second)
+	defer cancel()
+	out, err := exec.CommandContext(ctx, s.ffmpeg(), "-hide_banner", "-loglevel", "error", "-f", "lavfi", "-i", "testsrc=size=640x360:rate=15", "-frames:v", "10", "-pix_fmt", "yuv420p", "-c:v", b.Encoder, "-f", "null", "-").CombinedOutput()
+	if err != nil {
+		writeJSON(w, 200, map[string]any{"ok": false, "error": strings.TrimSpace(string(out))})
+		return
+	}
+	writeJSON(w, 200, map[string]any{"ok": true})
+}

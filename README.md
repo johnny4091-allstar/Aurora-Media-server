@@ -8,9 +8,13 @@ A self-hosted media server for Windows (single `aurora.exe`, also runs on Linux/
 - **Player**: custom controls, keyboard shortcuts (Space/K, ←→ 5s, J/L 10s, ↑↓ volume, M, F, C subtitles, N next, 0-9 jump, Esc), speed, resume, auto-play next episode, subtitle picker, compatibility-mode toggle
 - **Music**: albums, queue/shuffle bar that keeps playing while you browse, media-key support
 - **Thumbnails** generated with ffmpeg for libraries without TMDb posters
-- **Chromecast** (see below)
+- **Chromecast** (see below) and **DLNA/UPnP** for smart TVs, consoles and VLC
+- **Installable app (PWA)** for phones/PCs, offline app shell, and D-pad/arrow-key navigation for TV browsers
+- **Fix match**: admins can search TMDb and correct a wrong title/poster/summary
+- **Security**: bcrypt passwords, login lockout after 10 failures/15 min, signed stream URLs, optional real TLS certificate
 - **Direct play** with seeking, **automatic HLS transcoding** (ffmpeg) for formats browsers can't play (MKV, HEVC, AVI…)
-- **Subtitles**: sidecar `.srt`/`.vtt` files
+- **Tracks**: audio-track switching (remembers your language), embedded subtitles extracted to WebVTT on demand and cached, sidecar `.srt`/`.vtt`, image subtitles (PGS/DVD) burned in via transcode
+- **Smart playback**: ffprobe decides direct play vs HLS from the actual codecs; H.264 is remuxed (no re-encode) when only the container or audio is the problem; optional hardware encoders (NVENC/QSV/AMF) with a built-in test button
 - **Multi-user** accounts (bcrypt), admin/non-admin roles, per-user progress
 - **Metadata** (posters, summaries) from TMDb when you add an API key
 - **Self-updater**: checks GitHub Releases, verifies SHA-256, swaps the binary and restarts (manual button or automatic)
@@ -22,6 +26,15 @@ Click the cast icon in the top bar (Chrome/Edge). The video moves to the TV and 
 - Chrome only enables casting on `localhost` or **HTTPS**. Aurora also serves a self-signed HTTPS site on port **8920** (change/disable in Admin → Settings); from another PC use `https://<server>:8920` and accept the certificate warning once. A "🔒 Cast" button appears when you're on plain http.
 - Open TCP 8096 in Windows Firewall (the installer does this).
 - Limitations: the browser loads Google's `cast_sender.js`, so the *browser* needs internet; the page must stay open while casting (it is the remote); HLS transcodes are seekable only up to what ffmpeg has produced so far.
+
+## DLNA / UPnP
+Enable it in Admin → Settings → Network. The server then shows up as a source on TVs/consoles (Samsung, LG, Sony, Xbox, VLC → Local Network) with Movies / TV Shows / Music folders. Each title offers the original file plus a live H.264/AAC transcode for TVs that can't play it. DLNA has **no login**, so it is off by default and only answers private-network addresses. Discovery uses UDP 1900 (the installer opens it).
+
+## Install as an app / TV browsers
+Open Aurora over HTTPS (`https://<server>:8920`, or your own certificate in Settings) and use the browser's *Install* / *Add to Home screen*. On TV browsers, arrow keys + Enter navigate, Backspace goes back.
+
+## Remote access
+Aurora is meant for your LAN. To reach it from outside, prefer a private tunnel (Tailscale/WireGuard) or put a reverse proxy with a real certificate in front of it, and set the certificate paths in Settings. Do not simply forward port 8096.
 
 ## Run
 ```
@@ -41,5 +54,9 @@ go run ./cmd/aurora -data ./.data
 GOOS=windows GOARCH=amd64 go build ./cmd/aurora
 ```
 
-## Not yet built (roadmap)
-DLNA, server-side casting without a browser, per-user library permissions, subtitle extraction from MKV, hardware transcoding, music playlists/queue, HTTPS, remote-access helper, system-tray app, a real signed-release key for the updater (currently integrity = SHA-256 over HTTPS from your repo).
+## Known limits / not yet built
+- Native TV apps (Roku, Android TV, Apple TV, Samsung/LG stores) - use the browser, Chromecast or DLNA instead
+- Burn-in of image subtitles is implemented and unit-tested at the command level but has not been run against a real PGS file
+- Chromecast and DLNA have been tested against mocks/unit tests, not real devices
+- Seeking in a live HLS transcode is limited to what ffmpeg has produced; no multi-bitrate adaptive streaming
+- Per-user library permissions, parental controls, music playlists, system-tray app, update signing (integrity is SHA-256 over HTTPS from your repo)

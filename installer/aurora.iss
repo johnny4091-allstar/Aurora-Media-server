@@ -20,3 +20,4 @@ Filename: "http://localhost:8096"; Flags: shellexec postinstall skipifsilent; De
 [UninstallRun]
 Filename: "{app}\aurora.exe"; Parameters: "-service uninstall"; Flags: runhidden
 Filename: "netsh"; Parameters: "advfirewall firewall delete rule name=""Aurora Media Server"""; Flags: runhidden
+Filename: "netsh"; Parameters: "advfirewall firewall delete rule name=""Aurora DLNA discovery"""; Flags: runhidden

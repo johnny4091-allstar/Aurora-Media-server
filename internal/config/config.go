@@ -21,6 +21,12 @@ type Config struct {
 	ScanMinutes  int    `json:"scanMinutes"` // periodic rescan interval, 0 = off
 	HTTPSPort    int    `json:"httpsPort"`
 	StreamSecret string `json:"streamSecret"`
+	HWEncoder    string `json:"hwEncoder"`
+	DLNAEnabled  bool   `json:"dlnaEnabled"`
+	DLNAName     string `json:"dlnaName"`
+	DLNAUUID     string `json:"dlnaUuid"`
+	TLSCert      string `json:"tlsCert"`
+	TLSKey       string `json:"tlsKey"`
 	DataDir      string `json:"-"`
 	mu           sync.Mutex
 }
@@ -59,6 +65,17 @@ func Load(dataDir string) (*Config, error) {
 		b := make([]byte, 32)
 		rand.Read(b)
 		c.StreamSecret = hex.EncodeToString(b)
+	}
+	if c.DLNAUUID == "" {
+		b := make([]byte, 16)
+		rand.Read(b)
+		b[6], b[8] = b[6]&0x0f|0x40, b[8]&0x3f|0x80
+		h := hex.EncodeToString(b)
+		c.DLNAUUID = h[:8] + "-" + h[8:12] + "-" + h[12:16] + "-" + h[16:20] + "-" + h[20:]
+	}
+	if c.DLNAName == "" {
+		host, _ := os.Hostname()
+		c.DLNAName = "Aurora on " + host
 	}
 	return c, c.Save()
 }

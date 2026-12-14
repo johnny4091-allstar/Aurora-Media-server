@@ -2,7 +2,10 @@ package server_test
 
 import (
 	"bytes"
+	"database/sql"
 	"encoding/json"
+	"github.com/johnny4091-allstar/aurora-media-server/internal/dlna"
+	"github.com/johnny4091-allstar/aurora-media-server/internal/meta"
 	"io"
 	"net/http"
 	"net/http/cookiejar"
@@ -23,6 +26,8 @@ import (
 
 type env struct {
 	t   *testing.T
+	db  *sql.DB
+	tm  *meta.TMDB
 	ts  *httptest.Server
 	c   *http.Client
 	lib string
@@ -38,10 +43,14 @@ func setup(t *testing.T) *env {
 	ff := func() string { return transcode.Find("", "ffmpeg") }
 	s := server.New(cfg, d, &scanner.Scanner{DB: d, FFprobePath: func() string { return transcode.Find("", "ffprobe") }},
 		transcode.New(filepath.Join(data, "tc"), ff), updater.New("o/r"))
+	tm := meta.New(func() string { return "k" })
+	s.TMDB = tm
+	s.DLNA = &dlna.Server{DB: d, Enabled: func() bool { return true }, Name: func() string { return "Test" }, UUID: "u-u-i-d", Version: "1", Port: func() int { return 8096 },
+		FFmpeg: ff, VideoArgs: func() []string { return transcode.EncoderArgs("") }}
 	ts := httptest.NewServer(s.Handler())
 	t.Cleanup(ts.Close)
 	jar, _ := cookiejar.New(nil)
-	return &env{t, ts, &http.Client{Jar: jar}, lib}
+	return &env{t, d, tm, ts, &http.Client{Jar: jar}, lib}
 }
 
 func (e *env) do(method, path string, body any, out any) int {
@@ -276,5 +285,222 @@ func TestCastTokenAccess(t *testing.T) {
 	r, _ = e.c.Get(e.ts.URL + "/api/media/" + itoa(ids[2020]) + "/thumb")
 	if b, _ := io.ReadAll(r.Body); r.StatusCode != 200 || len(b) < 100 {
 		t.Fatalf("thumb: %d len=%d", r.StatusCode, len(b))
+	}
+}
+
+func mkFile(t *testing.T, args ...string) {
+	t.Helper()
+	if out, err := exec.Command("ffmpeg", append([]string{"-y", "-loglevel", "error"}, args...)...).CombinedOutput(); err != nil {
+		t.Fatalf("ffmpeg: %v\n%s", err, out)
+	}
+}
+
+func waitItems(e *env, n int) []struct {
+	ID    int64
+	Title string
+	Kind  string
+} {
+	var items []struct {
+		ID    int64
+		Title string
+		Kind  string
+	}
+	for i := 0; i < 80 && len(items) < n; i++ {
+		e.do("GET", "/api/media", nil, &items)
+		exec.Command("sleep", "0.1").Run()
+	}
+	return items
+}
+
+func TestEmbeddedTracks(t *testing.T) {
+	if _, err := exec.LookPath("ffmpeg"); err != nil {
+		t.Skip("ffmpeg not installed")
+	}
+	e := setup(t)
+	e.do("POST", "/api/setup", map[string]string{"name": "admin", "password": "secret123"}, nil)
+	srt := filepath.Join(e.lib, "s.srt")
+	os.WriteFile(srt, []byte("1\n00:00:00,500 --> 00:00:01,500\nEmbedded hello\n"), 0o644)
+	mkFile(t, "-f", "lavfi", "-i", "testsrc=size=160x120:rate=10:duration=3", "-f", "lavfi", "-i", "sine=frequency=300:duration=3", "-f", "lavfi", "-i", "sine=frequency=900:duration=3", "-i", srt,
+		"-map", "0:v", "-map", "1:a", "-map", "2:a", "-map", "3:s", "-c:v", "libx264", "-pix_fmt", "yuv420p", "-c:a", "aac", "-c:s", "srt",
+		"-metadata:s:a:0", "language=eng", "-metadata:s:a:1", "language=spa", "-metadata:s:s:0", "language=fre", filepath.Join(e.lib, "Multi (2020).mkv"))
+	mkFile(t, "-f", "lavfi", "-i", "testsrc=size=160x120:rate=10:duration=3", "-f", "lavfi", "-i", "sine=duration=3", "-c:v", "libx264", "-pix_fmt", "yuv420p", "-c:a", "aac", filepath.Join(e.lib, "Plain (2021).mp4"))
+	e.do("POST", "/api/libraries", map[string]string{"name": "M", "kind": "movie", "path": e.lib}, nil)
+	items := waitItems(e, 2)
+	ids := map[string]int64{}
+	for _, it := range items {
+		ids[it.Title] = it.ID
+	}
+	var st struct {
+		Audio []struct {
+			Index int
+			Label string
+			Lang  string
+		}
+		Subs []struct {
+			ID, Label, URL string
+			Burn           int
+		}
+		Video struct{ DirectPlayable bool }
+	}
+	e.do("GET", "/api/media/"+itoa(ids["Multi"])+"/streams", nil, &st)
+	if len(st.Audio) != 2 || st.Audio[1].Lang != "spa" || !strings.Contains(st.Audio[1].Label, "Spanish") {
+		t.Fatalf("audio tracks: %+v", st.Audio)
+	}
+	if len(st.Subs) != 1 || st.Subs[0].URL == "" || st.Subs[0].Burn != -1 || !strings.Contains(st.Subs[0].Label, "French") || st.Video.DirectPlayable {
+		t.Fatalf("subs/video: %+v", st)
+	}
+	resp, _ := e.c.Get(e.ts.URL + st.Subs[0].URL)
+	b, _ := io.ReadAll(resp.Body)
+	if resp.StatusCode != 200 || !strings.HasPrefix(string(b), "WEBVTT") || !strings.Contains(string(b), "Embedded hello") {
+		t.Fatalf("embedded sub vtt: %d %q", resp.StatusCode, b)
+	}
+	// Direct-play decision now uses codecs: plain h264/aac mp4 plays directly, mkv does not.
+	var pi struct {
+		Direct bool
+		URL    string
+	}
+	e.do("GET", "/api/media/"+itoa(ids["Plain"])+"/play", nil, &pi)
+	if !pi.Direct {
+		t.Fatalf("mp4 h264/aac should direct play: %+v", pi)
+	}
+	e.do("GET", "/api/media/"+itoa(ids["Plain"])+"/play?a=1", nil, &pi)
+	if pi.Direct || !strings.Contains(pi.URL, "a=1") {
+		t.Fatalf("explicit audio track must transcode with a=1: %+v", pi)
+	}
+	// HLS with the second audio track: playlist is produced and segments inherit ?a=1.
+	e.do("GET", "/api/media/"+itoa(ids["Multi"])+"/play?a=1", nil, &pi)
+	r, _ := e.c.Get(e.ts.URL + pi.URL)
+	pl, _ := io.ReadAll(r.Body)
+	if r.StatusCode != 200 || !strings.Contains(string(pl), ".ts?a=1") {
+		t.Fatalf("hls a=1: %d %q", r.StatusCode, pl)
+	}
+}
+
+func TestBuildArgs(t *testing.T) {
+	join := func(o transcode.Options) string { return strings.Join(transcode.BuildArgs("in.mkv", "/tmp/x", o), " ") }
+	if a := join(transcode.Options{BurnSub: -1, CopyVideo: true}); !strings.Contains(a, "-c:v copy") || strings.Contains(a, "libx264") {
+		t.Fatal("copy mode should remux video: " + a)
+	}
+	if a := join(transcode.Options{BurnSub: 2, CopyVideo: true, Audio: 1}); !strings.Contains(a, "[0:v:0][0:s:2]overlay") || strings.Contains(a, "-c:v copy") || !strings.Contains(a, "0:a:1?") {
+		t.Fatal("burn-in must re-encode with overlay: " + a)
+	}
+	if a := join(transcode.Options{BurnSub: -1, Encoder: "h264_nvenc"}); !strings.Contains(a, "h264_nvenc") || strings.Contains(a, "libx264") {
+		t.Fatal("hardware encoder not used: " + a)
+	}
+}
+
+func TestDLNA(t *testing.T) {
+	e := setup(t)
+	e.do("POST", "/api/setup", map[string]string{"name": "admin", "password": "secret123"}, nil)
+	os.MkdirAll(filepath.Join(e.lib, "Show"), 0o755)
+	for _, f := range []string{"Film (2019).mkv", "Show/Show.S01E01.mkv"} {
+		os.WriteFile(filepath.Join(e.lib, f), []byte("not really video"), 0o644)
+	}
+	e.do("POST", "/api/libraries", map[string]string{"name": "All", "kind": "movie", "path": e.lib}, nil)
+	waitItems(e, 2)
+	soap := func(path, svc, action, body string) (int, string) {
+		req, _ := http.NewRequest("POST", e.ts.URL+path, strings.NewReader(`<?xml version="1.0"?><s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/"><s:Body><u:`+action+` xmlns:u="`+svc+`">`+body+`</u:`+action+`></s:Body></s:Envelope>`))
+		req.Header.Set("SOAPACTION", `"`+svc+"#"+action+`"`)
+		resp, err := http.DefaultClient.Do(req) // no cookie: DLNA clients are anonymous
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer resp.Body.Close()
+		b, _ := io.ReadAll(resp.Body)
+		return resp.StatusCode, string(b)
+	}
+	const cds = "urn:schemas-upnp-org:service:ContentDirectory:1"
+	code, out := soap("/dlna/cds/control", cds, "Browse", "<ObjectID>0</ObjectID><BrowseFlag>BrowseDirectChildren</BrowseFlag><Filter>*</Filter><StartingIndex>0</StartingIndex><RequestedCount>0</RequestedCount><SortCriteria></SortCriteria>")
+	if code != 200 || !strings.Contains(out, "Movies") || !strings.Contains(out, "&lt;container") {
+		t.Fatalf("root browse: %d %s", code, out)
+	}
+	code, out = soap("/dlna/cds/control", cds, "Browse", "<ObjectID>movies</ObjectID><BrowseFlag>BrowseDirectChildren</BrowseFlag><Filter>*</Filter><StartingIndex>0</StartingIndex><RequestedCount>10</RequestedCount><SortCriteria></SortCriteria>")
+	if !strings.Contains(out, "Film") || !strings.Contains(out, "/dlna/media/") || !strings.Contains(out, "video/x-matroska") || !strings.Contains(out, "TotalMatches>2<") {
+		t.Fatalf("movies browse: %d %s", code, out)
+	}
+	if code, _ = soap("/dlna/cds/control", cds, "Browse", "<ObjectID>nope</ObjectID><BrowseFlag>BrowseDirectChildren</BrowseFlag>"); code != 500 {
+		t.Fatalf("unknown object should fault, got %d", code)
+	}
+	// Description + media served anonymously, with ranges.
+	r, _ := http.Get(e.ts.URL + "/dlna/desc.xml")
+	d, _ := io.ReadAll(r.Body)
+	if !strings.Contains(string(d), "MediaServer:1") || !strings.Contains(string(d), "uuid:u-u-i-d") {
+		t.Fatalf("desc: %s", d)
+	}
+	req, _ := http.NewRequest("GET", e.ts.URL+"/dlna/media/1/x.mkv", nil)
+	req.Header.Set("Range", "bytes=0-3")
+	if r, _ := http.DefaultClient.Do(req); r.StatusCode != 206 {
+		t.Fatalf("dlna range: %d", r.StatusCode)
+	}
+	// SSDP message building / parsing.
+	ds := &dlna.Server{UUID: "abc", Version: "1", Port: func() int { return 8096 }}
+	resp := ds.SearchResponses("ssdp:all", "192.168.1.5")
+	if len(resp) != 5 || !strings.Contains(string(resp[2]), "LOCATION: http://192.168.1.5:8096/dlna/desc.xml") {
+		t.Fatalf("ssdp responses: %d", len(resp))
+	}
+	if r := ds.SearchResponses("urn:schemas-upnp-org:device:MediaServer:1", "10.0.0.2"); len(r) != 1 {
+		t.Fatal("targeted search should match once")
+	}
+	if st, mx, ok := dlna.ParseSearch([]byte("M-SEARCH * HTTP/1.1\r\nHOST: 239.255.255.250:1900\r\nMAN: \"ssdp:discover\"\r\nMX: 2\r\nST: ssdp:all\r\n\r\n")); !ok || st != "ssdp:all" || mx != 2 {
+		t.Fatalf("parse: %q %d %v", st, mx, ok)
+	}
+	if n := ds.NotifyMessages("ssdp:byebye", "1.1.1.1"); len(n) != 5 || strings.Contains(string(n[0]), "LOCATION") {
+		t.Fatal("byebye notify malformed")
+	}
+}
+
+func TestManualMatchAndLimits(t *testing.T) {
+	e := setup(t)
+	e.do("POST", "/api/setup", map[string]string{"name": "admin", "password": "secret123"}, nil)
+	tmdb := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		io.WriteString(w, `{"results":[{"title":"The Right Movie","release_date":"2001-05-04","overview":"Correct.","poster_path":"/p.jpg"}]}`)
+	}))
+	defer tmdb.Close()
+	e.tm.Base = tmdb.URL
+	os.WriteFile(filepath.Join(e.lib, "wrong name (1999).mkv"), []byte("x"), 0o644)
+	e.do("POST", "/api/libraries", map[string]string{"name": "M", "kind": "movie", "path": e.lib}, nil)
+	items := waitItems(e, 1)
+	var cands []struct {
+		Title, Overview, Poster string
+		Year                    int
+	}
+	e.do("GET", "/api/match/search?kind=movie&q=right", nil, &cands)
+	if len(cands) != 1 || cands[0].Year != 2001 || !strings.HasSuffix(cands[0].Poster, "/p.jpg") {
+		t.Fatalf("search: %+v", cands)
+	}
+	e.do("POST", "/api/media/"+itoa(items[0].ID)+"/match", map[string]any{"title": cands[0].Title, "year": cands[0].Year, "overview": cands[0].Overview, "poster": cands[0].Poster}, nil)
+	var m struct {
+		Title, Overview string
+		Year            int
+	}
+	e.do("GET", "/api/media/"+itoa(items[0].ID), nil, &m)
+	if m.Title != "The Right Movie" || m.Year != 2001 || m.Overview != "Correct." {
+		t.Fatalf("match not applied: %+v", m)
+	}
+	// Brute force protection.
+	anon := &http.Client{}
+	var last int
+	for i := 0; i < 12; i++ {
+		b, _ := json.Marshal(map[string]string{"name": "admin", "password": "wrong" + itoa(int64(i))})
+		r, _ := anon.Post(e.ts.URL+"/api/login", "application/json", bytes.NewReader(b))
+		last = r.StatusCode
+	}
+	if last != 429 {
+		t.Fatalf("expected lockout (429), got %d", last)
+	}
+	b, _ := json.Marshal(map[string]string{"name": "admin", "password": "secret123"})
+	if r, _ := anon.Post(e.ts.URL+"/api/login", "application/json", bytes.NewReader(b)); r.StatusCode != 429 {
+		t.Fatalf("locked-out IP must stay blocked even with the right password: %d", r.StatusCode)
+	}
+}
+
+func TestCertGeneration(t *testing.T) {
+	dir := t.TempDir()
+	cfg, err := server.EnsureCert(dir, "", "")
+	if err != nil || len(cfg.Certificates) != 1 {
+		t.Fatalf("cert: %v", err)
+	}
+	if _, err := server.EnsureCert(dir, "/nonexistent.pem", "/nonexistent.key"); err == nil {
+		t.Fatal("custom cert paths must be honoured (and fail when missing)")
 	}
 }

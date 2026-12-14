@@ -92,7 +92,7 @@ func (s *Server) castInfo(w http.ResponseWriter, r *http.Request) {
 	}
 	base, lan := s.lanBase(r)
 	tok := s.sign(id, time.Now().Add(12*time.Hour).Unix())
-	direct := directExt[strings.ToLower(filepath.Ext(path))] && r.URL.Query().Get("transcode") != "1"
+	direct := !s.needsTranscode(r, path)
 	if !direct && s.ffmpeg() == "" {
 		direct = true
 	}
@@ -109,7 +109,13 @@ func (s *Server) castInfo(w http.ResponseWriter, r *http.Request) {
 		resp["url"] = fmt.Sprintf("%s/api/media/%d/file?t=%s", base, id, tok)
 	} else {
 		resp["contentType"] = "application/x-mpegURL"
-		resp["url"] = fmt.Sprintf("%s/api/media/%d/hls/index.m3u8?t=%s", base, id, tok)
+		extra := ""
+		for _, k := range []string{"a", "s"} {
+			if v := r.URL.Query().Get(k); v != "" {
+				extra += "&" + k + "=" + v
+			}
+		}
+		resp["url"] = fmt.Sprintf("%s/api/media/%d/hls/index.m3u8?t=%s%s", base, id, tok, extra)
 	}
 	switch {
 	case poster != "":
@@ -118,8 +124,11 @@ func (s *Server) castInfo(w http.ResponseWriter, r *http.Request) {
 		resp["image"] = fmt.Sprintf("%s/api/media/%d/thumb?t=%s", base, id, tok)
 	}
 	subs := []map[string]string{}
-	for i, f := range sidecarSubs(path) {
-		subs = append(subs, map[string]string{"label": subLabel(path, f), "url": fmt.Sprintf("%s/api/media/%d/subtitle/%d?t=%s", base, id, i, tok)})
+	_, tracks := s.tracks(id, path)
+	for _, t := range tracks {
+		if t.URL != "" {
+			subs = append(subs, map[string]string{"label": t.Label, "url": base + t.URL + "?t=" + tok})
+		}
 	}
 	resp["subtitles"] = subs
 	writeJSON(w, 200, resp)

@@ -4,7 +4,6 @@ package transcode
 import (
 	"context"
 	"errors"
-	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -20,6 +19,7 @@ type session struct {
 
 type Manager struct {
 	FFmpeg  func() string
+	Encoder func() string // optional hardware encoder name
 	TempDir string
 	mu      sync.Mutex
 	subs    map[string]*session
@@ -34,7 +34,7 @@ func New(tempDir string, ffmpeg func() string) *Manager {
 }
 
 // Dir returns the directory holding the HLS playlist/segments for key, starting ffmpeg if needed.
-func (m *Manager) Dir(key, input string, startSec float64) (string, error) {
+func (m *Manager) Dir(key, input string, o Options) (string, error) {
 	bin := m.FFmpeg()
 	if bin == "" {
 		return "", errors.New("ffmpeg not found: place ffmpeg.exe next to aurora.exe or set ffmpegPath")
@@ -49,16 +49,11 @@ func (m *Manager) Dir(key, input string, startSec float64) (string, error) {
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return "", err
 	}
-	ctx, cancel := context.WithCancel(context.Background())
-	args := []string{"-hide_banner", "-loglevel", "error"}
-	if startSec > 0 {
-		args = append(args, "-ss", fmt.Sprint(startSec))
+	if m.Encoder != nil {
+		o.Encoder = m.Encoder()
 	}
-	args = append(args, "-i", input, "-map", "0:v:0?", "-map", "0:a:0?",
-		"-c:v", "libx264", "-preset", "veryfast", "-pix_fmt", "yuv420p", "-c:a", "aac", "-ac", "2",
-		"-f", "hls", "-hls_time", "4", "-hls_list_size", "0", "-hls_playlist_type", "event", "-hls_flags", "temp_file",
-		"-hls_segment_filename", filepath.Join(dir, "seg%05d.ts"), filepath.Join(dir, "index.m3u8"))
-	cmd := exec.CommandContext(ctx, bin, args...)
+	ctx, cancel := context.WithCancel(context.Background())
+	cmd := exec.CommandContext(ctx, bin, BuildArgs(input, dir, o)...)
 	if err := cmd.Start(); err != nil {
 		cancel()
 		return "", err

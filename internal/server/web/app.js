@@ -70,7 +70,7 @@ function renderLogin() {
 }
 $('#usermenu').onclick = e => { e.stopPropagation(); popup($('#usermenu'), [
   ...(me.admin ? [{ label: 'Admin dashboard', fn: () => location.hash = '/admin' }] : []),
-  { label: 'Change password', fn: changePw }, '-',
+  { label: 'Change password', fn: changePw }, ...(installEvt ? [{ label: 'Install Aurora as an app', fn: () => installEvt.prompt() }] : []), '-',
   { label: 'Sign out', fn: async () => { await api('/logout', 'POST'); stopAll(); me = null; boot(); } }], $('#usermenu').parentElement); $('.popup').style.cssText = 'right:24px;top:52px;position:fixed'; };
 async function changePw() {
   const o = prompt('Current password:'); if (o == null) return; const n = prompt('New password (min 6 characters):'); if (n == null) return;
@@ -182,6 +182,7 @@ async function pageItem(id) {
     $('#a-play').onclick = () => play(id);
     if ($('#a-start')) $('#a-start').onclick = () => play(id, { start: 0 });
     $('#a-mark').onclick = async () => { await api(`/media/${id}/progress`, 'POST', { position: 0, watched: !m.watched }); route(); };
+    if ($('#a-fix')) $('#a-fix').onclick = () => fixMatch(id, 'movie', m.title);
   };
   return `<div class="hero"><div class="bd" style="background-image:url('${esc(src)}')"></div><div class="in">
     <div class="pic ${m.poster ? '' : 'w'}">${imgTag(m.poster || src)}</div>
@@ -189,7 +190,7 @@ async function pageItem(id) {
     <div class="chips">${m.kind === 'show' ? `<span class="chip">Season ${m.season}</span><span class="chip">Episode ${m.episode}</span>` : ''}${m.year ? `<span class="chip">${m.year}</span>` : ''}${m.duration ? `<span class="chip">${dur(m.duration)}</span>` : ''}${m.watched ? '<span class="chip">✓ Watched</span>' : ''}</div>
     <p class="overview">${esc(m.overview || '')}</p>
     <div class="actions"><button id="a-play">${ic('play', 18)}&nbsp;${resumable ? 'Resume from ' + clock(m.position) : 'Play'}</button>${resumable ? '<button id="a-start" class="ghost">Start over</button>' : ''}
-    <button id="a-mark" class="ghost">${m.watched ? 'Mark unwatched' : 'Mark watched'}</button>${m.kind === 'show' ? `<a href="#/show/${enc(m.show)}"><button class="ghost">View all episodes</button></a>` : ''}</div></div></div></div>`;
+    <button id="a-mark" class="ghost">${m.watched ? 'Mark unwatched' : 'Mark watched'}</button>${me.admin && m.kind === 'movie' ? '<button id="a-fix" class="ghost">Fix match…</button>' : ''}${m.kind === 'show' ? `<a href="#/show/${enc(m.show)}"><button class="ghost">View all episodes</button></a>` : ''}</div></div></div></div>`;
 }
 
 async function pageShow(name) {
@@ -207,12 +208,13 @@ async function pageShow(name) {
     <button class="ghost sm" data-watch="${e.id}" data-w="${e.watched ? 1 : 0}" title="Toggle watched">${e.watched ? 'Unwatch' : 'Mark watched'}</button></div>`; }).join('');
   afterRender = () => {
     $('#a-play').onclick = () => play(next.id);
+    if ($('#a-fix')) $('#a-fix').onclick = () => fixMatch(first.id, 'show', name);
     $$('.chips.tabs .chip').forEach(c => c.onclick = () => { store.set('season:' + name, +c.dataset.s); $$('.chips.tabs .chip').forEach(x => x.classList.toggle('sel', x === c)); $('#eps').innerHTML = rows(+c.dataset.s); });
   };
   return `<div class="hero"><div class="bd" style="background-image:url('${esc(first.poster || thumbOf(first))}')"></div><div class="in"><div class="pic">${imgTag(first.poster || thumbOf(first))}</div>
     <div class="info"><h1>${esc(name)}</h1><div class="chips"><span class="chip">${seasons.length} season${seasons.length > 1 ? 's' : ''}</span><span class="chip">${eps.length} episodes</span>${left === 0 ? '<span class="chip">✓ All watched</span>' : `<span class="chip">${left} unwatched</span>`}</div>
     <p class="overview">${esc(first.overview || '')}</p>
-    <div class="actions"><button id="a-play">${ic('play', 18)}&nbsp;${next.position > 10 ? 'Resume' : left === eps.length ? 'Play' : 'Play next'} S${next.season}E${next.episode}</button></div></div></div></div>
+    <div class="actions"><button id="a-play">${ic('play', 18)}&nbsp;${next.position > 10 ? 'Resume' : left === eps.length ? 'Play' : 'Play next'} S${next.season}E${next.episode}</button>${me.admin ? '<button id="a-fix" class="ghost">Fix match…</button>' : ''}</div></div></div></div>
     <div class="chips tabs" style="margin-top:20px">${seasons.map(s => `<span class="chip ${s === sel ? 'sel' : ''}" data-s="${s}">${s === 0 ? 'Specials' : 'Season ' + s}</span>`).join('')}</div><div class="eplist" id="eps">${rows(sel)}</div>`;
 }
 
@@ -307,7 +309,7 @@ function setupCast() {
 const castSession = () => CAST.ready ? cast.framework.CastContext.getInstance().getCurrentSession() : null;
 const castDevice = () => castSession()?.getCastDevice().friendlyName || 'Chromecast';
 async function castLoad(id, start) {
-  const info = await api(`/media/${id}/cast${P.tc ? '?transcode=1' : ''}`);
+  const info = await api(`/media/${id}/cast${P.qs ? '?' + P.qs : ''}`);
   if (!info.lan) toast('This PC has no LAN address; the TV may not reach the server.', { type: 'error', ms: 8000 });
   const sess = castSession(); if (!sess) throw new Error('No cast session');
   const mi = new chrome.cast.media.MediaInfo(info.url, info.contentType);
@@ -322,7 +324,7 @@ async function castLoad(id, start) {
   const v = $('#video'); v.pause(); v.removeAttribute('src'); v.load(); if (P.hls) { P.hls.destroy(); P.hls = null; }
   const err = await sess.loadMedia(req);
   if (err) throw new Error('The Chromecast could not load this file (' + err + '). Try “Playback mode → Force transcode”.');
-  P.casting = true; $('#video').hidden = true; $('#castpanel').hidden = false;
+  P.casting = true; P.ready = true; $('#video').hidden = true; $('#castpanel').hidden = false;
   $('#castdev').textContent = castDevice(); $('#casttitle').textContent = info.title; $('#castart').src = info.image || ''; $('#castart').hidden = !info.image;
 }
 function castStateChanged() {
@@ -355,14 +357,21 @@ setInterval(tick, 250);
 async function play(id, o = {}) {
   stopAudio();
   if (P.id && P.id !== id) saveNow();
-  let m, info, subs, nx;
-  try { [m, info, subs, nx] = await Promise.all([api('/media/' + id), api(`/media/${id}/play${o.tc ? '?transcode=1' : ''}`), api(`/media/${id}/subtitles`), api(`/media/${id}/next`)]); }
+  let m, st, nx;
+  try { [m, st, nx] = await Promise.all([api('/media/' + id), api(`/media/${id}/streams`), api(`/media/${id}/next`)]); }
   catch (e) { return toast(e.message, { type: 'error' }); }
-  Object.assign(P, { id, m, info, subs, nextId: nx.id, tc: !!o.tc, ended: false });
+  // audio track: explicit choice > remembered language > file default
+  let a = o.a; if (a === undefined) { const pl = store.get('alang', ''); const i = st.audio.findIndex(t => pl && t.lang === pl); a = i > 0 ? i : 0; }
+  const qs = new URLSearchParams(); if (o.tc) qs.set('transcode', '1'); if (a > 0) qs.set('a', a); if (o.s !== undefined && o.s >= 0) qs.set('s', o.s);
+  let info; try { info = await api(`/media/${id}/play${qs.size ? '?' + qs : ''}`); } catch (e) { return toast(e.message, { type: 'error' }); }
+  const text = st.subs.filter(x => x.url);
+  P.ready = false;   // no progress is saved until the new item has loaded
+  Object.assign(P, { id, m, info, audio: st.audio, subs: st.subs, textSubs: text, nextId: nx.id, tc: !!o.tc, a, burn: o.s ?? -1, qs: qs.toString(), ended: false, sub: -1 });
   const start = o.start ?? (!m.watched && m.position > 10 ? m.position : 0);
   $('#player').hidden = false; document.body.classList.add('noscroll'); $('#upnext').hidden = true; clearInterval(P.unTimer);
-  $('#ptitle').textContent = m.kind === 'show' ? `${m.show} — S${m.season}E${m.episode} · ${m.title.replace(/^.* S\d+E\d+$/, '') || ''}`.replace(/ · $/, '') : m.title + (m.year ? ` (${m.year})` : '');
-  $('#pnext').hidden = !P.nextId; $('#pset').textContent = P.tc ? 'Transcode' : (info.direct ? 'Direct' : 'Auto→HLS'); $('#psub').hidden = !subs.length;
+  $('#ptitle').textContent = m.kind === 'show' ? `${m.show} — S${m.season}E${m.episode}${m.title.replace(/^.* S\d+E\d+$/, '') ? ' · ' + m.title : ''}` : m.title + (m.year ? ` (${m.year})` : '');
+  $('#pnext').hidden = !P.nextId; $('#psub').hidden = !P.subs.length; $('#paud').hidden = P.audio.length < 2;
+  $('#pset').textContent = P.tc ? 'Transcode' : (info.direct ? 'Direct' : 'HLS');
   document.title = '▶ ' + m.title; wake();
   if (castSession()) {
     try { await castLoad(id, start); return; } catch (e) { toast(e.message, { type: 'error', ms: 7000 }); P.casting = false; }
@@ -370,19 +379,27 @@ async function play(id, o = {}) {
   localLoad(start);
 }
 function localLoad(start) {
+  video.pause(); video.removeAttribute('src'); video.load();   // drop the previous item's state
   P.casting = false; $('#castpanel').hidden = true; video.hidden = false;
   if (P.hls) { P.hls.destroy(); P.hls = null; }
-  video.innerHTML = P.subs.map(s => `<track kind="subtitles" label="${esc(s.label)}" srclang="en" src="/api/media/${P.id}/subtitle/${s.index}">`).join('');
+  video.innerHTML = P.textSubs.map(s => `<track kind="subtitles" label="${esc(s.label)}" src="${esc(s.url)}">`).join('');
+  $$('track', video).forEach(t => t.addEventListener('load', () => { [...(t.track.cues || [])].forEach(c => { c.snapToLines = true; c.line = -5; }); const m = t.track.mode; t.track.mode = 'disabled'; t.track.mode = m; }));   // keep subtitles clear of the control bar
   video.volume = store.get('vol', 1); video.muted = false; $('#pvol').value = video.volume; video.playbackRate = store.get('speed', 1); $('#pspeed').textContent = video.playbackRate + '×';
   if (P.info.direct) video.src = P.info.url;
   else if (window.Hls && Hls.isSupported()) {
     const h = P.hls = new Hls({ maxBufferLength: 60 }); h.loadSource(P.info.url); h.attachMedia(video);
     h.on(Hls.Events.ERROR, (_, d) => { if (!d.fatal) return; if (d.type === Hls.ErrorTypes.NETWORK_ERROR) h.startLoad(); else if (d.type === Hls.ErrorTypes.MEDIA_ERROR) h.recoverMediaError(); else toast('Playback failed: ' + d.details, { type: 'error' }); });
   } else video.src = P.info.url;
-  video.addEventListener('loadedmetadata', () => { if (start > 0) video.currentTime = start; setSub(store.get('subsOn', false) && P.subs.length ? 0 : -1, true); }, { once: true });
+  video.addEventListener('loadedmetadata', () => {
+    if (start > 0) video.currentTime = start;
+    P.ready = true;
+    if (P.burn >= 0) return;
+    const want = store.get('subsOn', false) && P.textSubs.length ? Math.max(0, P.subs.findIndex(x => x.url && /^(en|eng)/i.test(x.lang || ''))) : -1;
+    setSub(want >= 0 && P.subs[want]?.url ? want : (store.get('subsOn', false) ? P.subs.findIndex(x => x.url) : -1), true);
+  }, { once: true });
   video.play().catch(() => { });
 }
-video.onerror = () => { if (P.info?.direct && !P.tc && P.id) { toast('Browser could not play this file directly — switching to transcoding'); play(P.id, { tc: true, start: video.currentTime || 0 }); } };
+video.onerror = () => { if (P.info?.direct && !P.tc && P.id) { toast('Browser could not play this file directly — switching to transcoding'); play(P.id, { tc: true, a: P.a, start: video.currentTime || 0 }); } };
 ['waiting', 'seeking'].forEach(ev => video.addEventListener(ev, () => $('#spin').hidden = false));
 ['playing', 'canplay', 'seeked'].forEach(ev => video.addEventListener(ev, () => $('#spin').hidden = true));
 video.addEventListener('pause', () => { if (!P.casting && !video.ended) saveNow(); });
@@ -391,7 +408,7 @@ setInterval(() => { if (P.id && !$('#player').hidden && !cur().paused) saveNow()
 document.addEventListener('visibilitychange', () => document.hidden && saveNow());
 
 function saveNow(done) {
-  if (!P.id || !P.m) return; const c = cur(); if (!done && c.t < 3) return;
+  if (!P.id || !P.m || !P.ready) return; const c = cur(); if (!done && c.t < 3) return;
   fetch(`/api/media/${P.id}/progress`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, keepalive: true, body: JSON.stringify({ position: c.t, duration: c.d, watched: done || undefined }) }).catch(() => { });
 }
 function onEnded() {
@@ -431,13 +448,19 @@ $('#seek').addEventListener('change', e => { seekTo(e.target.value / 1000 * cur(
 $('#seek').addEventListener('pointermove', e => { const r = e.target.getBoundingClientRect(), f = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)), t = $('#seektip'); t.hidden = false; t.style.left = f * 100 + '%'; t.textContent = clock(f * cur().d); });
 $('#seek').addEventListener('pointerleave', () => $('#seektip').hidden = true);
 $('#pspeed').onclick = () => popup($('#pspeed'), [0.5, 0.75, 1, 1.25, 1.5, 2].map(s => ({ label: s + '×', on: video.playbackRate === s, fn: () => { video.playbackRate = s; store.set('speed', s); $('#pspeed').textContent = s + '×'; } })), $('#player'));
-$('#pset').onclick = () => popup($('#pset'), [{ label: 'Auto (direct play when possible)', on: !P.tc, fn: () => play(P.id, { start: cur().t }) }, { label: 'Force transcode (compatibility)', on: P.tc, fn: () => play(P.id, { tc: true, start: cur().t }) }], $('#player'));
+const reopen = extra => play(P.id, { tc: P.tc, a: P.a, s: P.burn >= 0 ? P.burn : undefined, start: cur().t, ...extra });
+$('#pset').onclick = () => popup($('#pset'), [{ label: 'Auto (direct play when possible)', on: !P.tc, fn: () => reopen({ tc: false }) }, { label: 'Force transcode (compatibility)', on: P.tc, fn: () => reopen({ tc: true }) }], $('#player'));
+$('#paud').onclick = () => popup($('#paud'), P.audio.map((t, i) => ({ label: t.label, on: P.a === i, fn: () => { store.set('alang', t.lang || ''); reopen({ a: i }); } })), $('#player'));
 function setSub(i, quiet) {
-  P.sub = i; if (!quiet) store.set('subsOn', i >= 0);
-  $$('track', video).forEach((_, k) => { if (video.textTracks[k]) video.textTracks[k].mode = k === i ? 'showing' : 'disabled'; });
-  if (P.casting) try { const ms = castSession().getSessionObj().media[0]; ms.editTracksInfo(new chrome.cast.media.EditTracksInfoRequest(i >= 0 ? [i + 1] : []), () => { }, () => { }); } catch { }
+  const sub = P.subs[i];
+  if (sub && sub.burn >= 0) { store.set('subsOn', true); return reopen({ s: sub.burn }); }   // image subtitles must be burned into the video
+  if (!sub && P.burn >= 0 && !quiet) { store.set('subsOn', false); return play(P.id, { tc: P.tc, a: P.a, start: cur().t }); }
+  P.sub = sub ? i : -1; if (!quiet) store.set('subsOn', !!sub);
+  const ti = sub ? P.textSubs.indexOf(sub) : -1;
+  $$('track', video).forEach((_, k) => { if (video.textTracks[k]) video.textTracks[k].mode = k === ti ? 'showing' : 'disabled'; });
+  if (P.casting) try { const ms = castSession().getSessionObj().media[0]; ms.editTracksInfo(new chrome.cast.media.EditTracksInfoRequest(ti >= 0 ? [ti + 1] : []), () => { }, () => { }); } catch { }
 }
-$('#psub').onclick = () => popup($('#psub'), [{ label: 'Off', on: P.sub < 0, fn: () => setSub(-1) }, ...P.subs.map((s, i) => ({ label: s.label, on: P.sub === i, fn: () => setSub(i) }))], $('#player'));
+$('#psub').onclick = () => popup($('#psub'), [{ label: 'Off', on: P.sub < 0 && P.burn < 0, fn: () => setSub(-1) }, ...P.subs.map((s, i) => ({ label: s.label + (s.burn >= 0 ? ' — burned in' : ''), on: P.sub === i || (s.burn >= 0 && s.burn === P.burn), fn: () => setSub(i) }))], $('#player'));
 
 // auto-hide controls
 let idleT;
@@ -475,7 +498,7 @@ document.addEventListener('keydown', e => {
     const k = e.key.toLowerCase(), acts = {
       ' ': toggle, k: toggle, arrowleft: () => skip(-5), arrowright: () => skip(5), j: () => skip(-10), l: () => skip(10),
       arrowup: () => setVol(+$('#pvol').value + .05), arrowdown: () => setVol(+$('#pvol').value - .05), m: () => $('#pmute').click(), f: fullscreen,
-      c: () => P.subs.length && setSub(P.sub < 0 ? 0 : (P.sub + 1 < P.subs.length ? P.sub + 1 : -1)), n: () => P.nextId && play(P.nextId),
+      c: () => { const t = P.subs.map((x, i) => x.url ? i : -1).filter(i => i >= 0); if (t.length) setSub(P.sub < 0 ? t[0] : (t[t.indexOf(P.sub) + 1] ?? -1)); }, a: () => P.audio.length > 1 && reopen({ a: (P.a + 1) % P.audio.length }), n: () => P.nextId && play(P.nextId),
       escape: () => document.fullscreenElement ? document.exitFullscreen() : closePlayer(), '>': () => $('#pspeed').click(), '0': () => seekTo(0)
     };
     if (/^[1-9]$/.test(k)) { seekTo(cur().d * (+k / 10)); e.preventDefault(); return; }
@@ -486,7 +509,7 @@ document.addEventListener('keydown', e => {
 /* ---------- admin ---------- */
 async function pageAdmin(tab, nid) {
   document.title = 'Admin · Aurora';
-  const tabs = [['libraries', 'Libraries'], ['users', 'Users'], ['settings', 'Settings'], ['casting', 'Casting & network'], ['updates', 'Updates']];
+  const tabs = [['libraries', 'Libraries'], ['users', 'Users'], ['settings', 'Settings'], ['casting', 'Casting & devices'], ['updates', 'Updates']];
   const head = `<h1>Admin</h1><div class="tabs2">${tabs.map(([k, n]) => `<a href="#/admin/${k}" class="${k === tab ? 'on' : ''}">${n}</a>`).join('')}</div>`;
   const val = id => $(id).value, flash = (el, msg, cls = 'ok') => { el.className = cls; el.textContent = msg; };
   if (tab === 'libraries') {
@@ -516,14 +539,24 @@ async function pageAdmin(tab, nid) {
     <div class="panel"><h2>Add user</h2><div class="frow"><input id="nu" type="text" placeholder="Username"><input id="np" type="password" placeholder="Password (min 6)"><label style="width:auto;display:flex;gap:6px;align-items:center"><input type="checkbox" id="na"> administrator</label><button id="adduser">Add</button><span id="ue"></span></div></div>`;
   }
   if (tab === 'settings') {
-    const s = await api('/settings');
-    afterRender = () => $('#save').onclick = async () => {
-      try { await api('/settings', 'PUT', { ffmpegPath: val('#ff'), tmdbKey: val('#tm'), updateRepo: s.updateRepo, autoUpdate: s.autoUpdate, scanMinutes: +val('#sm') || 0, httpsPort: +val('#hp') || 0 }); flash($('#sv'), 'Saved. Port changes apply after restart.'); } catch (e) { flash($('#sv'), e.message, 'err'); } };
-    return head + `<div class="panel"><h2>Settings</h2>
+    const [s, encs] = await Promise.all([api('/settings'), api('/encoders').catch(() => [])]);
+    afterRender = () => {
+      $('#save').onclick = async () => {
+        try { await api('/settings', 'PUT', { ...s, ffmpegPath: val('#ff'), tmdbKey: val('#tm'), scanMinutes: +val('#sm') || 0, httpsPort: +val('#hp') || 0, hwEncoder: val('#hw'), dlnaEnabled: $('#dlna').checked, dlnaName: val('#dn'), tlsCert: val('#tc'), tlsKey: val('#tk') }); flash($('#sv'), 'Saved. Port and certificate changes apply after restart.'); } catch (e) { flash($('#sv'), e.message, 'err'); } };
+      $('#hwtest').onclick = async () => { const enc = val('#hw'); if (!enc) return flash($('#hwr'), 'Software encoding selected.', 'mut'); flash($('#hwr'), 'Testing…', 'mut'); const r = await api('/encoders/test', 'POST', { encoder: enc }).catch(e => ({ ok: false, error: e.message })); r.ok ? flash($('#hwr'), '✓ works on this PC') : flash($('#hwr'), '✗ ' + (r.error || 'failed').slice(0, 200), 'err'); };
+    };
+    return head + `<div class="panel"><h2>General</h2>
     <div class="frow"><label>FFmpeg path</label><input id="ff" type="text" value="${esc(s.ffmpegPath)}" placeholder="auto-detect (next to aurora.exe or on PATH)"><span class="${s.ffmpegFound ? 'ok' : 'err'}">${s.ffmpegFound ? '✓ found' : '✗ not found — transcoding &amp; thumbnails disabled'}</span></div>
+    <div class="frow"><label>Video encoder</label><select id="hw"><option value="">Software (libx264, works everywhere)</option>${encs.map(e => `<option ${s.hwEncoder === e ? 'selected' : ''}>${esc(e)}</option>`).join('')}${s.hwEncoder && !encs.includes(s.hwEncoder) ? `<option selected>${esc(s.hwEncoder)}</option>` : ''}</select><button class="ghost" id="hwtest">Test</button><span id="hwr" class="mut">${encs.length ? 'Hardware encoders found in your ffmpeg: ' + encs.map(esc).join(', ') : 'No hardware encoders in this ffmpeg build.'}</span></div>
     <div class="frow"><label>TMDb API key</label><input id="tm" type="text" value="${esc(s.tmdbKey)}" placeholder="optional — posters &amp; summaries"></div>
-    <div class="frow"><label>Rescan every (min)</label><input id="sm" type="text" value="${s.scanMinutes}" style="max-width:100px;flex:none"><span class="mut">0 = never</span></div>
-    <div class="frow"><label>HTTPS port</label><input id="hp" type="text" value="${s.httpsPort}" style="max-width:100px;flex:none"><span class="mut">0 = disable. Needed for Chromecast from other PCs.</span></div>
+    <div class="frow"><label>Rescan every (min)</label><input id="sm" type="text" value="${s.scanMinutes}" style="max-width:100px;flex:none"><span class="mut">0 = never</span></div></div>
+    <div class="panel"><h2>Network</h2>
+    <div class="frow"><label>HTTPS port</label><input id="hp" type="text" value="${s.httpsPort}" style="max-width:100px;flex:none"><span class="mut">0 = disable. Needed for Chromecast and installing the app from other PCs/phones.</span></div>
+    <div class="frow"><label>TLS certificate</label><input id="tc" type="text" value="${esc(s.tlsCert)}" placeholder="optional: path to a real certificate (.pem) instead of the self-signed one"></div>
+    <div class="frow"><label>TLS private key</label><input id="tk" type="text" value="${esc(s.tlsKey)}" placeholder="optional: path to its key (.pem)"></div>
+    <div class="frow"><label>DLNA / UPnP</label><label style="width:auto;display:flex;gap:8px;align-items:center;color:var(--fg)"><input type="checkbox" id="dlna" ${s.dlnaEnabled ? 'checked' : ''}> Let smart TVs and players on my network browse this library</label></div>
+    <div class="frow"><label>DLNA name</label><input id="dn" type="text" value="${esc(s.dlnaName)}"></div>
+    <p class="mut">DLNA has no login: while enabled, anyone on your <i>local</i> network can browse and play the library. Requests from outside the LAN are refused.</p>
     <div class="frow"><button id="save">Save settings</button><span id="sv"></span></div></div>`;
   }
   if (tab === 'casting') {
@@ -538,7 +571,11 @@ async function pageAdmin(tab, nid) {
     <li>The browser loads Google’s cast script, so the <i>browser</i> needs internet; the media itself streams directly from this server to the TV.</li></ul>
     <p><b>Address the TV will use to fetch media</b></p><div>${(status.castTargets || []).map(t => `<code>${esc(t)}</code>`).join(' ') || '<span class="err">No LAN address detected</span>'}</div>
     <p class="mut">Status: ${isSecureContext ? '<span class="ok">✓ this page is a secure context</span>' : '<span class="err">✗ this page is plain http — use the https address above</span>'} · ${CAST.ready ? '<span class="ok">✓ Cast SDK loaded</span>' : 'Cast SDK not loaded'}</p>
-    <p class="mut">Tip: MKV/HEVC files are transcoded to H.264/AAC HLS automatically for the TV (needs ffmpeg).</p></div>`;
+    <p class="mut">Tip: MKV/HEVC files are transcoded to H.264/AAC HLS automatically for the TV (needs ffmpeg).</p></div>
+    <div class="panel"><h2>DLNA / UPnP (smart TVs, consoles, VLC)</h2>
+    <p>Turn it on in <a href="#/admin/settings"><u>Settings → Network</u></a>. The server then appears as “<b>${esc((await api('/settings')).dlnaName)}</b>” in your TV's source list (Samsung, LG, Sony, Xbox, VLC &rarr; Local Network).</p>
+    <p class="mut">Each title offers the original file and a live H.264/AAC transcode for TVs that cannot play it. UPnP discovery uses UDP 1900 &mdash; allow it in Windows Firewall (the installer does).</p></div>
+    <div class="panel"><h2>Install as an app</h2><p>On a phone or PC, open Aurora over <b>HTTPS</b> (<code>${esc(sec)}</code>) and choose <i>Install</i> / <i>Add to Home screen</i> in the browser menu or from your profile menu. On a TV browser use the arrow keys and Enter to navigate.</p></div>`;
   }
   if (tab === 'updates') {
     const s = await api('/settings');
@@ -567,3 +604,54 @@ async function browse(p) {
   $('#pick').onclick = () => { $('#lp').value = r.path; box.innerHTML = ''; if (!$('#ln').value) $('#ln').value = r.path.split(/[\\/]/).filter(Boolean).pop() || ''; };
 }
 boot();
+
+/* ---------- modal + manual metadata match ---------- */
+function modal(html) { $('#mbody').innerHTML = html; $('#modal').hidden = false; }
+const closeModal = () => $('#modal').hidden = true;
+$('#modal').addEventListener('click', e => { if (e.target.id === 'modal' || e.target.closest('[data-close]')) closeModal(); });
+function fixMatch(id, kind, name) {
+  modal(`<h2 style="margin-top:0">Fix match</h2><div class="frow"><input id="mq" type="text" value="${esc(name)}" style="flex:1"><button id="mgo">Search TMDb</button></div><div id="mres" class="mut">Search for the correct title.</div><div class="frow"><button class="ghost" data-close>Cancel</button></div>`);
+  const go = async () => {
+    $('#mres').textContent = 'Searching…';
+    try {
+      const r = await api(`/match/search?kind=${kind}&q=${enc($('#mq').value)}`);
+      $('#mres').innerHTML = r.length ? `<div class="mlist">${r.map((c, i) => `<div data-pick="${i}">${c.poster ? `<img src="${esc(c.poster)}" alt="">` : '<span class="ph2"></span>'}<div><b>${esc(c.title)}</b> <span class="mut">${c.year || ''}</span><div class="mut" style="font-size:13px">${esc((c.overview || '').slice(0, 160))}</div></div></div>`).join('')}</div>` : 'No results.';
+      $$('[data-pick]').forEach(el => el.onclick = async () => {
+        const c = r[+el.dataset.pick];
+        await api(`/media/${id}/match`, 'POST', { title: c.title, year: c.year, overview: c.overview, poster: c.poster, scope: kind === 'show' ? 'show' : 'item' });
+        closeModal(); toast('Match updated'); route();
+      });
+    } catch (e) { $('#mres').innerHTML = `<span class="err">${esc(e.message)}</span>`; }
+  };
+  $('#mgo').onclick = go; $('#mq').onkeydown = e => e.key === 'Enter' && go(); $('#mq').focus();
+}
+
+/* ---------- PWA ---------- */
+let installEvt = null;
+window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvt = e; });
+if ('serviceWorker' in navigator && isSecureContext) navigator.serviceWorker.register('/sw.js').catch(() => { });
+
+/* ---------- remote-control / D-pad navigation (TV browsers, keyboards) ---------- */
+const FOCUSABLE = 'a.card, a[href], button:not([disabled]), input:not([type=hidden]), select, [data-play], [data-i], .chip[data-s], .mlist [data-pick], .tracks>div, .eplist>div';
+function visibleFocusables() {
+  return $$(FOCUSABLE).filter(el => { if (el.closest('[hidden]') || el.closest('#player') && $('#player').hidden) return false; const r = el.getBoundingClientRect(); return r.width > 4 && r.height > 4 && getComputedStyle(el).visibility !== 'hidden'; });
+}
+const mark = () => $$('[data-play]:not(a):not(button), .tracks>div, .eplist>div, .chip[data-s]').forEach(el => { if (!el.hasAttribute('tabindex')) el.tabIndex = 0; });
+new MutationObserver(mark).observe($('#app'), { childList: true, subtree: true });
+document.addEventListener('keydown', e => {
+  if (!$('#player').hidden || e.ctrlKey || e.metaKey || e.altKey) return;
+  const t = e.target, typing = /INPUT|TEXTAREA|SELECT/.test(t.tagName) && t.type !== 'range' && t.type !== 'checkbox';
+  if (e.key === 'Enter' && t.matches?.('[data-play]:not(a):not(button), .tracks>div, .eplist>div, .chip[data-s], [data-pick]')) { e.preventDefault(); t.click(); return; }
+  if (typing) { if (e.key === 'Escape') t.blur(); return; }
+  if ((e.key === 'Backspace' || e.key === 'BrowserBack' || e.key === 'GoBack') && location.hash.length > 2) { e.preventDefault(); history.back(); return; }
+  const d = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key]; if (!d || t.type === 'range') return;
+  const all = visibleFocusables(), cur = all.includes(t) ? t : null;
+  if (!cur) { const first = all.find(el => el.matches('a.card, .tracks>div, .eplist>div, button')) || all[0]; if (first) { e.preventDefault(); first.focus(); } return; }
+  const c = cur.getBoundingClientRect(), cx = c.left + c.width / 2, cy = c.top + c.height / 2; let best = null, bs = 1e9;
+  for (const el of all) {
+    if (el === cur) continue; const r = el.getBoundingClientRect(), dx = r.left + r.width / 2 - cx, dy = r.top + r.height / 2 - cy;
+    const along = d[0] ? dx * d[0] : dy * d[1], across = d[0] ? Math.abs(dy) : Math.abs(dx);
+    if (along <= 4) continue; const sc = along + across * 2.5; if (sc < bs) { bs = sc; best = el; }
+  }
+  if (best) { e.preventDefault(); best.focus(); best.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'smooth' }); }
+});

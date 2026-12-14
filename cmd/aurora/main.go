@@ -16,6 +16,7 @@ import (
 
 	"github.com/johnny4091-allstar/aurora-media-server/internal/config"
 	"github.com/johnny4091-allstar/aurora-media-server/internal/db"
+	"github.com/johnny4091-allstar/aurora-media-server/internal/dlna"
 	"github.com/johnny4091-allstar/aurora-media-server/internal/meta"
 	"github.com/johnny4091-allstar/aurora-media-server/internal/scanner"
 	"github.com/johnny4091-allstar/aurora-media-server/internal/server"
@@ -72,7 +73,12 @@ func run(ctx context.Context, dataDir string, restart func()) error {
 	tm := meta.New(func() string { return cfg.TMDBKey })
 	sc := &scanner.Scanner{DB: d, FFprobePath: ffprobe, Enrich: tm.Lookup}
 	tc := transcode.New(filepath.Join(dataDir, "transcode"), func() string { return transcode.Find(cfg.FFmpegPath, "ffmpeg") })
+	tc.Encoder = func() string { return cfg.HWEncoder }
 	srv := server.New(cfg, d, sc, tc, updater.New(cfg.UpdateRepo))
+	srv.TMDB = tm
+	srv.DLNA = &dlna.Server{DB: d, Enabled: func() bool { return cfg.DLNAEnabled }, Name: func() string { return cfg.DLNAName }, UUID: cfg.DLNAUUID, Version: version.Current,
+		Port: func() int { return cfg.Port }, FFmpeg: func() string { return transcode.Find(cfg.FFmpegPath, "ffmpeg") }, VideoArgs: func() []string { return transcode.EncoderArgs(cfg.HWEncoder) }}
+	go srv.DLNA.RunSSDP(ctx)
 	srv.Restart = restart
 	srv.StartBackground(ctx)
 
@@ -84,7 +90,7 @@ func run(ctx context.Context, dataDir string, restart func()) error {
 		hs.Shutdown(c)
 	}()
 	if cfg.HTTPSPort > 0 {
-		if tlsCfg, err := server.EnsureCert(dataDir); err != nil {
+		if tlsCfg, err := server.EnsureCert(dataDir, cfg.TLSCert, cfg.TLSKey); err != nil {
 			log.Printf("HTTPS disabled: %v", err)
 		} else {
 			hts := &http.Server{Addr: fmt.Sprintf(":%d", cfg.HTTPSPort), Handler: srv.Handler(), TLSConfig: tlsCfg}

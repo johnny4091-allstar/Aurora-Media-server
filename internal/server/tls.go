@@ -17,7 +17,14 @@ import (
 
 // EnsureCert returns a TLS config using a self-signed certificate stored in dir (created on first use).
 // Browsers only allow the Chromecast sender on https:// or localhost, so remote PCs need this.
-func EnsureCert(dir string) (*tls.Config, error) {
+func EnsureCert(dir, customCert, customKey string) (*tls.Config, error) {
+	if customCert != "" && customKey != "" { // e.g. a Let's Encrypt certificate for remote access
+		cert, err := tls.LoadX509KeyPair(customCert, customKey)
+		if err != nil {
+			return nil, err
+		}
+		return &tls.Config{Certificates: []tls.Certificate{cert}, MinVersion: tls.VersionTLS12}, nil
+	}
 	certPath, keyPath := filepath.Join(dir, "https-cert.pem"), filepath.Join(dir, "https-key.pem")
 	if _, err := os.Stat(certPath); err != nil {
 		key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)

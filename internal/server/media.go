@@ -4,7 +4,9 @@ import (
 	"bufio"
 	"database/sql"
 	"fmt"
+	"github.com/johnny4091-allstar/aurora-media-server/internal/transcode"
 	"net/http"
+	"net/url"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -140,7 +142,39 @@ func (s *Server) mediaPath(r *http.Request) (string, bool) {
 	return p, err == nil
 }
 
+var hlsName = regexp.MustCompile(`^(index\.m3u8|seg\d{5}\.ts)$`)
+
 var directExt = map[string]bool{".mp4": true, ".m4v": true, ".webm": true, ".mp3": true, ".m4a": true, ".ogg": true, ".opus": true, ".wav": true, ".flac": true, ".aac": true}
+
+// opts reads the optional audio-track (a) and burn-in subtitle (s) selections from the query.
+func (s *Server) hlsOpts(r *http.Request, path string) transcode.Options {
+	o := transcode.Options{BurnSub: -1}
+	if v, err := strconv.Atoi(r.URL.Query().Get("a")); err == nil && v > 0 {
+		o.Audio = v
+	}
+	if v, err := strconv.Atoi(r.URL.Query().Get("s")); err == nil && v >= 0 {
+		o.BurnSub = v
+	}
+	if in := s.probeInfo(path); in != nil && in.CanCopyVideo() {
+		o.CopyVideo = true
+	}
+	return o
+}
+
+// needsTranscode decides between direct play and HLS for a file and the requested options.
+func (s *Server) needsTranscode(r *http.Request, path string) bool {
+	q := r.URL.Query()
+	if q.Get("transcode") == "1" || q.Get("s") != "" {
+		return true
+	}
+	if a, _ := strconv.Atoi(q.Get("a")); a > 0 {
+		return true
+	}
+	if in := s.probeInfo(path); in != nil {
+		return !in.DirectPlayable()
+	}
+	return !directExt[strings.ToLower(filepath.Ext(path))]
+}
 
 // playInfo tells the player whether to direct-play the file or use an HLS transcode.
 func (s *Server) playInfo(w http.ResponseWriter, r *http.Request) {
@@ -150,7 +184,7 @@ func (s *Server) playInfo(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	id := pathID(r)
-	direct := directExt[strings.ToLower(filepath.Ext(p))] && r.URL.Query().Get("transcode") != "1"
+	direct := !s.needsTranscode(r, p)
 	if !direct && s.ffmpeg() == "" {
 		direct = true // best effort: let the browser try
 	}
@@ -159,6 +193,16 @@ func (s *Server) playInfo(w http.ResponseWriter, r *http.Request) {
 		resp["url"] = fmt.Sprintf("/api/media/%d/file", id)
 	} else {
 		resp["url"] = fmt.Sprintf("/api/media/%d/hls/index.m3u8", id)
+		q := r.URL.Query()
+		qs := url.Values{}
+		for _, k := range []string{"a", "s"} {
+			if q.Get(k) != "" {
+				qs.Set(k, q.Get(k))
+			}
+		}
+		if len(qs) > 0 {
+			resp["url"] = resp["url"].(string) + "?" + qs.Encode()
+		}
 	}
 	writeJSON(w, 200, resp)
 }
@@ -178,8 +222,13 @@ func (s *Server) serveHLS(w http.ResponseWriter, r *http.Request) {
 		fail(w, 404, "not found")
 		return
 	}
-	key := strconv.FormatInt(pathID(r), 10)
-	dir, err := s.TC.Dir(key, p, 0)
+	if !hlsName.MatchString(r.PathValue("file")) {
+		fail(w, 404, "not found")
+		return
+	}
+	opts := s.hlsOpts(r, p)
+	key := opts.Key(pathID(r))
+	dir, err := s.TC.Dir(opts.Key(pathID(r)), p, opts)
 	if err != nil {
 		fail(w, 500, err.Error())
 		return
@@ -200,7 +249,7 @@ func (s *Server) serveHLS(w http.ResponseWriter, r *http.Request) {
 	s.TC.Touch(key)
 	if strings.HasSuffix(name, ".m3u8") {
 		w.Header().Set("Content-Type", "application/vnd.apple.mpegurl")
-		if tok := r.URL.Query().Get("t"); tok != "" { // segments must carry the token too
+		if rq := r.URL.RawQuery; rq != "" { // segments must carry the token and track selection too
 			b, err := os.ReadFile(full)
 			if err != nil {
 				fail(w, 404, "not ready")
@@ -209,7 +258,7 @@ func (s *Server) serveHLS(w http.ResponseWriter, r *http.Request) {
 			lines := strings.Split(string(b), "\n")
 			for i, l := range lines {
 				if l != "" && !strings.HasPrefix(l, "#") {
-					lines[i] = l + "?t=" + tok
+					lines[i] = l + "?" + rq
 				}
 			}
 			w.Header().Set("Cache-Control", "no-cache")

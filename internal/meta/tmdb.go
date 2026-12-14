@@ -4,6 +4,7 @@ package meta
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/url"
 	"strconv"
@@ -55,3 +56,67 @@ func (t *TMDB) Lookup(ctx context.Context, kind, title string, year int) (string
 	}
 	return r.Results[0].Overview, poster
 }
+
+type Candidate struct {
+	Title    string `json:"title"`
+	Year     int    `json:"year"`
+	Overview string `json:"overview"`
+	Poster   string `json:"poster"`
+}
+
+// Search returns the top TMDb matches so an admin can pick the right one.
+func (t *TMDB) Search(ctx context.Context, kind, query string) ([]Candidate, error) {
+	key := t.Key()
+	if key == "" {
+		return nil, errNoKey
+	}
+	endpoint := "/search/movie"
+	if kind == "show" {
+		endpoint = "/search/tv"
+	}
+	req, _ := http.NewRequestWithContext(ctx, "GET", t.Base+endpoint+"?"+url.Values{"api_key": {key}, "query": {query}}.Encode(), nil)
+	resp, err := t.Client.Do(req)
+	if err != nil {
+		return nil, err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != 200 {
+		return nil, fmt.Errorf("TMDb: %s", resp.Status)
+	}
+	var r struct {
+		Results []struct {
+			Title, Name  string
+			ReleaseDate  string `json:"release_date"`
+			FirstAirDate string `json:"first_air_date"`
+			Overview     string
+			Poster       string `json:"poster_path"`
+		} `json:"results"`
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&r); err != nil {
+		return nil, err
+	}
+	out := []Candidate{}
+	for _, x := range r.Results {
+		c := Candidate{Title: x.Title, Overview: x.Overview}
+		if c.Title == "" {
+			c.Title = x.Name
+		}
+		d := x.ReleaseDate
+		if d == "" {
+			d = x.FirstAirDate
+		}
+		if len(d) >= 4 {
+			c.Year, _ = strconv.Atoi(d[:4])
+		}
+		if x.Poster != "" {
+			c.Poster = "https://image.tmdb.org/t/p/w342" + x.Poster
+		}
+		out = append(out, c)
+		if len(out) == 8 {
+			break
+		}
+	}
+	return out, nil
+}
+
+var errNoKey = fmt.Errorf("add a TMDb API key in Admin → Settings first")
