@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"database/sql"
 	"fmt"
+	"github.com/johnny4091-allstar/aurora-media-server/internal/probe"
 	"github.com/johnny4091-allstar/aurora-media-server/internal/transcode"
 	"net/http"
 	"net/url"
@@ -158,21 +159,57 @@ func (s *Server) mediaPath(r *http.Request) (string, bool) {
 	return p, err == nil
 }
 
-var hlsName = regexp.MustCompile(`^(index\.m3u8|seg\d{5}\.ts)$`)
+var hlsName = regexp.MustCompile(`^(index\.m3u8|init\.mp4|seg\d{5}\.(ts|m4s))$`)
 
 var directExt = map[string]bool{".mp4": true, ".m4v": true, ".webm": true, ".mp3": true, ".m4a": true, ".ogg": true, ".opus": true, ".wav": true, ".flac": true, ".aac": true}
 
-// opts reads the optional audio-track (a) and burn-in subtitle (s) selections from the query.
+func set(csv string) map[string]bool {
+	m := map[string]bool{}
+	for _, v := range strings.Split(csv, ",") {
+		if v = strings.TrimSpace(strings.ToLower(v)); v != "" {
+			m[v] = true
+		}
+	}
+	return m
+}
+
+// readCaps reads what the player says it can decode (vc, ac, ct lists). Players that send
+// nothing (casting, older apps) are treated as a plain browser.
+func readCaps(r *http.Request) (probe.Caps, bool) {
+	q := r.URL.Query()
+	if q.Get("vc") == "" && q.Get("ac") == "" {
+		return probe.Caps{}, false
+	}
+	return probe.Caps{Video: set(q.Get("vc")), Audio: set(q.Get("ac")), Container: set(q.Get("ct")), Native: q.Get("native") == "1"}, true
+}
+
+// hlsOpts reads the audio-track (a), burn-in subtitle (s) and pass-through (v, au) selections.
 func (s *Server) hlsOpts(r *http.Request, path string) transcode.Options {
+	q := r.URL.Query()
 	o := transcode.Options{BurnSub: -1}
-	if v, err := strconv.Atoi(r.URL.Query().Get("a")); err == nil && v > 0 {
+	if v, err := strconv.Atoi(q.Get("a")); err == nil && v > 0 {
 		o.Audio = v
 	}
-	if v, err := strconv.Atoi(r.URL.Query().Get("s")); err == nil && v >= 0 {
+	if v, err := strconv.Atoi(q.Get("s")); err == nil && v >= 0 {
 		o.BurnSub = v
 	}
-	if in := s.probeInfo(path); in != nil && in.CanCopyVideo() {
-		o.CopyVideo = true
+	in := s.probeInfo(path)
+	if in == nil {
+		return o
+	}
+	o.NoVideo = in.VCodec == ""
+	switch q.Get("v") {
+	case "": // players that did not say what they support: pass plain H.264 through
+		o.CopyVideo = in.CanCopyVideo()
+	case "copy": // only ever honoured for streams HLS can carry
+		o.CopyVideo = in.CanCopyVideo() || in.VCodec == "hevc"
+		o.FMP4 = in.VCodec == "hevc"
+	}
+	if q.Get("au") == "copy" && o.Audio < len(in.Audio) {
+		switch in.Audio[o.Audio].Codec {
+		case "aac", "ac3", "eac3":
+			o.CopyAudio = true
+		}
 	}
 	return o
 }
@@ -183,16 +220,22 @@ func (s *Server) needsTranscode(r *http.Request, path string) bool {
 	if q.Get("transcode") == "1" || q.Get("s") != "" {
 		return true
 	}
-	if a, _ := strconv.Atoi(q.Get("a")); a > 0 {
+	a, _ := strconv.Atoi(q.Get("a"))
+	in := s.probeInfo(path)
+	if c, ok := readCaps(r); ok && in != nil {
+		return !in.PlayableBy(c, max(a, 0))
+	}
+	if a > 0 {
 		return true
 	}
-	if in := s.probeInfo(path); in != nil {
+	if in != nil {
 		return !in.DirectPlayable()
 	}
 	return !directExt[strings.ToLower(filepath.Ext(path))]
 }
 
-// playInfo tells the player whether to direct-play the file or use an HLS transcode.
+// playInfo tells the player whether to play the file as it is ("direct"), have it repackaged
+// with the video untouched ("remux"), or have it converted ("transcode").
 func (s *Server) playInfo(w http.ResponseWriter, r *http.Request) {
 	p, ok := s.mediaPath(r)
 	if !ok {
@@ -202,13 +245,12 @@ func (s *Server) playInfo(w http.ResponseWriter, r *http.Request) {
 	id := pathID(r)
 	direct := !s.needsTranscode(r, p)
 	if !direct && s.ffmpeg() == "" {
-		direct = true // best effort: let the browser try
+		direct = true // best effort: let the player try
 	}
-	resp := map[string]any{"direct": direct}
+	resp := map[string]any{"direct": direct, "mode": "direct"}
 	if direct {
 		resp["url"] = fmt.Sprintf("/api/media/%d/file", id)
 	} else {
-		resp["url"] = fmt.Sprintf("/api/media/%d/hls/index.m3u8", id)
 		q := r.URL.Query()
 		qs := url.Values{}
 		for _, k := range []string{"a", "s"} {
@@ -216,6 +258,23 @@ func (s *Server) playInfo(w http.ResponseWriter, r *http.Request) {
 				qs.Set(k, q.Get(k))
 			}
 		}
+		mode := "transcode"
+		in := s.probeInfo(p)
+		if c, ok := readCaps(r); ok && in != nil {
+			a, _ := strconv.Atoi(q.Get("a"))
+			v, au := in.CopyFor(c, max(a, 0))
+			qs.Set("v", map[bool]string{true: "copy", false: "enc"}[v && q.Get("s") == ""])
+			if au {
+				qs.Set("au", "copy")
+			}
+			if v && q.Get("s") == "" && in.VCodec != "" {
+				mode = "remux"
+			}
+		} else if in != nil && in.CanCopyVideo() && q.Get("s") == "" {
+			mode = "remux"
+		}
+		resp["mode"] = mode
+		resp["url"] = fmt.Sprintf("/api/media/%d/hls/index.m3u8", id)
 		if len(qs) > 0 {
 			resp["url"] = resp["url"].(string) + "?" + qs.Encode()
 		}
@@ -275,14 +334,18 @@ func (s *Server) serveHLS(w http.ResponseWriter, r *http.Request) {
 			for i, l := range lines {
 				if l != "" && !strings.HasPrefix(l, "#") {
 					lines[i] = l + "?" + rq
+				} else if strings.HasPrefix(l, "#EXT-X-MAP:") {
+					lines[i] = strings.Replace(l, `init.mp4"`, `init.mp4?`+rq+`"`, 1)
 				}
 			}
 			w.Header().Set("Cache-Control", "no-cache")
 			w.Write([]byte(strings.Join(lines, "\n")))
 			return
 		}
-	} else {
+	} else if strings.HasSuffix(name, ".ts") {
 		w.Header().Set("Content-Type", "video/mp2t")
+	} else {
+		w.Header().Set("Content-Type", "video/mp4")
 	}
 	w.Header().Set("Cache-Control", "no-cache")
 	http.ServeFile(w, r, full)

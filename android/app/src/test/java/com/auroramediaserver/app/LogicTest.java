@@ -34,4 +34,23 @@ public class LogicTest {
         assertTrue(Updater.compare("1.0.4", "1.0.5") < 0);
         assertTrue(Updater.compare("garbage", "1.0.0") < 0);
     }
+
+    @Test
+    public void trustedCertificatesAreTiedToTheirServer() {
+        java.util.Map<String, Object> prefs = new java.util.HashMap<>();
+        prefs.put("cert:203.0.113.7:2027", "AA:BB");
+        prefs.put("base", "https://203.0.113.7:2027");
+        assertTrue(Pins.trustedFor(prefs, "203.0.113.7", "AA:BB"));
+        assertTrue(!Pins.trustedFor(prefs, "github.com", "AA:BB"));       // never for another address
+        assertTrue(!Pins.trustedFor(prefs, "203.0.113.7", "CC:DD"));      // never a different certificate
+        assertTrue(!Pins.trustedFor(prefs, "203.0.113.7", ""));
+        assertTrue(Pins.trustedAnywhere(prefs, "AA:BB"));
+        assertTrue(!Pins.trustedAnywhere(prefs, "https://203.0.113.7:2027"));
+        assertEquals(95, Pins.fingerprint(new byte[]{1, 2, 3}).length());
+    }
+
+    @Test
+    public void playerTellsTheServerWhatItCanPlay() {
+        assertEquals("a,b", PlayerActivity.join(new java.util.LinkedHashSet<>(java.util.Arrays.asList("a", "b"))));
+    }
 }

@@ -15,6 +15,7 @@ A self-hosted media server for Windows (single `aurora.exe`, also runs on Linux/
 - **Direct play** with seeking, **automatic HLS transcoding** (ffmpeg) for formats browsers can't play (MKV, HEVC, AVI…)
 - **Tracks**: audio-track switching (remembers your language), embedded subtitles extracted to WebVTT on demand and cached, sidecar `.srt`/`.vtt`, image subtitles (PGS/DVD) burned in via transcode
 - **Smart playback**: ffprobe decides direct play vs HLS from the actual codecs; H.264 is remuxed (no re-encode) when only the container or audio is the problem; optional hardware encoders (NVENC/QSV/AMF) with a built-in test button
+- **Wide codec support**: every player tells the server what it can decode, and gets the file untouched whenever it can play it. The Android / Android TV app has its own player (device decoders for HEVC, AV1, H.264, VP9, VP8, MPEG-4, MPEG-2, VC-1 where the device has them, plus bundled sound decoders for TrueHD, DTS, EAC3, AC3, ALAC, FLAC, Opus, Vorbis, AAC, MP3, PCM). When a device cannot decode something (for example WMA, or VC-1 on most phones) only that part is converted; HEVC video is passed through untouched when just the sound needs converting. Music in formats browsers lack (ALAC, WMA, AIFF…) is converted on the fly
 - **Multi-user** accounts (bcrypt), admin/non-admin roles, per-user progress
 - **Metadata** (posters, summaries) from TMDb when you add an API key
 - **Self-updater**: checks GitHub Releases, verifies SHA-256, swaps the binary and restarts (manual button or automatic)

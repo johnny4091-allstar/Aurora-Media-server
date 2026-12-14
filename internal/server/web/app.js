@@ -272,6 +272,12 @@ async function pageItem(id) {
     if ($('#a-start')) $('#a-start').onclick = () => play(id, { start: 0 });
     $('#a-mark').onclick = async () => { await api(`/media/${id}/progress`, 'POST', { position: 0, watched: !m.watched }); route(); };
     if ($('#a-fix')) $('#a-fix').onclick = () => fixMatch(id, 'movie', m.title);
+    api(`/media/${id}/streams`).then(st => {
+      const c = $('.hero .chips'); if (!c || !st.video || location.hash !== '#/item/' + id) return;
+      const h = st.video.height, w = st.video.width, res = w >= 3800 || h >= 2000 ? '4K' : w >= 1900 || h >= 1000 ? '1080p' : w >= 1260 || h >= 700 ? '720p' : h ? h + 'p' : '';
+      const a = st.audio.find(x => x.default) || st.audio[0], ch = a && ({ 1: 'Mono', 2: 'Stereo', 6: '5.1', 8: '7.1' })[a.channels];
+      c.insertAdjacentHTML('beforeend', [res, codecName(st.video.codec), a && codecName(a.codec) + (ch ? ' ' + ch : '')].filter(Boolean).map(x => `<span class="chip tech">${esc(x)}</span>`).join(''));
+    }).catch(() => { });
   };
   return `<div class="hero"><div class="bd ${m.backdrop ? 'clear' : ''}" style="background-image:url('${esc(m.backdrop || src)}')"></div><div class="in">
     <div class="pic ${m.poster ? '' : 'w'}">${imgTag(m.poster || m.backdrop || src)}</div>
@@ -425,6 +431,24 @@ function castStateChanged() {
   try { if (CAST.rp.playerState === 'IDLE' && castSession()?.getSessionObj().media[0]?.idleReason === 'FINISHED') onEnded(); } catch { }
 }
 
+/* ---------- what this device can play without conversion ---------- */
+const CAPS = (() => {
+  const v = document.createElement('video'), can = t => v.canPlayType(t) !== '', vc = ['h264'], ac = [], ct = ['mp4', 'mp3'];
+  const add = (arr, n, ...types) => { if (types.some(can)) arr.push(n); };
+  add(vc, 'hevc', 'video/mp4; codecs="hvc1.1.6.L93.B0"', 'video/mp4; codecs="hev1.1.6.L93.B0"'); add(vc, 'av1', 'video/mp4; codecs="av01.0.05M.08"');
+  add(vc, 'vp9', 'video/webm; codecs="vp9"', 'video/mp4; codecs="vp09.00.10.08"'); add(vc, 'vp8', 'video/webm; codecs="vp8"');
+  add(ac, 'aac', 'audio/mp4; codecs="mp4a.40.2"'); add(ac, 'mp3', 'audio/mpeg'); add(ac, 'opus', 'audio/webm; codecs="opus"', 'audio/ogg; codecs="opus"');
+  add(ac, 'vorbis', 'audio/ogg; codecs="vorbis"', 'audio/webm; codecs="vorbis"'); add(ac, 'flac', 'audio/flac', 'audio/mp4; codecs="flac"');
+  add(ac, 'ac3', 'audio/mp4; codecs="ac-3"'); add(ac, 'eac3', 'audio/mp4; codecs="ec-3"'); add(ac, 'alac', 'audio/mp4; codecs="alac"'); add(ac, 'pcm', 'audio/wav');
+  add(ct, 'webm', 'video/webm'); add(ct, 'ogg', 'audio/ogg'); add(ct, 'wav', 'audio/wav'); add(ct, 'flac', 'audio/flac'); add(ct, 'aac', 'audio/aac');
+  if (can('video/x-matroska') || window.chrome) ct.push('mkv');   // Chromium plays Matroska even though it does not say so
+  return `vc=${vc}&ac=${ac}&ct=${ct}`;
+})();
+const CODEC = { h264: 'H.264', hevc: 'HEVC', av1: 'AV1', vp9: 'VP9', vp8: 'VP8', mpeg4: 'MPEG-4', mpeg2: 'MPEG-2', mpeg1: 'MPEG-1', vc1: 'VC-1', wmv: 'WMV', truehd: 'TrueHD', eac3: 'EAC3', ac3: 'AC3', dts: 'DTS', flac: 'FLAC', opus: 'Opus', aac: 'AAC', alac: 'ALAC', pcm: 'PCM', vorbis: 'Vorbis', mp3: 'MP3', wma: 'WMA', mp2: 'MP2' };
+const codecName = c => CODEC[c] || (c || '').toUpperCase();
+const inApp = () => !!(window.AuroraApp && AuroraApp.play);   // the Android app plays video with its own player
+window.auroraNativeDone = () => { if (me && !P.id) route(); };
+
 /* ---------- video player ---------- */
 const P = { id: null, m: null, info: null, hls: null, casting: false, nextId: 0, subs: [], sub: -1, tc: false, lastT: 0, ended: false };
 const video = $('#video');
@@ -449,14 +473,15 @@ setInterval(tick, 250);
 
 async function play(id, o = {}) {
   stopAudio();
+  if (inApp() && !castSession()) return AuroraApp.play(String(id), o.start ?? -1);
   if (P.id && P.id !== id) saveNow();
   let m, st, nx;
   try { [m, st, nx] = await Promise.all([api('/media/' + id), api(`/media/${id}/streams`), api(`/media/${id}/next`)]); }
   catch (e) { return toast(e.message, { type: 'error' }); }
   // audio track: explicit choice > remembered language > file default
   let a = o.a; if (a === undefined) { const pl = store.get('alang', ''); const i = st.audio.findIndex(t => pl && t.lang === pl); a = i > 0 ? i : 0; }
-  const qs = new URLSearchParams(); if (o.tc) qs.set('transcode', '1'); if (a > 0) qs.set('a', a); if (o.s !== undefined && o.s >= 0) qs.set('s', o.s);
-  let info; try { info = await api(`/media/${id}/play${qs.size ? '?' + qs : ''}`); } catch (e) { return toast(e.message, { type: 'error' }); }
+  const qs = new URLSearchParams(CAPS); if (o.tc) qs.set('transcode', '1'); if (a > 0) qs.set('a', a); if (o.s !== undefined && o.s >= 0) qs.set('s', o.s);
+  let info; try { info = await api(`/media/${id}/play?${qs}`); } catch (e) { return toast(e.message, { type: 'error' }); }
   const text = st.subs.filter(x => x.url);
   P.ready = false;   // no progress is saved until the new item has loaded
   Object.assign(P, { id, m, info, audio: st.audio, subs: st.subs, textSubs: text, nextId: nx.id, tc: !!o.tc, a, burn: o.s ?? -1, qs: qs.toString(), ended: false, sub: -1 });
@@ -464,7 +489,7 @@ async function play(id, o = {}) {
   $('#player').hidden = false; document.body.classList.add('noscroll'); $('#upnext').hidden = true; clearInterval(P.unTimer);
   $('#ptitle').textContent = m.kind === 'show' ? `${m.show} — S${m.season}E${m.episode}${m.title.replace(/^.* S\d+E\d+$/, '') ? ' · ' + m.title : ''}` : m.title + (m.year ? ` (${m.year})` : '');
   $('#pnext').hidden = !P.nextId; $('#psub').hidden = !P.subs.length; $('#paud').hidden = P.audio.length < 2;
-  $('#pset').textContent = P.tc ? 'Transcode' : (info.direct ? 'Direct' : 'HLS');
+  $('#pset').textContent = info.direct ? 'Direct play' : (info.mode === 'remux' ? 'Converting sound' : 'Converting');
   document.title = '▶ ' + m.title; wake();
   if (castSession()) {
     try { await castLoad(id, start); return; } catch (e) { toast(e.message, { type: 'error', ms: 7000 }); P.casting = false; }
@@ -492,7 +517,7 @@ function localLoad(start) {
   }, { once: true });
   video.play().catch(() => { });
 }
-video.onerror = () => { if (P.info?.direct && !P.tc && P.id) { toast('Browser could not play this file directly — switching to transcoding'); play(P.id, { tc: true, a: P.a, start: video.currentTime || 0 }); } };
+video.onerror = () => { if (P.info?.direct && !P.tc && P.id) { toast('This browser could not play the file as it is — converting it instead'); play(P.id, { tc: true, a: P.a, start: video.currentTime || 0 }); } };
 ['waiting', 'seeking'].forEach(ev => video.addEventListener(ev, () => $('#spin').hidden = false));
 ['playing', 'canplay', 'seeked'].forEach(ev => video.addEventListener(ev, () => $('#spin').hidden = true));
 video.addEventListener('pause', () => { if (!P.casting && !video.ended) saveNow(); });
@@ -542,7 +567,7 @@ $('#seek').addEventListener('pointermove', e => { const r = e.target.getBounding
 $('#seek').addEventListener('pointerleave', () => $('#seektip').hidden = true);
 $('#pspeed').onclick = () => popup($('#pspeed'), [0.5, 0.75, 1, 1.25, 1.5, 2].map(s => ({ label: s + '×', on: video.playbackRate === s, fn: () => { video.playbackRate = s; store.set('speed', s); $('#pspeed').textContent = s + '×'; } })), $('#player'));
 const reopen = extra => play(P.id, { tc: P.tc, a: P.a, s: P.burn >= 0 ? P.burn : undefined, start: cur().t, ...extra });
-$('#pset').onclick = () => popup($('#pset'), [{ label: 'Auto (direct play when possible)', on: !P.tc, fn: () => reopen({ tc: false }) }, { label: 'Force transcode (compatibility)', on: P.tc, fn: () => reopen({ tc: true }) }], $('#player'));
+$('#pset').onclick = () => popup($('#pset'), [{ label: 'Auto (direct play when possible)', on: !P.tc, fn: () => reopen({ tc: false }) }, { label: 'Always convert (compatibility)', on: P.tc, fn: () => reopen({ tc: true }) }], $('#player'));
 $('#paud').onclick = () => popup($('#paud'), P.audio.map((t, i) => ({ label: t.label, on: P.a === i, fn: () => { store.set('alang', t.lang || ''); reopen({ a: i }); } })), $('#player'));
 function setSub(i, quiet) {
   const sub = P.subs[i];
@@ -565,7 +590,14 @@ const A = { q: [], i: -1 }, audio = $('#audio');
 function playQueue(items, i) { if (!items.length) return; if (P.id) closePlayer(); A.q = items; A.i = i; loadTrack(); }
 function loadTrack() {
   const t = A.q[A.i]; if (!t) return stopAudio(true);
-  audio.src = `/api/media/${t.id}/file`; audio.volume = store.get('avol', 1); $('#avol').value = audio.volume; audio.play().catch(() => { });
+  if (A.hls) { A.hls.destroy(); A.hls = null; }
+  api(`/media/${t.id}/play?${CAPS}`).catch(() => ({ direct: true, url: `/api/media/${t.id}/file` })).then(info => {
+    if (A.q[A.i] !== t) return;
+    if (info.direct || !window.Hls || !Hls.isSupported()) audio.src = info.url;
+    else { const h = A.hls = new Hls(); h.loadSource(info.url); h.attachMedia(audio); h.on(Hls.Events.ERROR, (_, d) => { if (d.fatal) audio.onerror(); }); }
+    audio.play().catch(() => { });
+  });
+  audio.volume = store.get('avol', 1); $('#avol').value = audio.volume;
   $('#audiobar').hidden = false; $('#atitle').textContent = t.title; $('#asub').textContent = `${t.artist || 'Unknown artist'} — ${t.album || ''} · ${A.i + 1}/${A.q.length}`;
   const art = $('#aart'); art.style.background = gradient(t.album + t.artist); art.textContent = (t.album || t.title)[0];
   if ('mediaSession' in navigator) { navigator.mediaSession.metadata = new MediaMetadata({ title: t.title, artist: t.artist, album: t.album }); navigator.mediaSession.setActionHandler('previoustrack', prevTrack); navigator.mediaSession.setActionHandler('nexttrack', nextTrack); }
@@ -573,12 +605,12 @@ function loadTrack() {
 }
 const nextTrack = () => { if (A.i + 1 < A.q.length) { A.i++; loadTrack(); } else stopAudio(true); };
 const prevTrack = () => { if (audio.currentTime > 4) audio.currentTime = 0; else if (A.i > 0) { A.i--; loadTrack(); } };
-function stopAudio(hide) { audio.pause(); if (hide) { audio.removeAttribute('src'); $('#audiobar').hidden = true; A.q = []; A.i = -1; } }
+function stopAudio(hide) { audio.pause(); if (hide) { if (A.hls) { A.hls.destroy(); A.hls = null; } audio.removeAttribute('src'); $('#audiobar').hidden = true; A.q = []; A.i = -1; } }
 $('#appp').onclick = () => audio.paused ? audio.play() : audio.pause(); $('#anext').onclick = nextTrack; $('#aprev').onclick = prevTrack; $('#aclose').onclick = () => stopAudio(true);
 audio.onended = nextTrack; audio.onerror = () => { toast('Cannot play “' + (A.q[A.i]?.title || 'track') + '” — skipping', { type: 'error' }); nextTrack(); };
-audio.ontimeupdate = () => { $('#atime').textContent = clock(audio.currentTime); $('#adur').textContent = clock(audio.duration || A.q[A.i]?.duration); if (audio.duration) $('#aseek').value = audio.currentTime / audio.duration * 1000; };
+audio.ontimeupdate = () => { $('#atime').textContent = clock(audio.currentTime); const ad = A.hls ? (A.q[A.i]?.duration || audio.duration) : audio.duration; $('#adur').textContent = clock(ad || A.q[A.i]?.duration); if (ad) $('#aseek').value = audio.currentTime / ad * 1000; };
 audio.onplay = audio.onpause = () => $('#appp').innerHTML = ic(audio.paused ? 'play' : 'pause');
-$('#aseek').oninput = e => { if (audio.duration) audio.currentTime = e.target.value / 1000 * audio.duration; };
+$('#aseek').oninput = e => { const ad = A.hls ? (A.q[A.i]?.duration || audio.duration) : audio.duration; if (ad) audio.currentTime = e.target.value / 1000 * ad; };
 $('#avol').oninput = e => { audio.volume = +e.target.value; store.set('avol', +e.target.value); };
 
 /* ---------- keyboard ---------- */

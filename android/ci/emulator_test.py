@@ -171,6 +171,65 @@ if sessions() != start + 1:
 shot("5-reopened")
 print("ok: reopening keeps you signed in")
 
+# 5b. Videos play in the app's own player. A file with HEVC picture and DTS sound is handed over
+#     untouched; a Windows Media file, which Android cannot open, is converted by the server.
+def media_id(title):
+    db = sqlite3.connect("file:%s?mode=ro" % os.path.join(DATA, "aurora.db"), uri=True)
+    try:
+        row = db.execute("select id from media where title like ?", (title + "%",)).fetchone()
+        return row[0] if row else None
+    finally:
+        db.close()
+
+
+def saved_position(mid):
+    db = sqlite3.connect("file:%s?mode=ro" % os.path.join(DATA, "aurora.db"), uri=True)
+    try:
+        row = db.execute("select max(position) from progress where media_id=?", (mid,)).fetchone()
+        return (row[0] or 0) if row else 0
+    finally:
+        db.close()
+
+
+def player_log():
+    return adb("logcat", "-d", "-s", "AuroraPlayer:V", check=False)
+
+
+def play_and_check(title, mode, shot_name):
+    mid = media_id(title)
+    if mid is None:
+        sys.exit("FAIL: the server has no item called " + title)
+    adb("logcat", "-c", check=False)
+    adb("shell", "am", "start", "-n", PKG + "/.MainActivity", "--el", "play", str(mid))
+    want = "playing id=%d mode=%s" % (mid, mode)
+    end = time.time() + 90
+    while time.time() < end and want not in player_log():
+        time.sleep(2)
+    log = player_log()
+    if want not in log:
+        shot(shot_name + "-failed")
+        print(log[-3000:])
+        sys.exit("FAIL: %s did not start playing as '%s'" % (title, mode))
+    end = time.time() + 60
+    while time.time() < end and saved_position(mid) < 5:
+        time.sleep(2)
+    shot(shot_name)
+    key(BACK)
+    time.sleep(3)
+    pos = saved_position(mid)
+    line = [l for l in player_log().splitlines() if "playing id=" in l][-1]
+    if pos < 5:
+        print(player_log()[-3000:])
+        sys.exit("FAIL: %s played but the server has no saved position (%s)" % (title, pos))
+    print("ok: %s -> %s, position saved at %ds" % (title, mode, pos))
+    print("    " + line.split("AuroraPlayer:")[-1].strip()[:400])
+
+
+play_and_check("Direct Play", "direct", "5b-direct-play")
+play_and_check("Windows Media", "converted", "5c-converted")
+if node(dump(), "server") is not None:
+    sys.exit("FAIL: leaving the player did not return to the library")
+
 # 6. Android TV style: TV-sized screen, remote control keys only (no touch).
 adb("shell", "pm", "clear", PKG)
 adb("shell", "wm", "size", "1920x1080")

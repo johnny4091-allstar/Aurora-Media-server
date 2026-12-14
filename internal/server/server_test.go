@@ -400,6 +400,15 @@ func TestBuildArgs(t *testing.T) {
 	if a := join(transcode.Options{BurnSub: 2, CopyVideo: true, Audio: 1}); !strings.Contains(a, "[0:v:0][0:s:2]overlay") || strings.Contains(a, "-c:v copy") || !strings.Contains(a, "0:a:1?") {
 		t.Fatal("burn-in must re-encode with overlay: " + a)
 	}
+	if a := join(transcode.Options{BurnSub: -1, CopyVideo: true, FMP4: true, CopyAudio: true}); !strings.Contains(a, "-tag:v hvc1") || !strings.Contains(a, "-c:a copy") || !strings.Contains(a, "fmp4") || !strings.Contains(a, "seg%05d.m4s") {
+		t.Fatalf("hevc pass-through args: %s", a)
+	}
+	if a := join(transcode.Options{BurnSub: -1, NoVideo: true}); !strings.Contains(a, "-vn") || strings.Contains(a, "libx264") || strings.Contains(a, "0:v:0") {
+		t.Fatalf("audio-only args: %s", a)
+	}
+	if k1, k2 := (transcode.Options{BurnSub: -1}).Key(1), (transcode.Options{BurnSub: -1, CopyVideo: true}).Key(1); k1 == k2 {
+		t.Fatal("different conversions must not share a cache key")
+	}
 	if a := join(transcode.Options{BurnSub: -1, Encoder: "h264_nvenc"}); !strings.Contains(a, "h264_nvenc") || strings.Contains(a, "libx264") {
 		t.Fatal("hardware encoder not used: " + a)
 	}
