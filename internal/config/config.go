@@ -2,6 +2,8 @@
 package config
 
 import (
+	"crypto/rand"
+	"encoding/hex"
 	"encoding/json"
 	"os"
 	"path/filepath"
@@ -10,15 +12,23 @@ import (
 )
 
 type Config struct {
-	Port        int    `json:"port"`
-	FFmpegPath  string `json:"ffmpegPath"`  // empty = look next to aurora.exe, then PATH
-	FFprobePath string `json:"ffprobePath"` // empty = same
-	TMDBKey     string `json:"tmdbKey"`     // optional; enables posters/overviews
-	UpdateRepo  string `json:"updateRepo"`  // "owner/repo" of GitHub releases
-	AutoUpdate  bool   `json:"autoUpdate"`  // download+apply updates automatically
-	ScanMinutes int    `json:"scanMinutes"` // periodic rescan interval, 0 = off
-	DataDir     string `json:"-"`
-	mu          sync.Mutex
+	Port         int    `json:"port"`
+	FFmpegPath   string `json:"ffmpegPath"`  // empty = look next to aurora.exe, then PATH
+	FFprobePath  string `json:"ffprobePath"` // empty = same
+	TMDBKey      string `json:"tmdbKey"`     // optional; enables posters/overviews
+	UpdateRepo   string `json:"updateRepo"`  // "owner/repo" of GitHub releases
+	AutoUpdate   bool   `json:"autoUpdate"`  // download+apply updates automatically
+	ScanMinutes  int    `json:"scanMinutes"` // periodic rescan interval, 0 = off
+	HTTPSPort    int    `json:"httpsPort"`
+	StreamSecret string `json:"streamSecret"`
+	HWEncoder    string `json:"hwEncoder"`
+	DLNAEnabled  bool   `json:"dlnaEnabled"`
+	DLNAName     string `json:"dlnaName"`
+	DLNAUUID     string `json:"dlnaUuid"`
+	TLSCert      string `json:"tlsCert"`
+	TLSKey       string `json:"tlsKey"`
+	DataDir      string `json:"-"`
+	mu           sync.Mutex
 }
 
 // DataDir returns the per-machine data location.
@@ -39,7 +49,7 @@ func Load(dataDir string) (*Config, error) {
 	if err := os.MkdirAll(dataDir, 0o755); err != nil {
 		return nil, err
 	}
-	c := &Config{Port: 8096, UpdateRepo: "johnny4091-allstar/Aurora-Media-server", AutoUpdate: false, ScanMinutes: 60, DataDir: dataDir}
+	c := &Config{Port: 8096, UpdateRepo: "johnny4091-allstar/Aurora-Media-server", AutoUpdate: false, ScanMinutes: 60, HTTPSPort: 8920, DataDir: dataDir}
 	b, err := os.ReadFile(filepath.Join(dataDir, "config.json"))
 	if err == nil {
 		if err := json.Unmarshal(b, c); err != nil {
@@ -50,6 +60,22 @@ func Load(dataDir string) (*Config, error) {
 	}
 	if c.Port == 0 {
 		c.Port = 8096
+	}
+	if c.StreamSecret == "" {
+		b := make([]byte, 32)
+		rand.Read(b)
+		c.StreamSecret = hex.EncodeToString(b)
+	}
+	if c.DLNAUUID == "" {
+		b := make([]byte, 16)
+		rand.Read(b)
+		b[6], b[8] = b[6]&0x0f|0x40, b[8]&0x3f|0x80
+		h := hex.EncodeToString(b)
+		c.DLNAUUID = h[:8] + "-" + h[8:12] + "-" + h[12:16] + "-" + h[16:20] + "-" + h[20:]
+	}
+	if c.DLNAName == "" {
+		host, _ := os.Hostname()
+		c.DLNAName = "Aurora on " + host
 	}
 	return c, c.Save()
 }

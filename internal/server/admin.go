@@ -59,12 +59,18 @@ type settings struct {
 	UpdateRepo  string `json:"updateRepo"`
 	AutoUpdate  bool   `json:"autoUpdate"`
 	ScanMinutes int    `json:"scanMinutes"`
+	HTTPSPort   int    `json:"httpsPort"`
+	HWEncoder   string `json:"hwEncoder"`
+	DLNAEnabled bool   `json:"dlnaEnabled"`
+	DLNAName    string `json:"dlnaName"`
+	TLSCert     string `json:"tlsCert"`
+	TLSKey      string `json:"tlsKey"`
 	FFmpegFound bool   `json:"ffmpegFound"`
 }
 
 func (s *Server) getSettings(w http.ResponseWriter, r *http.Request) {
 	c := s.Cfg
-	writeJSON(w, 200, settings{c.FFmpegPath, c.TMDBKey, c.UpdateRepo, c.AutoUpdate, c.ScanMinutes, s.ffmpeg() != ""})
+	writeJSON(w, 200, settings{c.FFmpegPath, c.TMDBKey, c.UpdateRepo, c.AutoUpdate, c.ScanMinutes, c.HTTPSPort, c.HWEncoder, c.DLNAEnabled, c.DLNAName, c.TLSCert, c.TLSKey, s.ffmpeg() != ""})
 }
 
 func (s *Server) putSettings(w http.ResponseWriter, r *http.Request) {
@@ -75,7 +81,11 @@ func (s *Server) putSettings(w http.ResponseWriter, r *http.Request) {
 	}
 	c := s.Cfg
 	c.Lock()
-	c.FFmpegPath, c.TMDBKey, c.UpdateRepo, c.AutoUpdate, c.ScanMinutes = b.FFmpegPath, b.TMDBKey, b.UpdateRepo, b.AutoUpdate, b.ScanMinutes
+	c.FFmpegPath, c.TMDBKey, c.UpdateRepo, c.AutoUpdate, c.ScanMinutes, c.HTTPSPort = b.FFmpegPath, b.TMDBKey, b.UpdateRepo, b.AutoUpdate, b.ScanMinutes, b.HTTPSPort
+	c.HWEncoder, c.DLNAEnabled, c.TLSCert, c.TLSKey = b.HWEncoder, b.DLNAEnabled, b.TLSCert, b.TLSKey
+	if strings.TrimSpace(b.DLNAName) != "" {
+		c.DLNAName = strings.TrimSpace(b.DLNAName)
+	}
 	c.Unlock()
 	s.Upd.Repo = c.UpdateRepo
 	if err := c.Save(); err != nil {

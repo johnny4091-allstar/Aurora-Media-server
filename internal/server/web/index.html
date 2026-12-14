@@ -2,23 +2,67 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0b0d13">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="apple-touch-icon" href="/icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
 <title>Aurora Media Server</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='14' fill='%237c5cff'/%3E%3Cpath d='M13 10v12l10-6z' fill='white'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <header id="bar" hidden>
-  <a class="brand" href="#/">◐ Aurora</a>
+  <a class="brand" href="#/"><span class="logo"></span>Aurora</a>
   <nav id="nav"></nav>
-  <input id="search" type="search" placeholder="Search…">
-  <span id="who"></span>
-  <button id="logout" class="ghost">Sign out</button>
+  <div class="searchbox">
+    <input id="search" type="search" placeholder="Search  ( / )" autocomplete="off" spellcheck="false">
+    <div id="sres" hidden></div>
+  </div>
+  <a id="securecast" class="ib" hidden title="Chromecast needs a secure page. Click to open the HTTPS version."></a>
+  <google-cast-launcher id="castbtn" hidden></google-cast-launcher>
+  <button id="usermenu" class="ghost"></button>
 </header>
 <main id="app"></main>
+
 <div id="player" hidden>
-  <div class="ptop"><button id="pclose" class="ghost">← Back</button><span id="ptitle"></span><label><input type="checkbox" id="ptc"> Force transcode</label></div>
-  <video id="video" controls autoplay playsinline></video>
+  <video id="video" playsinline></video>
+  <div id="castpanel" hidden><img id="castart" alt=""><div><div class="mut">Casting to</div><h2 id="castdev"></h2><div id="casttitle" class="mut"></div></div></div>
+  <div id="spin" hidden></div>
+  <div id="upnext" hidden><div class="mut">Up next</div><b id="untitle"></b><div class="row"><button id="unplay">Play now (<span id="uncount">8</span>)</button><button id="uncancel" class="ghost">Cancel</button></div></div>
+  <div id="pui">
+    <div class="ptop"><button id="pclose" class="ib" title="Close (Esc)"></button><div id="ptitle"></div><google-cast-launcher id="castbtn2" hidden></google-cast-launcher></div>
+    <div class="pbot">
+      <div id="seekwrap"><div id="buf"></div><div id="prog"></div><input id="seek" type="range" min="0" max="1000" value="0" step="1" aria-label="Seek"><div id="seektip" hidden></div></div>
+      <div class="prow">
+        <button id="ppp" class="ib" title="Play/Pause (Space)"></button>
+        <button id="pback" class="ib txt" title="Back 10s (J)">−10</button>
+        <button id="pfwd" class="ib txt" title="Forward 10s (L)">+10</button>
+        <button id="pnext" class="ib" title="Next episode (N)" hidden></button>
+        <span id="vol"><button id="pmute" class="ib" title="Mute (M)"></button><input id="pvol" type="range" min="0" max="1" step="0.02" value="1" aria-label="Volume"></span>
+        <span id="ptime">0:00 / 0:00</span>
+        <span class="sp"></span>
+        <button id="paud" class="ib txt" title="Audio track (A)" hidden>Audio</button>
+        <button id="psub" class="ib" title="Subtitles (C)"></button>
+        <button id="pspeed" class="ib txt" title="Speed">1×</button>
+        <button id="pset" class="ib txt" title="Playback mode">Auto</button>
+        <button id="pfs" class="ib" title="Fullscreen (F)"></button>
+      </div>
+    </div>
+  </div>
 </div>
+
+<div id="audiobar" hidden>
+  <audio id="audio" preload="metadata"></audio>
+  <div class="ainfo"><div class="art" id="aart"></div><div><div id="atitle" class="t"></div><div id="asub" class="s"></div></div></div>
+  <div class="actl"><button id="aprev" class="ib"></button><button id="appp" class="ib big"></button><button id="anext" class="ib"></button></div>
+  <div class="aseek"><span id="atime">0:00</span><input id="aseek" type="range" min="0" max="1000" value="0"><span id="adur">0:00</span></div>
+  <input id="avol" type="range" min="0" max="1" step="0.02" value="1" title="Volume">
+  <button id="aclose" class="ib" title="Close"></button>
+</div>
+<div id="toasts"></div>
+<div id="modal" hidden><div class="mbox"><div id="mbody"></div></div></div>
 <script src="hls.min.js"></script>
 <script src="app.js"></script>
 </body>
