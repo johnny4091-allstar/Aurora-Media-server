@@ -81,6 +81,9 @@ func (s *Server) Handler() http.Handler {
 
 	usr("GET /api/media", s.listMedia)
 	usr("GET /api/shows", s.listShows)
+	usr("GET /api/mylist", s.getMyList)
+	usr("PUT /api/mylist", s.setMyList)
+	usr("DELETE /api/mylist", s.setMyList)
 	usr("GET /api/continue", s.continueWatching)
 	usr("GET /api/nextup", s.nextUp)
 	usr("POST /api/me/password", s.changePassword)

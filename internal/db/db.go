@@ -24,6 +24,11 @@ func Open(dataDir string) (*sql.DB, error) {
 	} {
 		d.Exec("ALTER TABLE media ADD COLUMN " + col)
 	}
+	// Wide artwork for the home screen. When the column is new, existing items are looked up
+	// once more so they get theirs.
+	if _, err := d.Exec("ALTER TABLE media ADD COLUMN backdrop TEXT NOT NULL DEFAULT ''"); err == nil {
+		d.Exec("UPDATE media SET match_at=0 WHERE manual=0")
+	}
 	return d, nil
 }
 
@@ -47,4 +52,8 @@ CREATE TABLE IF NOT EXISTS progress(
   media_id INTEGER NOT NULL REFERENCES media(id) ON DELETE CASCADE,
   position REAL NOT NULL DEFAULT 0, watched INTEGER NOT NULL DEFAULT 0, updated_at INTEGER NOT NULL,
   PRIMARY KEY(user_id, media_id));
+CREATE TABLE IF NOT EXISTS mylist(
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  kind TEXT NOT NULL CHECK(kind IN('media','show')), ref TEXT NOT NULL, added_at INTEGER NOT NULL,
+  PRIMARY KEY(user_id, kind, ref));
 `

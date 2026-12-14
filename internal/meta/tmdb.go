@@ -42,16 +42,16 @@ func New(key func() string) *TMDB {
 	return &TMDB{Key: key, Client: &http.Client{Timeout: 10 * time.Second}, Base: "https://api.themoviedb.org/3"}
 }
 
-// Lookup finds the best TMDb match and returns its overview and poster URL. Both are empty
+// Lookup finds the best TMDb match and returns its overview, poster URL and wide backdrop URL. All are empty
 // when nothing matches. An error means the lookup could not be done at all (no key, network
 // down, key rejected), so the caller should try again later rather than record "no match".
-func (t *TMDB) Lookup(ctx context.Context, kind, title string, year int) (string, string, error) {
+func (t *TMDB) Lookup(ctx context.Context, kind, title string, year int) (overview, poster, backdrop string, err error) {
 	key := t.Key()
 	if strings.TrimSpace(key) == "" {
-		return "", "", errNoKey
+		return "", "", "", errNoKey
 	}
 	if title == "" || kind == "music" {
-		return "", "", nil
+		return "", "", "", nil
 	}
 	endpoint, yearParam := "/search/movie", "year"
 	if kind == "show" {
@@ -80,22 +80,24 @@ func (t *TMDB) Lookup(ctx context.Context, kind, title string, year int) (string
 	}
 	res, err := search(year > 0)
 	if err != nil {
-		return "", "", err
+		return "", "", "", err
 	}
 	if len(res) == 0 && year > 0 { // the year in the file name is often off or wrong
 		if res, err = search(false); err != nil {
-			return "", "", err
+			return "", "", "", err
 		}
 	}
 	best := pick(res, title, year)
 	if best == nil {
-		return "", "", nil
+		return "", "", "", nil
 	}
-	poster := ""
 	if best.Poster != "" {
 		poster = "https://image.tmdb.org/t/p/w342" + best.Poster
 	}
-	return best.Overview, poster, nil
+	if best.Backdrop != "" {
+		backdrop = "https://image.tmdb.org/t/p/w1280" + best.Backdrop
+	}
+	return best.Overview, poster, backdrop, nil
 }
 
 type result struct {
@@ -107,6 +109,7 @@ type result struct {
 	FirstAirDate  string `json:"first_air_date"`
 	Overview      string `json:"overview"`
 	Poster        string `json:"poster_path"`
+	Backdrop      string `json:"backdrop_path"`
 }
 
 // norm reduces a title to lower-case letters and digits so "Spider-Man: Homecoming"
@@ -162,6 +165,7 @@ type Candidate struct {
 	Year     int    `json:"year"`
 	Overview string `json:"overview"`
 	Poster   string `json:"poster"`
+	Backdrop string `json:"backdrop"`
 }
 
 // Search returns the top TMDb matches so an admin can pick the right one.
@@ -190,6 +194,7 @@ func (t *TMDB) Search(ctx context.Context, kind, query string) ([]Candidate, err
 			FirstAirDate string `json:"first_air_date"`
 			Overview     string
 			Poster       string `json:"poster_path"`
+			Backdrop     string `json:"backdrop_path"`
 		} `json:"results"`
 	}
 	if err := json.NewDecoder(resp.Body).Decode(&r); err != nil {
@@ -210,6 +215,9 @@ func (t *TMDB) Search(ctx context.Context, kind, query string) ([]Candidate, err
 		}
 		if x.Poster != "" {
 			c.Poster = "https://image.tmdb.org/t/p/w342" + x.Poster
+		}
+		if x.Backdrop != "" {
+			c.Backdrop = "https://image.tmdb.org/t/p/w1280" + x.Backdrop
 		}
 		out = append(out, c)
 		if len(out) == 8 {

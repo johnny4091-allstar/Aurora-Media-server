@@ -20,7 +20,7 @@ func TestBothKeyFormats(t *testing.T) {
 	tm.Base = ts.URL
 
 	key = " abc123\n" // short API key, with stray whitespace from a paste
-	if ov, poster, _ := tm.Lookup(context.Background(), "movie", "Film", 2020); ov != "A film." || poster == "" {
+	if ov, poster, _, _ := tm.Lookup(context.Background(), "movie", "Film", 2020); ov != "A film." || poster == "" {
 		t.Fatalf("lookup with short key: %q %q", ov, poster)
 	}
 	if gotQuery != "abc123" || gotAuth != "" {
@@ -28,7 +28,7 @@ func TestBothKeyFormats(t *testing.T) {
 	}
 
 	key = "eyJhbGciOiJIUzI1NiJ9.payload.sig" // long API Read Access Token
-	if ov, _, _ := tm.Lookup(context.Background(), "movie", "Film", 2020); ov != "A film." {
+	if ov, _, _, _ := tm.Lookup(context.Background(), "movie", "Film", 2020); ov != "A film." {
 		t.Fatalf("lookup with token: %q", ov)
 	}
 	if gotQuery != "" || gotAuth != "Bearer "+key {
@@ -37,7 +37,7 @@ func TestBothKeyFormats(t *testing.T) {
 
 	key = ""
 	gotAuth = "untouched"
-	if _, _, err := tm.Lookup(context.Background(), "movie", "Film", 2020); err == nil || gotAuth != "untouched" {
+	if _, _, _, err := tm.Lookup(context.Background(), "movie", "Film", 2020); err == nil || gotAuth != "untouched" {
 		t.Fatal("no key should be an error and make no request")
 	}
 }
@@ -81,12 +81,12 @@ func TestPicksTheRightResult(t *testing.T) {
 		{"show", "The Office", 0, "us"},
 		{"movie", "Nothing Like This", 2000, ""},
 	} {
-		ov, _, err := tm.Lookup(ctx, tc.kind, tc.title, tc.year)
+		ov, _, _, err := tm.Lookup(ctx, tc.kind, tc.title, tc.year)
 		if err != nil || ov != tc.want {
 			t.Errorf("%s %q (%d) = %q, %v; want %q", tc.kind, tc.title, tc.year, ov, err, tc.want)
 		}
 	}
-	if _, _, err := tm.Lookup(ctx, "movie", "Broken", 0); err == nil {
+	if _, _, _, err := tm.Lookup(ctx, "movie", "Broken", 0); err == nil {
 		t.Error("a rejected key must be an error, not \"no match\"")
 	}
 }

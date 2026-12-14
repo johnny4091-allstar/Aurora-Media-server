@@ -520,3 +520,56 @@ func TestCertGeneration(t *testing.T) {
 		t.Fatal("custom cert paths must be honoured (and fail when missing)")
 	}
 }
+
+func TestMyList(t *testing.T) {
+	e := setup(t)
+	e.do("POST", "/api/setup", map[string]string{"name": "admin", "password": "secret123"}, nil)
+	os.WriteFile(filepath.Join(e.lib, "One (2001).mkv"), []byte("x"), 0o644)
+	os.WriteFile(filepath.Join(e.lib, "Two (2002).mkv"), []byte("x"), 0o644)
+	e.do("POST", "/api/libraries", map[string]string{"name": "M", "kind": "movie", "path": e.lib}, nil)
+	items := waitItems(e, 2)
+	type entry struct{ Kind, Ref string }
+	var list []entry
+	one := itoa(items[0].ID)
+	if c := e.do("PUT", "/api/mylist", entry{"media", one}, nil); c != 200 {
+		t.Fatalf("add = %d", c)
+	}
+	e.do("PUT", "/api/mylist", entry{"media", one}, nil)           // adding twice is harmless
+	e.do("PUT", "/api/mylist", entry{"media", "999999"}, nil)      // not in any library: never listed
+	e.do("PUT", "/api/mylist", entry{"show", "No Such Show"}, nil) // same
+	if c := e.do("PUT", "/api/mylist", entry{"bogus", "1"}, nil); c != 400 {
+		t.Fatalf("bad kind accepted: %d", c)
+	}
+	e.do("GET", "/api/mylist", nil, &list)
+	if len(list) != 1 || list[0].Ref != one {
+		t.Fatalf("list = %+v", list)
+	}
+	var got []struct{ ID int64 }
+	e.do("GET", "/api/media?ids="+one+",junk", nil, &got)
+	if len(got) != 1 || got[0].ID != items[0].ID {
+		t.Fatalf("ids filter = %+v", got)
+	}
+	e.do("GET", "/api/media?ids=junk", nil, &got)
+	if len(got) != 0 {
+		t.Fatalf("ids filter with nothing valid returned %d items", len(got))
+	}
+	e.do("DELETE", "/api/mylist", entry{"media", one}, nil)
+	list = nil
+	e.do("GET", "/api/mylist", nil, &list)
+	if len(list) != 0 {
+		t.Fatalf("not removed: %+v", list)
+	}
+	// Another user's list is separate, and signed-out requests are refused.
+	e.do("PUT", "/api/mylist", entry{"media", one}, nil)
+	e.do("POST", "/api/users", map[string]any{"name": "kid", "password": "kidpass1"}, nil)
+	e.do("POST", "/api/logout", nil, nil)
+	if c := e.do("GET", "/api/mylist", nil, nil); c != 401 {
+		t.Fatalf("signed-out list = %d", c)
+	}
+	e.do("POST", "/api/login", map[string]string{"name": "kid", "password": "kidpass1"}, nil)
+	list = nil
+	e.do("GET", "/api/mylist", nil, &list)
+	if len(list) != 0 {
+		t.Fatalf("kid sees admin's list: %+v", list)
+	}
+}
