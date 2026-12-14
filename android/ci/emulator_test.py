@@ -1,0 +1,211 @@
+#!/usr/bin/env python3
+"""Drives the real app on an Android emulator against a real Aurora server on the host.
+
+Usage: emulator_test.py <apk> <server data dir> <screenshot dir>
+The server must already run on the host's port 2026 (10.0.2.2 from the emulator) with an
+administrator "admin" / "secret123".
+"""
+import os
+import re
+import sqlite3
+import subprocess
+import sys
+import time
+
+APK, DATA, SHOTS = sys.argv[1], sys.argv[2], sys.argv[3]
+PKG = "com.auroramediaserver.app"
+os.makedirs(SHOTS, exist_ok=True)
+
+
+def adb(*args, check=True):
+    return subprocess.run(["adb", *args], capture_output=True, text=True, check=check).stdout
+
+
+def dump():
+    for _ in range(5):
+        out = subprocess.run(["adb", "exec-out", "uiautomator", "dump", "/dev/tty"], capture_output=True, text=True).stdout
+        if "<hierarchy" in out:
+            return out
+        time.sleep(1)
+    return ""
+
+
+def node(xml, rid):
+    m = re.search(r'<node[^>]*resource-id="%s:id/%s"[^>]*>' % (PKG, rid), xml)
+    return m.group(0) if m else None
+
+
+def attr(n, name):
+    m = re.search(r'%s="([^"]*)"' % name, n)
+    return m.group(1) if m else ""
+
+
+def wait_for(rid, timeout=40, text=None, gone=False):
+    end = time.time() + timeout
+    while time.time() < end:
+        n = node(dump(), rid)
+        if gone and n is None:
+            return None
+        if not gone and n is not None and (text is None or text in attr(n, "text")):
+            return n
+        time.sleep(1)
+    shot("timeout-" + rid)
+    sys.exit("FAIL: timed out waiting for %s%s (text=%r)" % (rid, " to disappear" if gone else "", text))
+
+
+def tap(rid):
+    n = wait_for(rid)
+    x1, y1, x2, y2 = map(int, re.findall(r"\d+", attr(n, "bounds")))
+    adb("shell", "input", "tap", str((x1 + x2) // 2), str((y1 + y2) // 2))
+    time.sleep(1)
+
+
+def type_text(s):
+    adb("shell", "input", "text", s)
+    time.sleep(1)
+
+
+def key(code):
+    adb("shell", "input", "keyevent", str(code))
+    time.sleep(1)
+
+
+def shot(name):
+    with open(os.path.join(SHOTS, name + ".png"), "wb") as f:
+        f.write(subprocess.run(["adb", "exec-out", "screencap", "-p"], capture_output=True).stdout)
+
+
+def sessions():
+    db = sqlite3.connect("file:%s?mode=ro" % os.path.join(DATA, "aurora.db"), uri=True)
+    try:
+        return db.execute("select count(*) from sessions").fetchone()[0]
+    finally:
+        db.close()
+
+
+def wait_sessions(n, timeout=40):
+    end = time.time() + timeout
+    while time.time() < end:
+        if sessions() == n:
+            return
+        time.sleep(1)
+    shot("timeout-sessions")
+    sys.exit("FAIL: server has %d sessions, expected %d" % (sessions(), n))
+
+
+def launch():
+    adb("shell", "am", "start", "-W", "-n", PKG + "/.MainActivity")
+    time.sleep(3)
+
+
+DPAD_DOWN, DPAD_CENTER, ENTER, BACK = 20, 23, 66, 4
+
+adb("install", "-r", APK)
+start = sessions()
+print("server sessions at start:", start)
+
+# 1. Phone: a first launch shows the connect screen.
+launch()
+wait_for("server")
+shot("1-connect-screen")
+print("ok: connect screen shown")
+
+# 2. Not an Aurora server / nothing there.
+tap("server")
+type_text("10.0.2.2:9")
+tap("go")
+wait_for("error", text="reach")
+shot("2-unreachable")
+print("ok: unreachable server explained:", attr(node(dump(), "error"), "text")[:60])
+
+# 3. Wrong password is reported, nobody is signed in.
+adb("shell", "pm", "clear", PKG)
+launch()
+tap("server")
+type_text("10.0.2.2")
+tap("user")
+type_text("admin")
+tap("pass")
+type_text("wrongpass")
+key(ENTER)
+wait_for("error", text="Wrong")
+shot("3-wrong-password")
+if sessions() != start:
+    sys.exit("FAIL: a session was created with a wrong password")
+print("ok: wrong password rejected")
+
+# 4. Right password signs in and shows the library.
+tap("pass")
+type_text("secret123")
+key(ENTER)
+wait_sessions(start + 1)
+wait_for("server", gone=True)
+time.sleep(6)
+shot("4-signed-in")
+xml = dump()
+print("ok: signed in; server sessions:", sessions())
+print("web content visible to accessibility:", sorted(set(re.findall(r'text="([^"]{3,30})"', xml)))[:12])
+
+# 5. Closing and reopening goes straight back in, without asking again.
+adb("shell", "am", "force-stop", PKG)
+launch()
+time.sleep(8)
+if node(dump(), "server") is not None:
+    shot("5-asked-again")
+    sys.exit("FAIL: the app asked for the server again after a restart")
+if sessions() != start + 1:
+    sys.exit("FAIL: reopening created another session")
+shot("5-reopened")
+print("ok: reopening keeps you signed in")
+
+# 6. Android TV style: TV-sized screen, remote control keys only (no touch).
+adb("shell", "pm", "clear", PKG)
+adb("shell", "wm", "size", "1920x1080")
+adb("shell", "wm", "density", "320")
+time.sleep(3)
+launch()
+n = wait_for("server")
+if attr(n, "focused") != "true":
+    shot("6-no-focus")
+    sys.exit("FAIL: on a TV the address field must have focus at start")
+type_text("10.0.2.2")
+key(DPAD_DOWN)
+if attr(wait_for("user"), "focused") != "true":
+    sys.exit("FAIL: remote 'down' did not move to the username field")
+type_text("admin")
+key(DPAD_DOWN)
+type_text("secret123")
+key(DPAD_DOWN)
+if attr(wait_for("go"), "focused") != "true":
+    shot("6-button-not-focused")
+    sys.exit("FAIL: remote 'down' did not reach the Connect button")
+shot("6-tv-connect-screen")
+key(DPAD_CENTER)
+wait_sessions(start + 2)
+wait_for("server", gone=True)
+time.sleep(6)
+shot("7-tv-signed-in")
+print("ok: signed in on a TV-sized screen using only remote control keys")
+
+# 8. Back at the top level offers changing server; choosing it returns to the connect screen.
+key(BACK)
+time.sleep(2)
+shot("8-back-menu")
+xml = dump()
+if "Change server or user" not in xml:
+    # The web page may have had history to go back through first.
+    for _ in range(4):
+        key(BACK)
+        time.sleep(2)
+        xml = dump()
+        if "Change server or user" in xml:
+            break
+if "Change server or user" not in xml:
+    sys.exit("FAIL: Back did not offer the app menu")
+key(DPAD_CENTER)  # first entry: Change server or user
+wait_for("server")
+shot("9-back-to-connect")
+print("ok: Back menu returns to the connect screen")
+adb("shell", "wm", "size", "reset")
+adb("shell", "wm", "density", "reset")
+print("ALL ANDROID CHECKS PASSED")
