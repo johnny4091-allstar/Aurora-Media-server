@@ -31,6 +31,7 @@ jobs:
         run: |
           mkdir dist | Out-Null
           go build -o dist\aurora-windows-amd64.exe .\cmd\aurora
+          installer\get-ffmpeg.ps1
           iscc "/DAppVersion=0.0.0" installer\aurora.iss
       - name: Install v1.0.0 first
         if: matrix.mode == 'upgrade'
@@ -61,3 +62,32 @@ jobs:
           if (-not $ok) { Get-Content setup.log -Tail 60; throw "server did not answer on http://localhost:2026" }
           if ($r.Content -notmatch 'Aurora') { throw "unexpected page" }
           "OK: Aurora answered on port 2026"
+      - name: A movie with Dolby (AC-3) sound plays with sound a browser understands
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $app = "${env:ProgramFiles(x86)}\Aurora"
+          New-Item -ItemType Directory C:\media | Out-Null
+          & "$app\ffmpeg.exe" -hide_banner -loglevel error -f lavfi -i "testsrc=size=320x240:rate=24:duration=8" -f lavfi -i "sine=frequency=440:duration=8" -c:v libx264 -pix_fmt yuv420p -c:a ac3 "C:\media\Sound Test (2020).mp4"
+          $api = 'http://localhost:2026/api'
+          Invoke-RestMethod "$api/setup" -Method Post -ContentType 'application/json' -Body '{"name":"admin","password":"secret123"}' -SessionVariable s | Out-Null
+          $set = Invoke-RestMethod "$api/settings" -WebSession $s
+          if (-not $set.ffmpegFound) { throw 'the installed server does not find ffmpeg' }
+          Invoke-RestMethod "$api/libraries" -Method Post -ContentType 'application/json' -Body '{"name":"Movies","kind":"movie","path":"C:\\media"}' -WebSession $s | Out-Null
+          $items = @()
+          foreach ($i in 1..30) { $items = @(Invoke-RestMethod "$api/media" -WebSession $s); if ($items.Count -ge 1) { break }; Start-Sleep 1 }
+          if ($items.Count -lt 1) { throw 'the movie was not scanned' }
+          $id = $items[0].id
+          $play = Invoke-RestMethod "$api/media/$id/play" -WebSession $s
+          $play | ConvertTo-Json
+          if ($play.direct) { throw 'AC-3 audio was sent to the browser as-is: it would play silently' }
+          $list = (Invoke-WebRequest "http://localhost:2026$($play.url)" -WebSession $s -UseBasicParsing).Content
+          $seg = ($list -split "`n" | Where-Object { $_ -match '^seg\d+\.ts' } | Select-Object -First 1).Trim()
+          Invoke-WebRequest "$api/media/$id/hls/$seg" -WebSession $s -OutFile seg.ts -UseBasicParsing
+          $codecs = & "$app\ffprobe.exe" -v error -show_entries stream=codec_type,codec_name -of csv=p=0 seg.ts
+          $codecs
+          if (-not ($codecs -match 'aac,audio')) { throw 'the converted stream has no AAC sound' }
+          $vol = (& "$app\ffmpeg.exe" -hide_banner -i seg.ts -af volumedetect -vn -f null NUL 2>&1 | Select-String 'mean_volume').ToString()
+          $vol
+          if ($vol -match 'mean_volume: -9\d') { throw 'the converted sound is silent' }
+          "OK: sound is converted to AAC and is audible"

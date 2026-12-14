@@ -41,6 +41,9 @@ jobs:
           M=github.com/johnny4091-allstar/aurora-media-server/internal
           GOOS=windows GOARCH=amd64 go build -trimpath -ldflags "-s -w -X $M/version.Current=$V -X $M/meta.BuiltinKey=$K" -o dist/aurora-windows-amd64.exe ./cmd/aurora
           (cd dist && sha256sum aurora-windows-amd64.exe > aurora-windows-amd64.exe.sha256)
+      - name: Bundle ffmpeg
+        shell: pwsh
+        run: installer\get-ffmpeg.ps1
       - name: Installer
         shell: pwsh
         run: iscc "/DAppVersion=$env:VER" installer\aurora.iss
