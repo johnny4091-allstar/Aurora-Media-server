@@ -44,6 +44,12 @@ jobs:
       - name: Bundle ffmpeg
         shell: pwsh
         run: installer\get-ffmpeg.ps1
+      - name: Package ffmpeg for servers that update themselves
+        shell: pwsh
+        run: |
+          Compress-Archive -Path dist\ffmpeg\* -DestinationPath dist\ffmpeg-windows-amd64.zip
+          $h = (Get-FileHash dist\ffmpeg-windows-amd64.zip -Algorithm SHA256).Hash.ToLower()
+          Set-Content -NoNewline -Path dist\ffmpeg-windows-amd64.zip.sha256 -Value "$h  ffmpeg-windows-amd64.zip"
       - name: Installer
         shell: pwsh
         run: iscc "/DAppVersion=$env:VER" installer\aurora.iss
@@ -57,6 +63,8 @@ jobs:
             dist/aurora-windows-amd64.exe
             dist/aurora-windows-amd64.exe.sha256
             dist/AuroraSetup.exe
+            dist/ffmpeg-windows-amd64.zip
+            dist/ffmpeg-windows-amd64.zip.sha256
 
   # Android / Android TV app, attached to the same release as Aurora-android.apk.
   # Sign it with the same key every time (secrets ANDROID_KEYSTORE_B64 + ANDROID_KEYSTORE_PASSWORD),

@@ -93,6 +93,36 @@ jobs:
           $vol
           if ($vol -match 'mean_volume: -9\d') { throw 'the converted sound is silent' }
           "OK: sound is converted to AAC and is audible"
+      - name: A server that lost ffmpeg (updated itself in place) gets it back by itself
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $rel = Invoke-RestMethod 'https://api.github.com/repos/${{ github.repository }}/releases/latest' -Headers @{ Authorization = 'Bearer ${{ github.token }}' }
+          if (-not ($rel.assets | Where-Object { $_.name -eq 'ffmpeg-windows-amd64.zip' })) { "SKIPPED: the latest release ($($rel.tag_name)) does not carry the converter yet"; exit 0 }
+          $app = "${env:ProgramFiles(x86)}\Aurora"
+          $api = 'http://localhost:2026/api'
+          net stop AuroraMediaServer | Out-Null
+          Remove-Item "$app\ffmpeg.exe", "$app\ffprobe.exe"
+          net start AuroraMediaServer | Out-Null
+          $s = New-Object Microsoft.PowerShell.Commands.WebRequestSession
+          $found = $false
+          foreach ($i in 1..90) {
+            try {
+              if (-not $in) { Invoke-RestMethod "$api/login" -Method Post -ContentType 'application/json' -Body '{"name":"admin","password":"secret123"}' -WebSession $s | Out-Null; $in = $true }
+              $set = Invoke-RestMethod "$api/settings" -WebSession $s
+              if ($i % 5 -eq 1) { "ffmpeg found: $($set.ffmpegFound)  download: $($set.ffmpegState)" }
+              if ($set.ffmpegFound) { $found = $true; break }
+            } catch { }
+            Start-Sleep 2
+          }
+          if (-not $found) { Get-Content "$env:ProgramData\Aurora\aurora.log" -Tail 20 -ErrorAction SilentlyContinue; throw 'the server did not fetch ffmpeg by itself' }
+          $id = @((Invoke-RestMethod "$api/media" -WebSession $s) | Where-Object { $_.id })[0].id
+          $play = Invoke-RestMethod "$api/media/$id/play" -WebSession $s
+          if ($play.direct) { throw 'with the downloaded ffmpeg, AC-3 sound is still not converted' }
+          $list = (Invoke-WebRequest "http://localhost:2026$($play.url)" -WebSession $s -UseBasicParsing).Content
+          if ($list -is [byte[]]) { $list = [Text.Encoding]::UTF8.GetString($list) }
+          if ($list -notmatch 'seg\d+\.ts') { throw 'the downloaded ffmpeg does not produce a stream' }
+          "OK: ffmpeg was downloaded and sound is converted again"
 
   # Builds the Android / Android TV app and drives it on an emulator against a real server.
   android:

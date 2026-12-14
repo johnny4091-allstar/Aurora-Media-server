@@ -67,12 +67,13 @@ type settings struct {
 	TLSCert     string `json:"tlsCert"`
 	TLSKey      string `json:"tlsKey"`
 	FFmpegFound bool   `json:"ffmpegFound"`
+	FFmpegState string `json:"ffmpegState"` // progress of the automatic converter download, if any
 	TMDBBuiltin bool   `json:"tmdbBuiltin"` // a key ships with this build; its value is never sent
 }
 
 func (s *Server) getSettings(w http.ResponseWriter, r *http.Request) {
 	c := s.Cfg
-	writeJSON(w, 200, settings{c.FFmpegPath, c.TMDBKey, c.UpdateRepo, c.AutoUpdate, c.ScanMinutes, c.HTTPSPort, c.HWEncoder, c.DLNAEnabled, c.DLNAName, c.TLSCert, c.TLSKey, s.ffmpeg() != "", meta.BuiltinKey != ""})
+	writeJSON(w, 200, settings{c.FFmpegPath, c.TMDBKey, c.UpdateRepo, c.AutoUpdate, c.ScanMinutes, c.HTTPSPort, c.HWEncoder, c.DLNAEnabled, c.DLNAName, c.TLSCert, c.TLSKey, s.ffmpeg() != "", updater.FFmpegStatus(), meta.BuiltinKey != ""})
 }
 
 func (s *Server) putSettings(w http.ResponseWriter, r *http.Request) {

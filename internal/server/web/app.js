@@ -482,6 +482,7 @@ async function play(id, o = {}) {
   let a = o.a; if (a === undefined) { const pl = store.get('alang', ''); const i = st.audio.findIndex(t => pl && t.lang === pl); a = i > 0 ? i : 0; }
   const qs = new URLSearchParams(CAPS); if (o.tc) qs.set('transcode', '1'); if (a > 0) qs.set('a', a); if (o.s !== undefined && o.s >= 0) qs.set('s', o.s);
   let info; try { info = await api(`/media/${id}/play?${qs}`); } catch (e) { return toast(e.message, { type: 'error' }); }
+  if (info.warning) toast(info.warning, { type: 'error', ms: 12000 });
   const text = st.subs.filter(x => x.url);
   P.ready = false;   // no progress is saved until the new item has loaded
   Object.assign(P, { id, m, info, audio: st.audio, subs: st.subs, textSubs: text, nextId: nx.id, tc: !!o.tc, a, burn: o.s ?? -1, qs: qs.toString(), ended: false, sub: -1 });
@@ -672,7 +673,7 @@ async function pageAdmin(tab, nid) {
       $('#hwtest').onclick = async () => { const enc = val('#hw'); if (!enc) return flash($('#hwr'), 'Software encoding selected.', 'mut'); flash($('#hwr'), 'Testing…', 'mut'); const r = await api('/encoders/test', 'POST', { encoder: enc }).catch(e => ({ ok: false, error: e.message })); r.ok ? flash($('#hwr'), '✓ works on this PC') : flash($('#hwr'), '✗ ' + (r.error || 'failed').slice(0, 200), 'err'); };
     };
     return head + `<div class="panel"><h2>General</h2>
-    <div class="frow"><label>FFmpeg path</label><input id="ff" type="text" value="${esc(s.ffmpegPath)}" placeholder="auto-detect (next to aurora.exe or on PATH)"><span class="${s.ffmpegFound ? 'ok' : 'err'}">${s.ffmpegFound ? '✓ found' : '✗ not found — transcoding &amp; thumbnails disabled'}</span></div>
+    <div class="frow"><label>FFmpeg path</label><input id="ff" type="text" value="${esc(s.ffmpegPath)}" placeholder="auto-detect (next to aurora.exe or on PATH)"><span class="${s.ffmpegFound ? 'ok' : 'err'}">${s.ffmpegFound ? '✓ found' : '✗ not found — sound and video conversion are off' + (s.ffmpegState ? ' (automatic download: ' + esc(s.ffmpegState) + ')' : '')}</span></div>
     <div class="frow"><label>Video encoder</label><select id="hw"><option value="">Software (libx264, works everywhere)</option>${encs.map(e => `<option ${s.hwEncoder === e ? 'selected' : ''}>${esc(e)}</option>`).join('')}${s.hwEncoder && !encs.includes(s.hwEncoder) ? `<option selected>${esc(s.hwEncoder)}</option>` : ''}</select><button class="ghost" id="hwtest">Test</button><span id="hwr" class="mut">${encs.length ? 'Hardware encoders found in your ffmpeg: ' + encs.map(esc).join(', ') : 'No hardware encoders in this ffmpeg build.'}</span></div>
     <div class="frow"><label>TMDb API key</label><input id="tm" type="text" value="${esc(s.tmdbKey)}" placeholder="${s.tmdbBuiltin ? 'optional — leave empty to use the built-in key' : 'optional — posters &amp; summaries'}"><span class="${s.tmdbKey || s.tmdbBuiltin ? 'ok' : 'mut'}">${s.tmdbKey ? '✓ using your key' : s.tmdbBuiltin ? '✓ posters work out of the box (built-in key)' : 'no key — posters and summaries are off'}</span></div>
     <div class="frow"><label>Rescan every (min)</label><input id="sm" type="text" value="${s.scanMinutes}" style="max-width:100px;flex:none"><span class="mut">0 = never</span></div></div>

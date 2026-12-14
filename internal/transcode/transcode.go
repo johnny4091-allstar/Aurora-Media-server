@@ -86,7 +86,10 @@ func (m *Manager) reaper() {
 	}
 }
 
-// Find locates a binary: configured path, next to our exe, then PATH.
+// ExtraDir is one more place to look for ffmpeg: where the server downloads it by itself.
+var ExtraDir string
+
+// Find locates a binary: configured path, next to our exe, the downloaded copy, then PATH.
 func Find(configured, name string) string {
 	if configured != "" {
 		return configured
@@ -94,6 +97,14 @@ func Find(configured, name string) string {
 	if exe, err := os.Executable(); err == nil {
 		for _, n := range []string{name + ".exe", name} {
 			p := filepath.Join(filepath.Dir(exe), n)
+			if _, err := os.Stat(p); err == nil {
+				return p
+			}
+		}
+	}
+	if ExtraDir != "" {
+		for _, n := range []string{name + ".exe", name} {
+			p := filepath.Join(ExtraDir, n)
 			if _, err := os.Stat(p); err == nil {
 				return p
 			}
