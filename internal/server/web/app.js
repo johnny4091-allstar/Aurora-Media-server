@@ -509,7 +509,7 @@ document.addEventListener('keydown', e => {
 /* ---------- admin ---------- */
 async function pageAdmin(tab, nid) {
   document.title = 'Admin · Aurora';
-  const tabs = [['libraries', 'Libraries'], ['users', 'Users'], ['settings', 'Settings'], ['casting', 'Casting & devices'], ['updates', 'Updates']];
+  const tabs = [['libraries', 'Libraries'], ['users', 'Users'], ['settings', 'Settings'], ['casting', 'Casting & devices'], ['remote', 'Phone & remote'], ['updates', 'Updates']];
   const head = `<h1>Admin</h1><div class="tabs2">${tabs.map(([k, n]) => `<a href="#/admin/${k}" class="${k === tab ? 'on' : ''}">${n}</a>`).join('')}</div>`;
   const val = id => $(id).value, flash = (el, msg, cls = 'ok') => { el.className = cls; el.textContent = msg; };
   if (tab === 'libraries') {
@@ -576,6 +576,30 @@ async function pageAdmin(tab, nid) {
     <p>Turn it on in <a href="#/admin/settings"><u>Settings → Network</u></a>. The server then appears as “<b>${esc((await api('/settings')).dlnaName)}</b>” in your TV's source list (Samsung, LG, Sony, Xbox, VLC &rarr; Local Network).</p>
     <p class="mut">Each title offers the original file and a live H.264/AAC transcode for TVs that cannot play it. UPnP discovery uses UDP 1900 &mdash; allow it in Windows Firewall (the installer does).</p></div>
     <div class="panel"><h2>Install as an app</h2><p>On a phone or PC, open Aurora over <b>HTTPS</b> (<code>${esc(sec)}</code>) and choose <i>Install</i> / <i>Add to Home screen</i> in the browser menu or from your profile menu. On a TV browser use the arrow keys and Enter to navigate.</p></div>`;
+  }
+  if (tab === 'remote') {
+    const st = await api('/remote');
+    const lan = (status.castTargets || []);
+    const lanSec = lan.map(t => { try { return `https://${new URL(t).hostname}:${status.httpsPort}/`; } catch (e) { return ''; } }).filter(Boolean);
+    afterRender = () => {
+      $('#ra').onchange = async () => { await api('/remote', 'POST', { enabled: $('#ra').checked }).catch(e => alert(e.message)); route(); };
+      const again = $('#raretry'); if (again) again.onclick = async () => { await api('/remote', 'POST', { enabled: true }); route(); };
+      if (st.state === 'working' && location.hash === '#/admin/remote') setTimeout(() => { if (location.hash === '#/admin/remote') route(); }, 2500);
+    };
+    const box = st.state === 'ok' ? `<p class="ok">✓ ${esc(st.message)}</p><p><b>Address to open on your phone when you are away from home</b></p><p><a href="${esc(st.url)}"><code style="font-size:1.15em">${esc(st.url)}</code></a></p>
+      <ul><li>The first time, the phone's browser shows a “connection is not private” warning because the certificate is self-made. Choose <i>Advanced → Proceed</i>. The connection is still encrypted.</li>
+      <li>Test it with the phone's Wi-Fi <b>turned off</b>. Many routers do not let you use this address from inside the home.</li>
+      <li>If your internet provider changes your home's address, the address above changes too. Check back here if it stops working.</li></ul>`
+      : st.state === 'error' ? `<p class="err">✗ ${esc(st.message)}</p><button class="ghost" id="raretry">Try again</button>`
+      : st.state === 'working' ? `<p class="mut">${esc(st.message || 'Working…')}</p>` : '';
+    return head + `<div class="panel"><h2>At home (same Wi-Fi)</h2>
+    <p>Open one of these addresses in your phone's browser and sign in:</p>
+    <div>${lan.map(t => `<code>${esc(t)}</code>`).join(' ') || '<span class="err">No home-network address detected on this PC.</span>'}</div>
+    ${lanSec.length ? `<p class="mut">To add Aurora to the phone's home screen as an app, use the secure address instead: ${lanSec.map(t => `<code>${esc(t)}</code>`).join(' ')}</p>` : ''}</div>
+    <div class="panel"><h2>Away from home</h2>
+    <div class="frow"><label style="width:auto;display:flex;gap:8px;align-items:center;color:var(--fg)"><input type="checkbox" id="ra" ${st.enabled ? 'checked' : ''}> Let me reach Aurora from the internet</label></div>
+    <p class="mut">Aurora asks your router to open the secure port (${status.httpsPort}) and send it to this PC, the same way Plex's Remote Access works. Anyone on the internet can then reach the sign-in page, so give every user a strong password. Sign-in is locked for 15 minutes after 10 wrong passwords.</p>
+    ${box}</div>`;
   }
   if (tab === 'updates') {
     const s = await api('/settings');

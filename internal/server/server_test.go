@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"github.com/johnny4091-allstar/aurora-media-server/internal/dlna"
 	"github.com/johnny4091-allstar/aurora-media-server/internal/meta"
+	"github.com/johnny4091-allstar/aurora-media-server/internal/remote"
 	"io"
 	"net/http"
 	"net/http/cookiejar"
@@ -46,8 +47,9 @@ func setup(t *testing.T) *env {
 		transcode.New(filepath.Join(data, "tc"), ff), updater.New("o/r"))
 	tm := meta.New(func() string { return "k" })
 	s.TMDB = tm
-	s.DLNA = &dlna.Server{DB: d, Enabled: func() bool { return true }, Name: func() string { return "Test" }, UUID: "u-u-i-d", Version: "1", Port: func() int { return 8096 },
+	s.DLNA = &dlna.Server{DB: d, Enabled: func() bool { return true }, Name: func() string { return "Test" }, UUID: "u-u-i-d", Version: "1", Port: func() int { return 2026 },
 		FFmpeg: ff, VideoArgs: func() []string { return transcode.EncoderArgs("") }}
+	s.Remote = &remote.Manager{Enabled: func() bool { return cfg.RemoteAccess }, Port: func() int { return 0 }}
 	ts := httptest.NewServer(s.Handler())
 	t.Cleanup(ts.Close)
 	jar, _ := cookiejar.New(nil)
@@ -91,9 +93,22 @@ func TestAuthFlow(t *testing.T) {
 	if !me.Admin {
 		t.Fatal("first user should be admin")
 	}
+	var ra struct {
+		Enabled bool
+		State   string
+	}
+	if c := e.do("GET", "/api/remote", nil, &ra); c != 200 || ra.Enabled || ra.State != "off" {
+		t.Fatalf("remote access should start off: %d %+v", c, ra)
+	}
+	if c := e.do("POST", "/api/remote", map[string]bool{"enabled": true}, &ra); c != 200 || !ra.Enabled {
+		t.Fatalf("enable remote access: %d %+v", c, ra)
+	}
 	// A normal user must not reach admin endpoints.
 	e.do("POST", "/api/users", map[string]any{"name": "kid", "password": "kidpass1"}, nil)
 	e.do("POST", "/api/logout", nil, nil)
+	if c := e.do("GET", "/api/remote", nil, nil); c != 401 {
+		t.Fatalf("signed-out remote status = %d", c)
+	}
 	if c := e.do("POST", "/api/login", map[string]string{"name": "kid", "password": "wrong"}, nil); c != 401 {
 		t.Fatalf("bad login = %d", c)
 	}
@@ -434,9 +449,9 @@ func TestDLNA(t *testing.T) {
 		t.Fatalf("dlna range: %d", r.StatusCode)
 	}
 	// SSDP message building / parsing.
-	ds := &dlna.Server{UUID: "abc", Version: "1", Port: func() int { return 8096 }}
+	ds := &dlna.Server{UUID: "abc", Version: "1", Port: func() int { return 2026 }}
 	resp := ds.SearchResponses("ssdp:all", "192.168.1.5")
-	if len(resp) != 5 || !strings.Contains(string(resp[2]), "LOCATION: http://192.168.1.5:8096/dlna/desc.xml") {
+	if len(resp) != 5 || !strings.Contains(string(resp[2]), "LOCATION: http://192.168.1.5:2026/dlna/desc.xml") {
 		t.Fatalf("ssdp responses: %d", len(resp))
 	}
 	if r := ds.SearchResponses("urn:schemas-upnp-org:device:MediaServer:1", "10.0.0.2"); len(r) != 1 {
