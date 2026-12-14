@@ -47,7 +47,7 @@ func setup(t *testing.T) *env {
 		transcode.New(filepath.Join(data, "tc"), ff), updater.New("o/r"))
 	tm := meta.New(func() string { return "k" })
 	s.TMDB = tm
-	s.DLNA = &dlna.Server{DB: d, Enabled: func() bool { return true }, Name: func() string { return "Test" }, UUID: "u-u-i-d", Version: "1", Port: func() int { return 8096 },
+	s.DLNA = &dlna.Server{DB: d, Enabled: func() bool { return true }, Name: func() string { return "Test" }, UUID: "u-u-i-d", Version: "1", Port: func() int { return 2026 },
 		FFmpeg: ff, VideoArgs: func() []string { return transcode.EncoderArgs("") }}
 	s.Remote = &remote.Manager{Enabled: func() bool { return cfg.RemoteAccess }, Port: func() int { return 0 }}
 	ts := httptest.NewServer(s.Handler())
@@ -449,9 +449,9 @@ func TestDLNA(t *testing.T) {
 		t.Fatalf("dlna range: %d", r.StatusCode)
 	}
 	// SSDP message building / parsing.
-	ds := &dlna.Server{UUID: "abc", Version: "1", Port: func() int { return 8096 }}
+	ds := &dlna.Server{UUID: "abc", Version: "1", Port: func() int { return 2026 }}
 	resp := ds.SearchResponses("ssdp:all", "192.168.1.5")
-	if len(resp) != 5 || !strings.Contains(string(resp[2]), "LOCATION: http://192.168.1.5:8096/dlna/desc.xml") {
+	if len(resp) != 5 || !strings.Contains(string(resp[2]), "LOCATION: http://192.168.1.5:2026/dlna/desc.xml") {
 		t.Fatalf("ssdp responses: %d", len(resp))
 	}
 	if r := ds.SearchResponses("urn:schemas-upnp-org:device:MediaServer:1", "10.0.0.2"); len(r) != 1 {

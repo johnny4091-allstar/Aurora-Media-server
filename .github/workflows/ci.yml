@@ -53,6 +53,11 @@ jobs:
           sc.exe qc AuroraMediaServer
           Get-Content "$env:ProgramData\Aurora\aurora.log" -ErrorAction SilentlyContinue
           netsh advfirewall firewall show rule name="Aurora Media Server"
+          Get-Content "$env:ProgramData\Aurora\config.json"
+          $cfg = Get-Content "$env:ProgramData\Aurora\config.json" | ConvertFrom-Json
+          if ($cfg.port -ne 2026 -or $cfg.httpsPort -ne 2027) { throw "ports are $($cfg.port)/$($cfg.httpsPort), expected 2026/2027" }
+          if (-not (Test-NetConnection localhost -Port 2027 -InformationLevel Quiet)) { throw "secure port 2027 is not listening" }
+          foreach ($old in 8096, 8920) { if (Test-NetConnection localhost -Port $old -InformationLevel Quiet -WarningAction SilentlyContinue) { throw "old port $old is still listening" } }
           if (-not $ok) { Get-Content setup.log -Tail 60; throw "server did not answer on http://localhost:2026" }
           if ($r.Content -notmatch 'Aurora') { throw "unexpected page" }
           "OK: Aurora answered on port 2026"

@@ -23,7 +23,7 @@ A self-hosted media server for Windows (single `aurora.exe`, also runs on Linux/
 ## Chromecast
 Click the cast icon in the top bar (Chrome/Edge). The video moves to the TV and the player becomes a remote (play/pause, seek, volume, subtitles, next episode). Files a Chromecast can't decode (MKV, HEVC, …) are transcoded to H.264/AAC HLS automatically.
 - The TV fetches media straight from the server using short-lived signed URLs (12h, scoped to one title), so it needs no login.
-- Chrome only enables casting on `localhost` or **HTTPS**. Aurora also serves a self-signed HTTPS site on port **8920** (change/disable in Admin → Settings); from another PC use `https://<server>:8920` and accept the certificate warning once. A "🔒 Cast" button appears when you're on plain http.
+- Chrome only enables casting on `localhost` or **HTTPS**. Aurora also serves a self-signed HTTPS site on port **2027** (change/disable in Admin → Settings); from another PC use `https://<server>:2027` and accept the certificate warning once. A "🔒 Cast" button appears when you're on plain http.
 - Open TCP 2026 in Windows Firewall (the installer does this).
 - Limitations: the browser loads Google's `cast_sender.js`, so the *browser* needs internet; the page must stay open while casting (it is the remote); HLS transcodes are seekable only up to what ffmpeg has produced so far.
 
@@ -31,7 +31,7 @@ Click the cast icon in the top bar (Chrome/Edge). The video moves to the TV and 
 Enable it in Admin → Settings → Network. The server then shows up as a source on TVs/consoles (Samsung, LG, Sony, Xbox, VLC → Local Network) with Movies / TV Shows / Music folders. Each title offers the original file plus a live H.264/AAC transcode for TVs that can't play it. DLNA has **no login**, so it is off by default and only answers private-network addresses. Discovery uses UDP 1900 (the installer opens it).
 
 ## Install as an app / TV browsers
-Open Aurora over HTTPS (`https://<server>:8920`, or your own certificate in Settings) and use the browser's *Install* / *Add to Home screen*. On TV browsers, arrow keys + Enter navigate, Backspace goes back.
+Open Aurora over HTTPS (`https://<server>:2027`, or your own certificate in Settings) and use the browser's *Install* / *Add to Home screen*. On TV browsers, arrow keys + Enter navigate, Backspace goes back.
 
 ## Remote access
 **Away from home:** in Admin → Phone & remote, tick “Let me reach Aurora from the internet”. Aurora asks your router (UPnP) to forward the HTTPS port and shows the address to open on your phone. It needs a router with UPnP on and an internet connection with its own public address (not carrier-grade NAT); the page tells you when either is missing.

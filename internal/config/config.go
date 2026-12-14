@@ -51,7 +51,7 @@ func Load(dataDir string) (*Config, error) {
 	if err := os.MkdirAll(dataDir, 0o755); err != nil {
 		return nil, err
 	}
-	c := &Config{Port: 2026, UpdateRepo: "johnny4091-allstar/Aurora-Media-server", AutoUpdate: false, ScanMinutes: 60, HTTPSPort: 8920, DataDir: dataDir}
+	c := &Config{Port: 2026, UpdateRepo: "johnny4091-allstar/Aurora-Media-server", AutoUpdate: false, ScanMinutes: 60, HTTPSPort: 2027, DataDir: dataDir}
 	b, err := os.ReadFile(filepath.Join(dataDir, "config.json"))
 	if err == nil {
 		if err := json.Unmarshal(b, c); err != nil {
@@ -63,13 +63,15 @@ func Load(dataDir string) (*Config, error) {
 	if c.Port == 0 {
 		c.Port = 2026
 	}
-	// v1.0.0 saved its default port (8096) into config.json; move those installs to 2026 once.
-	if c.Schema < 1 {
-		if c.Port == 8096 {
-			c.Port = 2026
-		}
-		c.Schema = 1
+	// Earlier versions saved their default ports (8096, 8920: the ones Jellyfin and Emby use)
+	// into config.json; move those installs to Aurora's own ports once.
+	if c.Schema < 1 && c.Port == 8096 {
+		c.Port = 2026
 	}
+	if c.Schema < 2 && c.HTTPSPort == 8920 {
+		c.HTTPSPort = 2027
+	}
+	c.Schema = 2
 	if c.StreamSecret == "" {
 		b := make([]byte, 32)
 		rand.Read(b)

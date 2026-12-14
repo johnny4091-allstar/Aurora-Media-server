@@ -73,14 +73,14 @@ func (r *fakeRouter) manager(enabled *bool, port int) *Manager {
 func TestOpensAndClosesPort(t *testing.T) {
 	r := newRouter(t, "203.0.113.7")
 	on := true
-	m := r.manager(&on, 8920)
+	m := r.manager(&on, 2027)
 	m.Sync(context.Background())
 	st := m.Status()
-	if st.State != "ok" || st.URL != "https://203.0.113.7:8920/" {
+	if st.State != "ok" || st.URL != "https://203.0.113.7:2027/" {
 		t.Fatalf("status = %+v", st)
 	}
-	if got := r.mappings["8920"]; got != "127.0.0.1:8920" {
-		t.Fatalf("mapping = %q, want 127.0.0.1:8920 (all: %v)", got, r.mappings)
+	if got := r.mappings["2027"]; got != "127.0.0.1:2027" {
+		t.Fatalf("mapping = %q, want 127.0.0.1:2027 (all: %v)", got, r.mappings)
 	}
 	on = false
 	m.Sync(context.Background())
@@ -93,9 +93,9 @@ func TestPermanentLeaseFallback(t *testing.T) {
 	r := newRouter(t, "203.0.113.7")
 	r.permanent = true
 	on := true
-	m := r.manager(&on, 8920)
+	m := r.manager(&on, 2027)
 	m.Sync(context.Background())
-	if m.Status().State != "ok" || r.mappings["8920"] == "" {
+	if m.Status().State != "ok" || r.mappings["2027"] == "" {
 		t.Fatalf("status = %+v mappings = %v", m.Status(), r.mappings)
 	}
 }
@@ -104,7 +104,7 @@ func TestSharedAddressIsReported(t *testing.T) {
 	for _, ip := range []string{"100.72.1.5", "192.168.0.2", "10.0.0.3"} {
 		r := newRouter(t, ip)
 		on := true
-		m := r.manager(&on, 8920)
+		m := r.manager(&on, 2027)
 		m.Sync(context.Background())
 		st := m.Status()
 		if st.State != "error" || st.URL != "" || !strings.Contains(st.Message, ip) {
@@ -118,7 +118,7 @@ func TestSharedAddressIsReported(t *testing.T) {
 
 func TestNoRouterAndNoHTTPS(t *testing.T) {
 	on := true
-	m := &Manager{Enabled: func() bool { return on }, Port: func() int { return 8920 }, Discover: func(context.Context) (*Gateway, error) { return nil, ErrNoGateway }}
+	m := &Manager{Enabled: func() bool { return on }, Port: func() int { return 2027 }, Discover: func(context.Context) (*Gateway, error) { return nil, ErrNoGateway }}
 	m.Sync(context.Background())
 	if st := m.Status(); st.State != "error" || !strings.Contains(st.Message, "UPnP") {
 		t.Fatalf("status = %+v", st)

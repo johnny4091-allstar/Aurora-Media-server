@@ -17,7 +17,7 @@ Source: "..\dist\aurora-windows-amd64.exe"; DestDir: "{app}"; DestName: "aurora.
 Filename: "{app}\aurora.exe"; Parameters: "-service install"; Flags: runhidden; StatusMsg: "Installing service..."
 Filename: "netsh"; Parameters: "advfirewall firewall delete rule name=""Aurora Media Server"""; Flags: runhidden
 Filename: "netsh"; Parameters: "advfirewall firewall delete rule name=""Aurora DLNA discovery"""; Flags: runhidden
-Filename: "netsh"; Parameters: "advfirewall firewall add rule name=""Aurora Media Server"" dir=in action=allow protocol=TCP localport=2026,8920"; Flags: runhidden
+Filename: "netsh"; Parameters: "advfirewall firewall add rule name=""Aurora Media Server"" dir=in action=allow protocol=TCP localport=2026,2027"; Flags: runhidden
 Filename: "netsh"; Parameters: "advfirewall firewall add rule name=""Aurora DLNA discovery"" dir=in action=allow protocol=UDP localport=1900"; Flags: runhidden
 Filename: "http://localhost:2026"; Flags: shellexec postinstall skipifsilent; Description: "Open Aurora"
 [UninstallRun]
