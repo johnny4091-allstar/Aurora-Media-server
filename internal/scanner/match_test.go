@@ -1,0 +1,121 @@
+package scanner_test
+
+import (
+	"context"
+	"errors"
+	"os"
+	"path/filepath"
+	"testing"
+
+	"github.com/johnny4091-allstar/aurora-media-server/internal/db"
+	"github.com/johnny4091-allstar/aurora-media-server/internal/scanner"
+)
+
+func TestAutomaticMatching(t *testing.T) {
+	d, err := db.Open(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer d.Close()
+	movies, shows := t.TempDir(), t.TempDir()
+	touch := func(p string) {
+		os.MkdirAll(filepath.Dir(p), 0o755)
+		os.WriteFile(p, []byte("x"), 0o644)
+	}
+	touch(filepath.Join(movies, "Dune (1984).mkv"))
+	touch(filepath.Join(movies, "Home Video (2003).mkv"))
+	for _, ep := range []string{"S01E01", "S01E02", "S01E03"} {
+		touch(filepath.Join(shows, "Doctor Who (2005)", "Season 1", "Doctor.Who.2005."+ep+".mkv"))
+	}
+	d.Exec(`INSERT INTO libraries(id,name,kind,path) VALUES(1,'M','movie',?),(2,'T','show',?)`, movies, shows)
+
+	haveKey := false
+	version := "v1"
+	var calls []string
+	sc := &scanner.Scanner{DB: d, Enrich: func(_ context.Context, kind, title string, year int) (string, string, error) {
+		if !haveKey {
+			return "", "", errors.New("no key")
+		}
+		calls = append(calls, kind+":"+title)
+		if title == "Home Video" {
+			return "", "", nil // TMDb does not know it
+		}
+		if title == "Doctor Who" && year != 2005 {
+			t.Errorf("show year not passed: %d", year)
+		}
+		return title + " overview " + version, "http://img/" + title + "-" + version + ".jpg", nil
+	}}
+	ctx := context.Background()
+	count := func(where string) (n int) {
+		d.QueryRow(`SELECT COUNT(*) FROM media WHERE ` + where).Scan(&n)
+		return
+	}
+
+	// 1. Scanned before any key existed: nothing matched, nothing marked as tried.
+	sc.Scan(ctx, 1)
+	sc.Scan(ctx, 2)
+	if count("1=1") != 5 || count("poster<>''") != 0 || count("match_at<>0") != 0 {
+		t.Fatalf("after keyless scan: items=%d posters=%d tried=%d", count("1=1"), count("poster<>''"), count("match_at<>0"))
+	}
+
+	// 2. A key appears. The next ordinary scan fixes everything on its own.
+	haveKey = true
+	sc.Scan(ctx, 1)
+	sc.Scan(ctx, 2)
+	if count("kind='movie' AND poster<>''") != 1 || count("kind='show' AND poster<>'' AND overview<>''") != 3 {
+		t.Fatalf("not matched on rescan: movies=%d episodes=%d", count("kind='movie' AND poster<>''"), count("kind='show' AND poster<>''"))
+	}
+	if len(calls) != 3 { // Dune, Home Video, and ONE lookup for the three episodes
+		t.Fatalf("lookups = %v, want 3", calls)
+	}
+
+	// 3. Further scans do not look anything up again (the unmatched one waits a day).
+	sc.Scan(ctx, 1)
+	sc.Scan(ctx, 2)
+	if len(calls) != 3 {
+		t.Fatalf("repeated lookups: %v", calls)
+	}
+	d.Exec(`UPDATE media SET match_at=1 WHERE title='Home Video'`) // "more than a day ago"
+	sc.Scan(ctx, 1)
+	if len(calls) != 4 || calls[3] != "movie:Home Video" {
+		t.Fatalf("unmatched item not retried after a day: %v", calls)
+	}
+
+	// 4. A new file added later is matched by the next scan.
+	touch(filepath.Join(movies, "Alien (1979).mkv"))
+	sc.Scan(ctx, 1)
+	if count("title='Alien' AND poster<>''") != 1 {
+		t.Fatal("new file not matched")
+	}
+
+	// 5. "Refresh posters" redoes everything except a match picked by hand.
+	d.Exec(`UPDATE media SET poster='http://img/hand.jpg', manual=1 WHERE title='Dune'`)
+	version = "v2"
+	sc.Match(ctx, 1, true)
+	if count("title='Dune' AND poster='http://img/hand.jpg'") != 1 {
+		t.Fatal("hand-picked match was overwritten")
+	}
+	if count("title='Alien' AND poster='http://img/Alien-v2.jpg'") != 1 {
+		t.Fatal("refresh did not re-match")
+	}
+
+	// 6. An item matched by an older version (no match_at) is re-checked once, then left alone.
+	d.Exec(`UPDATE media SET match_at=0, poster='http://img/wrong.jpg' WHERE title='Alien'`)
+	sc.Scan(ctx, 1)
+	if count("title='Alien' AND poster='http://img/Alien-v2.jpg'") != 1 {
+		t.Fatal("old wrong match was not corrected")
+	}
+
+	// 7. A title an older version read badly is re-read from the file name and re-matched.
+	d.Exec(`UPDATE media SET title='Alien 1979', year=NULL, poster='http://img/wrong.jpg' WHERE title='Alien'`)
+	sc.Scan(ctx, 1)
+	if count("title='Alien' AND year=1979 AND poster='http://img/Alien-v2.jpg'") != 1 {
+		t.Fatal("badly read title was not corrected")
+	}
+	// ...but not one an admin renamed by hand.
+	d.Exec(`UPDATE media SET title='Dune: Special Cut' WHERE title='Dune'`)
+	sc.Scan(ctx, 1)
+	if count("title='Dune: Special Cut'") != 1 {
+		t.Fatal("hand-fixed title was overwritten")
+	}
+}

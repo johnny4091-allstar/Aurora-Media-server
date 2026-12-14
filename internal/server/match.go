@@ -44,11 +44,11 @@ func (s *Server) applyMatch(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if kind == "show" && b.Scope == "show" && show != "" {
-		s.DB.Exec(`UPDATE media SET overview=?,poster=? WHERE kind='show' AND show=?`, b.Overview, b.Poster, show)
+		s.DB.Exec(`UPDATE media SET overview=?,poster=?,manual=1 WHERE kind='show' AND show=?`, b.Overview, b.Poster, show)
 	} else if kind == "movie" && strings.TrimSpace(b.Title) != "" {
-		s.DB.Exec(`UPDATE media SET title=?,year=?,overview=?,poster=? WHERE id=?`, strings.TrimSpace(b.Title), nz(b.Year), b.Overview, b.Poster, id)
+		s.DB.Exec(`UPDATE media SET title=?,year=?,overview=?,poster=?,manual=1 WHERE id=?`, strings.TrimSpace(b.Title), nz(b.Year), b.Overview, b.Poster, id)
 	} else {
-		s.DB.Exec(`UPDATE media SET overview=?,poster=? WHERE id=?`, b.Overview, b.Poster, id)
+		s.DB.Exec(`UPDATE media SET overview=?,poster=?,manual=1 WHERE id=?`, b.Overview, b.Poster, id)
 	}
 	writeJSON(w, 200, map[string]bool{"ok": true})
 }

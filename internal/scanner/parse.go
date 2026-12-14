@@ -6,6 +6,7 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"time"
 )
 
 var (
@@ -14,8 +15,13 @@ var (
 
 	reEpisode = regexp.MustCompile(`(?i)^(.*?)[ ._\-\[\(]*s(\d{1,2})[ ._\-]*e(\d{1,3})`)
 	reAltEp   = regexp.MustCompile(`(?i)^(.*?)[ ._\-\[\(]*(\d{1,2})x(\d{2,3})`)
-	reYear    = regexp.MustCompile(`[\(\[. _-]((?:19|20)\d{2})[\)\]. _-]?`)
-	reJunk    = regexp.MustCompile(`(?i)[ ._\-\[\(]*(2160p|1080p|720p|480p|bluray|brrip|bdrip|web-?dl|webrip|hdtv|x264|x265|h\.?264|h\.?265|hevc|dvdrip|remux|proper|repack)\b.*$`)
+	reYear    = regexp.MustCompile(`[\(\[. _-]((?:19|20)\d{2})`)
+	// reTech: release tags that are never part of a title. reJunk adds words that are only
+	// noise when no year separates them from the title ("Movie.Extended.4K.mkv"); with a year,
+	// everything before it is the title, so a film called "Multi" or "The Web" keeps its name.
+	reTech = regexp.MustCompile(`(?i)[ ._\-\[\(]+(2160p|1080p|720p|480p|bluray|brrip|bdrip|web-?dl|webrip|hdtv|x264|x265|h\.?264|h\.?265|hevc|dvdrip|remux|hdrip|bdremux|10bit|8bit)\b.*$`)
+	reJunk = regexp.MustCompile(`(?i)[ ._\-\[\(]+(2160p|1080p|720p|480p|bluray|brrip|bdrip|web-?dl|webrip|hdtv|x264|x265|h\.?264|h\.?265|hevc|dvdrip|remux|hdrip|bdremux|10bit|8bit|proper|repack|4k|uhd|hdr10?|dts|ac3|aac|atmos|extended|unrated|remastered|theatrical|imax|director'?s[ ._-]?cut)\b.*$`)
+	reTag  = regexp.MustCompile(`^\s*\[[^\]]*\]\s*`) // leading "[ReleaseGroup] "
 )
 
 // Info is what we can learn from a path alone.
@@ -53,16 +59,44 @@ func ParseVideo(path, libKind string) Info {
 		}
 		return Info{Show: clean(filepath.Base(filepath.Dir(path))), Title: clean(base)}
 	}
-	info := Info{}
-	if m := reYear.FindStringSubmatchIndex(base); m != nil {
-		info.Year, _ = strconv.Atoi(base[m[2]:m[3]])
-		base = base[:m[0]]
+	info := parseMovieName(base)
+	// "Inception (2010)/movie.mkv": when the file name alone carries no year, the folder
+	// usually holds the real title.
+	if info.Year == 0 {
+		if dir := parseMovieName(filepath.Base(filepath.Dir(path))); dir.Year != 0 && dir.Title != "" {
+			return dir
+		}
 	}
-	info.Title = clean(reJunk.ReplaceAllString(base, ""))
 	if info.Title == "" {
-		info.Title = clean(strings.TrimSuffix(filepath.Base(path), filepath.Ext(path)))
+		info.Title = clean(base)
 	}
 	return info
+}
+
+func parseMovieName(base string) Info {
+	base = reTag.ReplaceAllString(base, "")
+	title, year := SplitYear(base)
+	if year != 0 {
+		return Info{Title: title, Year: year}
+	}
+	return Info{Title: clean(reJunk.ReplaceAllString(base, ""))}
+}
+
+// SplitYear separates "Blade Runner 2049 (2017) 1080p" into ("Blade Runner 2049", 2017).
+// The last plausible year wins, and a year that starts the name is part of the title.
+func SplitYear(name string) (string, int) {
+	ms := reYear.FindAllStringSubmatchIndex(name, -1)
+	for i := len(ms) - 1; i >= 0; i-- {
+		m := ms[i]
+		if m[3] < len(name) && name[m[3]] >= '0' && name[m[3]] <= '9' {
+			continue // part of a longer number
+		}
+		y, _ := strconv.Atoi(name[m[2]:m[3]])
+		if title := clean(reTech.ReplaceAllString(name[:m[0]], "")); title != "" && y <= time.Now().Year()+1 {
+			return title, y
+		}
+	}
+	return clean(name), 0
 }
 
 // ParseAudio expects Artist/Album/01 - Title.ext, falling back to the file name.
