@@ -597,6 +597,10 @@ async function pageAdmin(tab, nid) {
     <p>Open one of these addresses in your phone's browser and sign in:</p>
     <div>${lan.map(t => `<code>${esc(t)}</code>`).join(' ') || '<span class="err">No home-network address detected on this PC.</span>'}</div>
     ${lanSec.length ? `<p class="mut">To add Aurora to the phone's home screen as an app, use the secure address instead: ${lanSec.map(t => `<code>${esc(t)}</code>`).join(' ')}</p>` : ''}</div>
+    <div class="panel"><h2>Android &amp; Android TV app</h2>
+    <p>On the phone or TV, download and install the app, then type this server's address and your username and password:</p>
+    <p><a href="https://github.com/johnny4091-allstar/Aurora-Media-server/releases/latest/download/Aurora-android.apk"><code>github.com/johnny4091-allstar/Aurora-Media-server/releases/latest/download/Aurora-android.apk</code></a></p>
+    <p class="mut">Android asks once to allow installing apps from your browser. The app updates itself afterwards.</p></div>
     <div class="panel"><h2>Away from home</h2>
     <div class="frow"><label style="width:auto;display:flex;gap:8px;align-items:center;color:var(--fg)"><input type="checkbox" id="ra" ${st.enabled ? 'checked' : ''}> Let me reach Aurora from the internet</label></div>
     <p class="mut">Aurora asks your router to open the secure port (${status.httpsPort}) and send it to this PC, the same way Plex's Remote Access works. Anyone on the internet can then reach the sign-in page, so give every user a strong password. Sign-in is locked for 15 minutes after 10 wrong passwords.</p>
