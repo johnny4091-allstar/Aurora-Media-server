@@ -27,6 +27,7 @@ type Config struct {
 	DLNAUUID     string `json:"dlnaUuid"`
 	TLSCert      string `json:"tlsCert"`
 	TLSKey       string `json:"tlsKey"`
+	Schema       int    `json:"schema"` // settings format; bumped when a default is migrated
 	DataDir      string `json:"-"`
 	mu           sync.Mutex
 }
@@ -60,6 +61,13 @@ func Load(dataDir string) (*Config, error) {
 	}
 	if c.Port == 0 {
 		c.Port = 2026
+	}
+	// v1.0.0 saved its default port (8096) into config.json; move those installs to 2026 once.
+	if c.Schema < 1 {
+		if c.Port == 8096 {
+			c.Port = 2026
+		}
+		c.Schema = 1
 	}
 	if c.StreamSecret == "" {
 		b := make([]byte, 32)

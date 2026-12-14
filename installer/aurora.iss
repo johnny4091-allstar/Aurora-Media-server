@@ -15,6 +15,8 @@ DisableProgramGroupPage=yes
 Source: "..\dist\aurora-windows-amd64.exe"; DestDir: "{app}"; DestName: "aurora.exe"; Flags: ignoreversion
 [Run]
 Filename: "{app}\aurora.exe"; Parameters: "-service install"; Flags: runhidden; StatusMsg: "Installing service..."
+Filename: "netsh"; Parameters: "advfirewall firewall delete rule name=""Aurora Media Server"""; Flags: runhidden
+Filename: "netsh"; Parameters: "advfirewall firewall delete rule name=""Aurora DLNA discovery"""; Flags: runhidden
 Filename: "netsh"; Parameters: "advfirewall firewall add rule name=""Aurora Media Server"" dir=in action=allow protocol=TCP localport=2026,8920"; Flags: runhidden
 Filename: "netsh"; Parameters: "advfirewall firewall add rule name=""Aurora DLNA discovery"" dir=in action=allow protocol=UDP localport=1900"; Flags: runhidden
 Filename: "http://localhost:2026"; Flags: shellexec postinstall skipifsilent; Description: "Open Aurora"
@@ -22,3 +24,12 @@ Filename: "http://localhost:2026"; Flags: shellexec postinstall skipifsilent; De
 Filename: "{app}\aurora.exe"; Parameters: "-service uninstall"; Flags: runhidden
 Filename: "netsh"; Parameters: "advfirewall firewall delete rule name=""Aurora Media Server"""; Flags: runhidden
 Filename: "netsh"; Parameters: "advfirewall firewall delete rule name=""Aurora DLNA discovery"""; Flags: runhidden
+[Code]
+// Stop a running service first so aurora.exe can be replaced when installing over an older version.
+function PrepareToInstall(var NeedsRestart: Boolean): String;
+var
+  rc: Integer;
+begin
+  Exec(ExpandConstant('{sys}\net.exe'), 'stop AuroraMediaServer', '', SW_HIDE, ewWaitUntilTerminated, rc);
+  Result := '';
+end;

@@ -15,3 +15,44 @@ jobs:
       - run: go vet ./...
       - run: go test ./...
       - run: go build ./cmd/aurora
+
+  # Runs the real installer on Windows: a fresh install, and an upgrade over v1.0.0 (which used port 8096).
+  installer:
+    runs-on: windows-latest
+    strategy:
+      matrix:
+        mode: [fresh, upgrade]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with: { go-version-file: go.mod }
+      - name: Build installer
+        shell: pwsh
+        run: |
+          mkdir dist | Out-Null
+          go build -o dist\aurora-windows-amd64.exe .\cmd\aurora
+          iscc "/DAppVersion=0.0.0" installer\aurora.iss
+      - name: Install v1.0.0 first
+        if: matrix.mode == 'upgrade'
+        shell: pwsh
+        run: |
+          Invoke-WebRequest https://github.com/johnny4091-allstar/Aurora-Media-server/releases/download/v1.0.0/AuroraSetup.exe -OutFile old.exe
+          Start-Process .\old.exe -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART' -Wait
+          Start-Sleep 5
+          (Invoke-WebRequest http://localhost:8096/ -UseBasicParsing).StatusCode
+      - name: Install and check the server answers on port 2026
+        shell: pwsh
+        run: |
+          $p = Start-Process dist\AuroraSetup.exe -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/LOG=setup.log' -Wait -PassThru
+          "installer exit code: $($p.ExitCode)"
+          $ok = $false
+          foreach ($i in 1..20) {
+            try { $r = Invoke-WebRequest http://localhost:2026/ -UseBasicParsing; if ($r.StatusCode -eq 200) { $ok = $true; break } } catch { Start-Sleep 2 }
+          }
+          sc.exe query AuroraMediaServer
+          sc.exe qc AuroraMediaServer
+          Get-Content "$env:ProgramData\Aurora\aurora.log" -ErrorAction SilentlyContinue
+          netsh advfirewall firewall show rule name="Aurora Media Server"
+          if (-not $ok) { Get-Content setup.log -Tail 60; throw "server did not answer on http://localhost:2026" }
+          if ($r.Content -notmatch 'Aurora') { throw "unexpected page" }
+          "OK: Aurora answered on port 2026"
