@@ -11,6 +11,7 @@ import (
 	"os/exec"
 	"os/signal"
 	"path/filepath"
+	"strings"
 	"syscall"
 	"time"
 
@@ -71,7 +72,12 @@ func run(ctx context.Context, dataDir string, restart func()) error {
 	defer d.Close()
 
 	ffprobe := func() string { return transcode.Find(cfg.FFprobePath, "ffprobe") }
-	tm := meta.New(func() string { return cfg.TMDBKey })
+	tm := meta.New(func() string { // the admin's own key wins over the one built into the release
+		if k := strings.TrimSpace(cfg.TMDBKey); k != "" {
+			return k
+		}
+		return meta.BuiltinKey
+	})
 	sc := &scanner.Scanner{DB: d, FFprobePath: ffprobe, Enrich: tm.Lookup}
 	tc := transcode.New(filepath.Join(dataDir, "transcode"), func() string { return transcode.Find(cfg.FFmpegPath, "ffmpeg") })
 	tc.Encoder = func() string { return cfg.HWEncoder }
