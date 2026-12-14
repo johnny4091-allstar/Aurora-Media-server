@@ -42,9 +42,9 @@ func scanItem(sc interface{ Scan(...any) error }) (mediaItem, error) {
 	return m, err
 }
 
-func (s *Server) queryItems(w http.ResponseWriter, uid int64, where string, args []any, order string, limit int) {
-	q := `SELECT ` + mediaCols + ` FROM media m LEFT JOIN progress p ON p.media_id=m.id AND p.user_id=? WHERE ` + where + ` ORDER BY ` + order + ` LIMIT ?`
-	rows, err := s.DB.Query(q, append(append([]any{uid}, args...), limit)...)
+func (s *Server) queryItems(w http.ResponseWriter, uid int64, where string, args []any, order string, limit, offset int) {
+	q := `SELECT ` + mediaCols + ` FROM media m LEFT JOIN progress p ON p.media_id=m.id AND p.user_id=? WHERE ` + where + ` ORDER BY ` + order + ` LIMIT ? OFFSET ?`
+	rows, err := s.DB.Query(q, append(append([]any{uid}, args...), limit, offset)...)
 	if err != nil {
 		fail(w, 500, err.Error())
 		return
@@ -75,6 +75,10 @@ func (s *Server) listMedia(w http.ResponseWriter, r *http.Request) {
 		like := "%" + strings.NewReplacer("%", "", "_", "").Replace(v) + "%"
 		where, args = append(where, "(m.title LIKE ? OR m.show LIKE ? OR m.artist LIKE ? OR m.album LIKE ?)"), append(args, like, like, like, like)
 	}
+	if q.Get("unwatched") == "1" {
+		where = append(where, "COALESCE(p.watched,0)=0")
+	}
+	offset, _ := strconv.Atoi(q.Get("offset"))
 	limit, _ := strconv.Atoi(q.Get("limit"))
 	if limit <= 0 || limit > 2000 {
 		limit = 500
@@ -83,16 +87,18 @@ func (s *Server) listMedia(w http.ResponseWriter, r *http.Request) {
 	switch q.Get("sort") {
 	case "recent":
 		order = "m.added_at DESC"
+	case "year":
+		order = "m.year DESC, m.title COLLATE NOCASE"
 	case "episode":
 		order = "m.season, m.episode"
 	case "track":
 		order = "m.artist, m.album, m.title"
 	}
-	s.queryItems(w, userFrom(r).ID, strings.Join(where, " AND "), args, order, limit)
+	s.queryItems(w, userFrom(r).ID, strings.Join(where, " AND "), args, order, limit, offset)
 }
 
 func (s *Server) listShows(w http.ResponseWriter, r *http.Request) {
-	rows, err := s.DB.Query(`SELECT show, COUNT(*), MAX(poster), MAX(overview) FROM media WHERE kind='show' AND show IS NOT NULL GROUP BY show ORDER BY show COLLATE NOCASE`)
+	rows, err := s.DB.Query(`SELECT show, COUNT(*), MAX(poster), MAX(overview), MIN(id) FROM media WHERE kind='show' AND show IS NOT NULL GROUP BY show ORDER BY show COLLATE NOCASE`)
 	if err != nil {
 		fail(w, 500, err.Error())
 		return
@@ -103,18 +109,19 @@ func (s *Server) listShows(w http.ResponseWriter, r *http.Request) {
 		Episodes int    `json:"episodes"`
 		Poster   string `json:"poster"`
 		Overview string `json:"overview"`
+		ThumbID  int64  `json:"thumbId"`
 	}
 	out := []show{}
 	for rows.Next() {
 		var sh show
-		rows.Scan(&sh.Name, &sh.Episodes, &sh.Poster, &sh.Overview)
+		rows.Scan(&sh.Name, &sh.Episodes, &sh.Poster, &sh.Overview, &sh.ThumbID)
 		out = append(out, sh)
 	}
 	writeJSON(w, 200, out)
 }
 
 func (s *Server) continueWatching(w http.ResponseWriter, r *http.Request) {
-	s.queryItems(w, userFrom(r).ID, "p.watched=0 AND p.position>10 AND p.user_id=?", []any{userFrom(r).ID}, "p.updated_at DESC", 20)
+	s.queryItems(w, userFrom(r).ID, "p.watched=0 AND p.position>10 AND p.user_id=?", []any{userFrom(r).ID}, "p.updated_at DESC", 20, 0)
 }
 
 func (s *Server) getMedia(w http.ResponseWriter, r *http.Request) {
@@ -193,6 +200,22 @@ func (s *Server) serveHLS(w http.ResponseWriter, r *http.Request) {
 	s.TC.Touch(key)
 	if strings.HasSuffix(name, ".m3u8") {
 		w.Header().Set("Content-Type", "application/vnd.apple.mpegurl")
+		if tok := r.URL.Query().Get("t"); tok != "" { // segments must carry the token too
+			b, err := os.ReadFile(full)
+			if err != nil {
+				fail(w, 404, "not ready")
+				return
+			}
+			lines := strings.Split(string(b), "\n")
+			for i, l := range lines {
+				if l != "" && !strings.HasPrefix(l, "#") {
+					lines[i] = l + "?t=" + tok
+				}
+			}
+			w.Header().Set("Cache-Control", "no-cache")
+			w.Write([]byte(strings.Join(lines, "\n")))
+			return
+		}
 	} else {
 		w.Header().Set("Content-Type", "video/mp2t")
 	}
@@ -260,10 +283,7 @@ func (s *Server) listSubs(w http.ResponseWriter, r *http.Request) {
 	}
 	out := []sub{}
 	for i, f := range sidecarSubs(p) {
-		out = append(out, sub{i, strings.TrimPrefix(strings.TrimSuffix(filepath.Base(f), filepath.Ext(f)), strings.TrimSuffix(filepath.Base(p), filepath.Ext(p)))})
-		if out[i].Label == "" {
-			out[i].Label = "Subtitles"
-		}
+		out = append(out, sub{i, subLabel(p, f)})
 	}
 	writeJSON(w, 200, out)
 }
@@ -302,3 +322,75 @@ func (s *Server) serveSub(w http.ResponseWriter, r *http.Request) {
 }
 
 var _ = sql.ErrNoRows
+
+func subLabel(video, sub string) string {
+	l := strings.TrimPrefix(strings.TrimSuffix(filepath.Base(sub), filepath.Ext(sub)), strings.TrimSuffix(filepath.Base(video), filepath.Ext(video)))
+	l = strings.Trim(l, ". _-")
+	if l == "" {
+		return "Subtitles"
+	}
+	return l
+}
+
+// nextEpisode returns the following episode of the same show (id 0 if none).
+func (s *Server) nextEpisode(w http.ResponseWriter, r *http.Request) {
+	var show sql.NullString
+	var season, episode int
+	if s.DB.QueryRow(`SELECT show,COALESCE(season,0),COALESCE(episode,0) FROM media WHERE id=? AND kind='show'`, pathID(r)).Scan(&show, &season, &episode) != nil || !show.Valid {
+		writeJSON(w, 200, map[string]int64{"id": 0})
+		return
+	}
+	var next int64
+	s.DB.QueryRow(`SELECT id FROM media WHERE show=? AND (season>? OR (season=? AND episode>?)) ORDER BY season,episode LIMIT 1`, show.String, season, season, episode).Scan(&next)
+	writeJSON(w, 200, map[string]int64{"id": next})
+}
+
+func (s *Server) stats(w http.ResponseWriter, r *http.Request) {
+	out := map[string]any{}
+	for _, k := range []string{"movie", "show", "music"} {
+		var n int
+		var dur float64
+		s.DB.QueryRow(`SELECT COUNT(*),COALESCE(SUM(duration),0) FROM media WHERE kind=?`, k).Scan(&n, &dur)
+		out[k] = map[string]any{"count": n, "hours": dur / 3600}
+	}
+	var u int
+	s.DB.QueryRow(`SELECT COUNT(*) FROM users`).Scan(&u)
+	out["users"] = u
+	writeJSON(w, 200, out)
+}
+
+// nextUp lists, per recently watched show, the next unwatched episode.
+func (s *Server) nextUp(w http.ResponseWriter, r *http.Request) {
+	uid := userFrom(r).ID
+	rows, err := s.DB.Query(`SELECT m.show,m.season,m.episode FROM progress p JOIN media m ON m.id=p.media_id
+		WHERE p.user_id=? AND p.watched=1 AND m.kind='show' AND m.show IS NOT NULL ORDER BY p.updated_at DESC LIMIT 200`, uid)
+	if err != nil {
+		fail(w, 500, err.Error())
+		return
+	}
+	type last struct {
+		show       string
+		season, ep int
+	}
+	var lasts []last
+	seen := map[string]bool{}
+	for rows.Next() {
+		var l last
+		rows.Scan(&l.show, &l.season, &l.ep)
+		if !seen[l.show] && len(lasts) < 12 {
+			seen[l.show] = true
+			lasts = append(lasts, l)
+		}
+	}
+	rows.Close()
+	out := []mediaItem{}
+	for _, l := range lasts {
+		row := s.DB.QueryRow(`SELECT `+mediaCols+` FROM media m LEFT JOIN progress p ON p.media_id=m.id AND p.user_id=?
+			WHERE m.show=? AND (m.season>? OR (m.season=? AND m.episode>?)) AND COALESCE(p.watched,0)=0 AND COALESCE(p.position,0)<=10
+			ORDER BY m.season,m.episode LIMIT 1`, uid, l.show, l.season, l.season, l.ep)
+		if m, err := scanItem(row); err == nil {
+			out = append(out, m)
+		}
+	}
+	writeJSON(w, 200, out)
+}

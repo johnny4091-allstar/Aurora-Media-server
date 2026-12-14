@@ -194,3 +194,87 @@ func TestLibraryStreamAndTranscode(t *testing.T) {
 }
 
 func itoa(n int64) string { b, _ := json.Marshal(n); return string(b) }
+
+func TestCastTokenAccess(t *testing.T) {
+	if _, err := exec.LookPath("ffmpeg"); err != nil {
+		t.Skip("ffmpeg not installed")
+	}
+	e := setup(t)
+	e.do("POST", "/api/setup", map[string]string{"name": "admin", "password": "secret123"}, nil)
+	for _, f := range []string{"A (2020).mp4", "B (2021).mkv"} {
+		out, err := exec.Command("ffmpeg", "-y", "-f", "lavfi", "-i", "testsrc=size=160x120:rate=10:duration=3", "-f", "lavfi", "-i", "sine=duration=3",
+			"-c:v", "libx264", "-pix_fmt", "yuv420p", "-c:a", "aac", "-shortest", filepath.Join(e.lib, f)).CombinedOutput()
+		if err != nil {
+			t.Fatalf("%v %s", err, out)
+		}
+	}
+	e.do("POST", "/api/libraries", map[string]string{"name": "M", "kind": "movie", "path": e.lib}, nil)
+	var items []struct {
+		ID   int64
+		Year int
+	}
+	for i := 0; i < 80 && len(items) < 2; i++ {
+		e.do("GET", "/api/media", nil, &items)
+		exec.Command("sleep", "0.1").Run()
+	}
+	ids := map[int]int64{}
+	for _, it := range items {
+		ids[it.Year] = it.ID
+	}
+	var ci struct {
+		URL, ContentType string
+		Direct           bool
+	}
+	e.do("GET", "/api/media/"+itoa(ids[2020])+"/cast", nil, &ci)
+	if !ci.Direct || ci.ContentType != "video/mp4" || !strings.Contains(ci.URL, "?t=") || !strings.HasPrefix(ci.URL, "http://") {
+		t.Fatalf("bad cast info: %+v", ci)
+	}
+	// A cookie-less client (the Chromecast) fetches with only the token.
+	anon := &http.Client{}
+	local := func(u string) string { return strings.Replace(u, u[:strings.Index(u[7:], "/")+7], e.ts.URL, 1) }
+	req, _ := http.NewRequest("GET", local(ci.URL), nil)
+	req.Header.Set("Range", "bytes=0-9")
+	resp, _ := anon.Do(req)
+	if resp.StatusCode != 206 || resp.Header.Get("Access-Control-Allow-Origin") != "*" {
+		t.Fatalf("token fetch: %d cors=%q", resp.StatusCode, resp.Header.Get("Access-Control-Allow-Origin"))
+	}
+	// Token for media A must not open media B, and tampering is rejected.
+	tok := ci.URL[strings.Index(ci.URL, "t=")+2:]
+	for _, u := range []string{"/api/media/" + itoa(ids[2021]) + "/file?t=" + tok, "/api/media/" + itoa(ids[2020]) + "/file?t=" + tok + "0", "/api/media/" + itoa(ids[2020]) + "/file"} {
+		if r, _ := anon.Get(e.ts.URL + u); r.StatusCode == 200 || r.StatusCode == 206 {
+			t.Fatalf("%s served without valid auth: %d", u, r.StatusCode)
+		}
+	}
+	// HLS: playlist segments inherit the token.
+	e.do("GET", "/api/media/"+itoa(ids[2021])+"/cast", nil, &ci)
+	if ci.Direct || ci.ContentType != "application/x-mpegURL" {
+		t.Fatalf("mkv should cast via HLS: %+v", ci)
+	}
+	r, _ := anon.Get(local(ci.URL))
+	pl, _ := io.ReadAll(r.Body)
+	if !strings.Contains(string(pl), ".ts?t=") {
+		t.Fatalf("segments not tokenised: %q", pl)
+	}
+	seg := ""
+	for _, l := range strings.Split(string(pl), "\n") {
+		if strings.Contains(l, ".ts?t=") {
+			seg = l
+			break
+		}
+	}
+	for i := 0; i < 50; i++ {
+		r, _ = anon.Get(e.ts.URL + "/api/media/" + itoa(ids[2021]) + "/hls/" + seg)
+		if r.StatusCode == 200 {
+			break
+		}
+		exec.Command("sleep", "0.2").Run()
+	}
+	if r.StatusCode != 200 {
+		t.Fatalf("segment fetch: %d", r.StatusCode)
+	}
+	// Thumbnail generation.
+	r, _ = e.c.Get(e.ts.URL + "/api/media/" + itoa(ids[2020]) + "/thumb")
+	if b, _ := io.ReadAll(r.Body); r.StatusCode != 200 || len(b) < 100 {
+		t.Fatalf("thumb: %d len=%d", r.StatusCode, len(b))
+	}
+}

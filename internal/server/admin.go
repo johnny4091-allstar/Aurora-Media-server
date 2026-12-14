@@ -59,12 +59,13 @@ type settings struct {
 	UpdateRepo  string `json:"updateRepo"`
 	AutoUpdate  bool   `json:"autoUpdate"`
 	ScanMinutes int    `json:"scanMinutes"`
+	HTTPSPort   int    `json:"httpsPort"`
 	FFmpegFound bool   `json:"ffmpegFound"`
 }
 
 func (s *Server) getSettings(w http.ResponseWriter, r *http.Request) {
 	c := s.Cfg
-	writeJSON(w, 200, settings{c.FFmpegPath, c.TMDBKey, c.UpdateRepo, c.AutoUpdate, c.ScanMinutes, s.ffmpeg() != ""})
+	writeJSON(w, 200, settings{c.FFmpegPath, c.TMDBKey, c.UpdateRepo, c.AutoUpdate, c.ScanMinutes, c.HTTPSPort, s.ffmpeg() != ""})
 }
 
 func (s *Server) putSettings(w http.ResponseWriter, r *http.Request) {
@@ -75,7 +76,7 @@ func (s *Server) putSettings(w http.ResponseWriter, r *http.Request) {
 	}
 	c := s.Cfg
 	c.Lock()
-	c.FFmpegPath, c.TMDBKey, c.UpdateRepo, c.AutoUpdate, c.ScanMinutes = b.FFmpegPath, b.TMDBKey, b.UpdateRepo, b.AutoUpdate, b.ScanMinutes
+	c.FFmpegPath, c.TMDBKey, c.UpdateRepo, c.AutoUpdate, c.ScanMinutes, c.HTTPSPort = b.FFmpegPath, b.TMDBKey, b.UpdateRepo, b.AutoUpdate, b.ScanMinutes, b.HTTPSPort
 	c.Unlock()
 	s.Upd.Repo = c.UpdateRepo
 	if err := c.Save(); err != nil {

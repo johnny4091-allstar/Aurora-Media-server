@@ -83,6 +83,20 @@ func run(ctx context.Context, dataDir string, restart func()) error {
 		defer cancel()
 		hs.Shutdown(c)
 	}()
+	if cfg.HTTPSPort > 0 {
+		if tlsCfg, err := server.EnsureCert(dataDir); err != nil {
+			log.Printf("HTTPS disabled: %v", err)
+		} else {
+			hts := &http.Server{Addr: fmt.Sprintf(":%d", cfg.HTTPSPort), Handler: srv.Handler(), TLSConfig: tlsCfg}
+			go func() {
+				if err := hts.ListenAndServeTLS("", ""); err != nil && err != http.ErrServerClosed {
+					log.Printf("HTTPS listener: %v", err)
+				}
+			}()
+			go func() { <-ctx.Done(); hts.Close() }()
+			log.Printf("HTTPS (self-signed, needed for Chromecast from other PCs) on https://localhost:%d", cfg.HTTPSPort)
+		}
+	}
 	log.Printf("Aurora Media Server %s listening on http://localhost:%d (data: %s)", version.Current, cfg.Port, dataDir)
 	if err := hs.ListenAndServe(); err != http.ErrServerClosed {
 		return err

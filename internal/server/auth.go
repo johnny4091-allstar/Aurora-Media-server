@@ -41,7 +41,7 @@ func (s *Server) userCount() int {
 }
 
 func (s *Server) status(w http.ResponseWriter, r *http.Request) {
-	writeJSON(w, 200, map[string]any{"version": version.Current, "needsSetup": s.userCount() == 0, "ffmpeg": s.ffmpeg() != ""})
+	writeJSON(w, 200, map[string]any{"version": version.Current, "needsSetup": s.userCount() == 0, "ffmpeg": s.ffmpeg() != "", "castTargets": s.castTargets(), "httpsPort": s.Cfg.HTTPSPort})
 }
 
 type creds struct {
@@ -118,5 +118,26 @@ func (s *Server) logout(w http.ResponseWriter, r *http.Request) {
 		s.DB.Exec(`DELETE FROM sessions WHERE token=?`, c.Value)
 	}
 	http.SetCookie(w, &http.Cookie{Name: "aurora_session", Value: "", Path: "/", MaxAge: -1})
+	writeJSON(w, 200, map[string]bool{"ok": true})
+}
+
+func (s *Server) changePassword(w http.ResponseWriter, r *http.Request) {
+	var b struct {
+		Old string `json:"old"`
+		New string `json:"new"`
+	}
+	if !readJSON(r, &b) || len(b.New) < 6 {
+		fail(w, 400, "new password must be at least 6 characters")
+		return
+	}
+	var hash string
+	u := userFrom(r)
+	s.DB.QueryRow(`SELECT hash FROM users WHERE id=?`, u.ID).Scan(&hash)
+	if bcrypt.CompareHashAndPassword([]byte(hash), []byte(b.Old)) != nil {
+		fail(w, 403, "current password is wrong")
+		return
+	}
+	nh, _ := bcrypt.GenerateFromPassword([]byte(b.New), bcrypt.DefaultCost)
+	s.DB.Exec(`UPDATE users SET hash=? WHERE id=?`, string(nh), u.ID)
 	writeJSON(w, 200, map[string]bool{"ok": true})
 }
