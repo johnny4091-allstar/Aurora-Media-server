@@ -1,0 +1,66 @@
+// Package config loads and persists server settings.
+package config
+
+import (
+	"encoding/json"
+	"os"
+	"path/filepath"
+	"runtime"
+	"sync"
+)
+
+type Config struct {
+	Port        int    `json:"port"`
+	FFmpegPath  string `json:"ffmpegPath"`  // empty = look next to aurora.exe, then PATH
+	FFprobePath string `json:"ffprobePath"` // empty = same
+	TMDBKey     string `json:"tmdbKey"`     // optional; enables posters/overviews
+	UpdateRepo  string `json:"updateRepo"`  // "owner/repo" of GitHub releases
+	AutoUpdate  bool   `json:"autoUpdate"`  // download+apply updates automatically
+	ScanMinutes int    `json:"scanMinutes"` // periodic rescan interval, 0 = off
+	DataDir     string `json:"-"`
+	mu          sync.Mutex
+}
+
+// DataDir returns the per-machine data location.
+func DefaultDataDir() string {
+	if d := os.Getenv("AURORA_DATA"); d != "" {
+		return d
+	}
+	if runtime.GOOS == "windows" {
+		if pd := os.Getenv("ProgramData"); pd != "" {
+			return filepath.Join(pd, "Aurora")
+		}
+	}
+	home, _ := os.UserHomeDir()
+	return filepath.Join(home, ".aurora")
+}
+
+func Load(dataDir string) (*Config, error) {
+	if err := os.MkdirAll(dataDir, 0o755); err != nil {
+		return nil, err
+	}
+	c := &Config{Port: 8096, UpdateRepo: "johnny4091-allstar/Aurora-Media-server", AutoUpdate: false, ScanMinutes: 60, DataDir: dataDir}
+	b, err := os.ReadFile(filepath.Join(dataDir, "config.json"))
+	if err == nil {
+		if err := json.Unmarshal(b, c); err != nil {
+			return nil, err
+		}
+	} else if !os.IsNotExist(err) {
+		return nil, err
+	}
+	if c.Port == 0 {
+		c.Port = 8096
+	}
+	return c, c.Save()
+}
+
+func (c *Config) Save() error {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	b, _ := json.MarshalIndent(c, "", "  ")
+	return os.WriteFile(filepath.Join(c.DataDir, "config.json"), b, 0o644)
+}
+
+// Lock/Unlock let the API mutate fields safely.
+func (c *Config) Lock()   { c.mu.Lock() }
+func (c *Config) Unlock() { c.mu.Unlock() }

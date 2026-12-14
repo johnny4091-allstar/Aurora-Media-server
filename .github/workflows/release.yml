@@ -1,0 +1,31 @@
+# Push a tag like v0.2.0 to publish a release. The in-app updater consumes these exact asset names.
+name: Release
+on:
+  push:
+    tags: ["v*"]
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with: { go-version-file: go.mod }
+      - name: Build
+        shell: bash
+        run: |
+          mkdir dist
+          V="${GITHUB_REF_NAME#v}"
+          GOOS=windows GOARCH=amd64 go build -trimpath -ldflags "-s -w -X github.com/johnny4091-allstar/aurora-media-server/internal/version.Current=$V" -o dist/aurora-windows-amd64.exe ./cmd/aurora
+          (cd dist && sha256sum aurora-windows-amd64.exe > aurora-windows-amd64.exe.sha256)
+      - name: Installer
+        shell: pwsh
+        run: iscc /DAppVersion=$("${{ github.ref_name }}".TrimStart('v')) installer\aurora.iss
+      - uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true
+          files: |
+            dist/aurora-windows-amd64.exe
+            dist/aurora-windows-amd64.exe.sha256
+            dist/AuroraSetup.exe

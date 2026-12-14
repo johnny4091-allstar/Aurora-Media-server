@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Aurora Media Server</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header id="bar" hidden>
+  <a class="brand" href="#/">◐ Aurora</a>
+  <nav id="nav"></nav>
+  <input id="search" type="search" placeholder="Search…">
+  <span id="who"></span>
+  <button id="logout" class="ghost">Sign out</button>
+</header>
+<main id="app"></main>
+<div id="player" hidden>
+  <div class="ptop"><button id="pclose" class="ghost">← Back</button><span id="ptitle"></span><label><input type="checkbox" id="ptc"> Force transcode</label></div>
+  <video id="video" controls autoplay playsinline></video>
+</div>
+<script src="hls.min.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

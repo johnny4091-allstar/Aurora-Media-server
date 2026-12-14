@@ -1,0 +1,110 @@
+// Aurora Media Server: a self-hosted media server for Windows (also runs on Linux/macOS for development).
+package main
+
+import (
+	"context"
+	"flag"
+	"fmt"
+	"log"
+	"net/http"
+	"os"
+	"os/exec"
+	"os/signal"
+	"path/filepath"
+	"syscall"
+	"time"
+
+	"github.com/johnny4091-allstar/aurora-media-server/internal/config"
+	"github.com/johnny4091-allstar/aurora-media-server/internal/db"
+	"github.com/johnny4091-allstar/aurora-media-server/internal/meta"
+	"github.com/johnny4091-allstar/aurora-media-server/internal/scanner"
+	"github.com/johnny4091-allstar/aurora-media-server/internal/server"
+	"github.com/johnny4091-allstar/aurora-media-server/internal/transcode"
+	"github.com/johnny4091-allstar/aurora-media-server/internal/updater"
+	"github.com/johnny4091-allstar/aurora-media-server/internal/version"
+)
+
+func main() {
+	var (
+		dataDir = flag.String("data", config.DefaultDataDir(), "data directory")
+		cmd     = flag.String("service", "", "install | uninstall | start | stop (Windows only)")
+		ver     = flag.Bool("version", false, "print version and exit")
+	)
+	flag.Parse()
+	if *ver {
+		fmt.Println(version.Current)
+		return
+	}
+	if *cmd != "" {
+		if err := serviceControl(*cmd, *dataDir); err != nil {
+			log.Fatal(err)
+		}
+		return
+	}
+	updater.CleanupOld()
+	if runAsService(*dataDir) { // returns true if it ran under the Windows service manager
+		return
+	}
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	if err := run(ctx, *dataDir, restartSelf); err != nil {
+		log.Fatal(err)
+	}
+}
+
+// run starts the server and blocks until ctx is cancelled. restart is invoked after a self-update.
+func run(ctx context.Context, dataDir string, restart func()) error {
+	cfg, err := config.Load(dataDir)
+	if err != nil {
+		return err
+	}
+	if f, err := os.OpenFile(filepath.Join(dataDir, "aurora.log"), os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o644); err == nil {
+		defer f.Close()
+		log.SetOutput(multi(os.Stderr, f))
+	}
+	d, err := db.Open(dataDir)
+	if err != nil {
+		return err
+	}
+	defer d.Close()
+
+	ffprobe := func() string { return transcode.Find(cfg.FFprobePath, "ffprobe") }
+	tm := meta.New(func() string { return cfg.TMDBKey })
+	sc := &scanner.Scanner{DB: d, FFprobePath: ffprobe, Enrich: tm.Lookup}
+	tc := transcode.New(filepath.Join(dataDir, "transcode"), func() string { return transcode.Find(cfg.FFmpegPath, "ffmpeg") })
+	srv := server.New(cfg, d, sc, tc, updater.New(cfg.UpdateRepo))
+	srv.Restart = restart
+	srv.StartBackground(ctx)
+
+	hs := &http.Server{Addr: fmt.Sprintf(":%d", cfg.Port), Handler: srv.Handler()}
+	go func() {
+		<-ctx.Done()
+		c, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		hs.Shutdown(c)
+	}()
+	log.Printf("Aurora Media Server %s listening on http://localhost:%d (data: %s)", version.Current, cfg.Port, dataDir)
+	if err := hs.ListenAndServe(); err != http.ErrServerClosed {
+		return err
+	}
+	return nil
+}
+
+// restartSelf relaunches the (freshly replaced) executable and exits. Under the Windows
+// service manager, exiting non-zero makes the configured recovery action restart us instead.
+func restartSelf() {
+	if isService {
+		os.Exit(1)
+	}
+	exe, err := os.Executable()
+	if err == nil {
+		c := exec.Command(exe, os.Args[1:]...)
+		c.Stdout, c.Stderr = os.Stdout, os.Stderr
+		err = c.Start()
+	}
+	if err != nil {
+		log.Printf("restart failed: %v", err)
+		return
+	}
+	os.Exit(0)
+}

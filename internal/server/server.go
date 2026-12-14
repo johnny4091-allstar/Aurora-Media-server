@@ -1,0 +1,199 @@
+// Package server exposes the REST API and embedded web UI.
+package server
+
+import (
+	"context"
+	"crypto/rand"
+	"database/sql"
+	"embed"
+	"encoding/hex"
+	"encoding/json"
+	"io/fs"
+	"log"
+	"net/http"
+	"path/filepath"
+	"strconv"
+	"sync"
+	"time"
+
+	"github.com/johnny4091-allstar/aurora-media-server/internal/config"
+	"github.com/johnny4091-allstar/aurora-media-server/internal/scanner"
+	"github.com/johnny4091-allstar/aurora-media-server/internal/transcode"
+	"github.com/johnny4091-allstar/aurora-media-server/internal/updater"
+)
+
+//go:embed web
+var webFS embed.FS
+
+type Server struct {
+	Cfg     *config.Config
+	DB      *sql.DB
+	Scan    *scanner.Scanner
+	TC      *transcode.Manager
+	Upd     *updater.Updater
+	Restart func() // called after a successful update is applied
+
+	scanMu   sync.Mutex
+	scanning map[int64]bool
+}
+
+type ctxKey int
+
+const userKey ctxKey = 0
+
+type user struct {
+	ID    int64  `json:"id"`
+	Name  string `json:"name"`
+	Admin bool   `json:"admin"`
+}
+
+func New(cfg *config.Config, db *sql.DB, sc *scanner.Scanner, tc *transcode.Manager, upd *updater.Updater) *Server {
+	return &Server{Cfg: cfg, DB: db, Scan: sc, TC: tc, Upd: upd, scanning: map[int64]bool{}}
+}
+
+func (s *Server) Handler() http.Handler {
+	mux := http.NewServeMux()
+	pub := func(p string, h http.HandlerFunc) { mux.HandleFunc(p, h) }
+	usr := func(p string, h http.HandlerFunc) { mux.Handle(p, s.auth(false, h)) }
+	adm := func(p string, h http.HandlerFunc) { mux.Handle(p, s.auth(true, h)) }
+
+	pub("GET /api/status", s.status)
+	pub("POST /api/setup", s.setup)
+	pub("POST /api/login", s.login)
+	usr("POST /api/logout", s.logout)
+	usr("GET /api/me", func(w http.ResponseWriter, r *http.Request) { writeJSON(w, 200, userFrom(r)) })
+
+	usr("GET /api/libraries", s.listLibraries)
+	adm("POST /api/libraries", s.addLibrary)
+	adm("DELETE /api/libraries/{id}", s.delLibrary)
+	adm("POST /api/libraries/{id}/scan", s.scanLibrary)
+	adm("GET /api/fs", s.browseFS)
+
+	usr("GET /api/media", s.listMedia)
+	usr("GET /api/shows", s.listShows)
+	usr("GET /api/continue", s.continueWatching)
+	usr("GET /api/media/{id}", s.getMedia)
+	usr("GET /api/media/{id}/play", s.playInfo)
+	usr("GET /api/media/{id}/file", s.serveFile)
+	usr("GET /api/media/{id}/hls/{file}", s.serveHLS)
+	usr("GET /api/media/{id}/subtitles", s.listSubs)
+	usr("GET /api/media/{id}/subtitle/{n}", s.serveSub)
+	usr("POST /api/media/{id}/progress", s.saveProgress)
+
+	adm("GET /api/users", s.listUsers)
+	adm("POST /api/users", s.addUser)
+	adm("DELETE /api/users/{id}", s.delUser)
+	adm("GET /api/settings", s.getSettings)
+	adm("PUT /api/settings", s.putSettings)
+	adm("GET /api/update/check", s.updateCheck)
+	adm("POST /api/update/apply", s.updateApply)
+
+	sub, _ := fs.Sub(webFS, "web")
+	mux.Handle("/", http.FileServer(http.FS(sub)))
+	return mux
+}
+
+// StartBackground launches the periodic rescan and (optional) auto-update loops.
+func (s *Server) StartBackground(ctx context.Context) {
+	go func() {
+		for {
+			mins := s.Cfg.ScanMinutes
+			if mins <= 0 {
+				mins = 5 // re-check config later
+			}
+			select {
+			case <-ctx.Done():
+				return
+			case <-time.After(time.Duration(mins) * time.Minute):
+			}
+			if s.Cfg.ScanMinutes > 0 {
+				s.scanAll()
+			}
+		}
+	}()
+	go func() {
+		t := time.NewTimer(30 * time.Second)
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case <-t.C:
+			}
+			if s.Cfg.AutoUpdate {
+				if r, err := s.Upd.Check(ctx); err == nil && r.Available {
+					log.Printf("auto-update: applying %s", r.Tag)
+					if err := s.Upd.Apply(ctx, r); err != nil {
+						log.Printf("auto-update failed: %v", err)
+					} else if s.Restart != nil {
+						s.Restart()
+					}
+				}
+			}
+			t.Reset(6 * time.Hour)
+		}
+	}()
+}
+
+func (s *Server) scanAll() {
+	rows, err := s.DB.Query(`SELECT id FROM libraries`)
+	if err != nil {
+		return
+	}
+	var ids []int64
+	for rows.Next() {
+		var id int64
+		rows.Scan(&id)
+		ids = append(ids, id)
+	}
+	rows.Close()
+	for _, id := range ids {
+		s.runScan(id)
+	}
+}
+
+func (s *Server) runScan(id int64) {
+	s.scanMu.Lock()
+	if s.scanning[id] {
+		s.scanMu.Unlock()
+		return
+	}
+	s.scanning[id] = true
+	s.scanMu.Unlock()
+	defer func() { s.scanMu.Lock(); delete(s.scanning, id); s.scanMu.Unlock() }()
+	a, r, err := s.Scan.Scan(context.Background(), id)
+	log.Printf("scan library %d: +%d -%d err=%v", id, a, r, err)
+}
+
+// ---- helpers ----
+
+func writeJSON(w http.ResponseWriter, code int, v any) {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(code)
+	json.NewEncoder(w).Encode(v)
+}
+
+func fail(w http.ResponseWriter, code int, msg string) {
+	writeJSON(w, code, map[string]string{"error": msg})
+}
+
+func readJSON(r *http.Request, v any) bool {
+	return json.NewDecoder(http.MaxBytesReader(nil, r.Body, 1<<20)).Decode(v) == nil
+}
+
+func userFrom(r *http.Request) user { return r.Context().Value(userKey).(user) }
+
+func pathID(r *http.Request) int64 {
+	id, _ := strconv.ParseInt(r.PathValue("id"), 10, 64)
+	return id
+}
+
+func randToken() string {
+	b := make([]byte, 32)
+	rand.Read(b)
+	return hex.EncodeToString(b)
+}
+
+func (s *Server) ffmpeg() string  { return transcode.Find(s.Cfg.FFmpegPath, "ffmpeg") }
+func (s *Server) ffprobe() string { return transcode.Find(s.Cfg.FFprobePath, "ffprobe") }
+
+func baseName(p string) string { return filepath.Base(p) }

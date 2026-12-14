@@ -1,0 +1,115 @@
+package server
+
+import (
+	"context"
+	"net/http"
+	"strings"
+	"time"
+
+	"github.com/johnny4091-allstar/aurora-media-server/internal/updater"
+)
+
+func (s *Server) listUsers(w http.ResponseWriter, r *http.Request) {
+	rows, err := s.DB.Query(`SELECT id,name,admin FROM users ORDER BY name`)
+	if err != nil {
+		fail(w, 500, err.Error())
+		return
+	}
+	defer rows.Close()
+	out := []user{}
+	for rows.Next() {
+		var u user
+		var a int
+		rows.Scan(&u.ID, &u.Name, &a)
+		u.Admin = a == 1
+		out = append(out, u)
+	}
+	writeJSON(w, 200, out)
+}
+
+func (s *Server) addUser(w http.ResponseWriter, r *http.Request) {
+	var b struct {
+		creds
+		Admin bool `json:"admin"`
+	}
+	if !readJSON(r, &b) || strings.TrimSpace(b.Name) == "" || len(b.Password) < 6 {
+		fail(w, 400, "name required and password must be at least 6 characters")
+		return
+	}
+	if err := s.createUser(b.creds, b.Admin); err != nil {
+		fail(w, 409, "user already exists")
+		return
+	}
+	writeJSON(w, 201, map[string]bool{"ok": true})
+}
+
+func (s *Server) delUser(w http.ResponseWriter, r *http.Request) {
+	id := pathID(r)
+	if id == userFrom(r).ID {
+		fail(w, 400, "you cannot delete yourself")
+		return
+	}
+	s.DB.Exec(`DELETE FROM users WHERE id=?`, id)
+	writeJSON(w, 200, map[string]bool{"ok": true})
+}
+
+type settings struct {
+	FFmpegPath  string `json:"ffmpegPath"`
+	TMDBKey     string `json:"tmdbKey"`
+	UpdateRepo  string `json:"updateRepo"`
+	AutoUpdate  bool   `json:"autoUpdate"`
+	ScanMinutes int    `json:"scanMinutes"`
+	FFmpegFound bool   `json:"ffmpegFound"`
+}
+
+func (s *Server) getSettings(w http.ResponseWriter, r *http.Request) {
+	c := s.Cfg
+	writeJSON(w, 200, settings{c.FFmpegPath, c.TMDBKey, c.UpdateRepo, c.AutoUpdate, c.ScanMinutes, s.ffmpeg() != ""})
+}
+
+func (s *Server) putSettings(w http.ResponseWriter, r *http.Request) {
+	var b settings
+	if !readJSON(r, &b) {
+		fail(w, 400, "bad request")
+		return
+	}
+	c := s.Cfg
+	c.Lock()
+	c.FFmpegPath, c.TMDBKey, c.UpdateRepo, c.AutoUpdate, c.ScanMinutes = b.FFmpegPath, b.TMDBKey, b.UpdateRepo, b.AutoUpdate, b.ScanMinutes
+	c.Unlock()
+	s.Upd.Repo = c.UpdateRepo
+	if err := c.Save(); err != nil {
+		fail(w, 500, err.Error())
+		return
+	}
+	s.getSettings(w, r)
+}
+
+func (s *Server) updateCheck(w http.ResponseWriter, r *http.Request) {
+	ctx, cancel := context.WithTimeout(r.Context(), 20*time.Second)
+	defer cancel()
+	rel, err := s.Upd.Check(ctx)
+	if err != nil {
+		fail(w, 502, err.Error())
+		return
+	}
+	writeJSON(w, 200, rel)
+}
+
+func (s *Server) updateApply(w http.ResponseWriter, r *http.Request) {
+	rel, err := s.Upd.Check(r.Context())
+	if err != nil {
+		fail(w, 502, err.Error())
+		return
+	}
+	if err := s.Upd.Apply(r.Context(), rel); err != nil {
+		fail(w, 500, err.Error())
+		return
+	}
+	writeJSON(w, 200, map[string]any{"updated": rel.Tag, "restarting": s.Restart != nil})
+	if s.Restart != nil {
+		go func() { time.Sleep(500 * time.Millisecond); s.Restart() }()
+	}
+}
+
+var _ = updater.AssetName

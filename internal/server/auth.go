@@ -1,0 +1,122 @@
+package server
+
+import (
+	"context"
+	"net/http"
+	"strings"
+	"time"
+
+	"github.com/johnny4091-allstar/aurora-media-server/internal/version"
+	"golang.org/x/crypto/bcrypt"
+)
+
+func (s *Server) auth(admin bool, h http.HandlerFunc) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		c, err := r.Cookie("aurora_session")
+		if err != nil {
+			fail(w, 401, "not signed in")
+			return
+		}
+		var u user
+		var admInt int
+		var exp int64
+		err = s.DB.QueryRow(`SELECT u.id,u.name,u.admin,s.expires FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.token=?`, c.Value).Scan(&u.ID, &u.Name, &admInt, &exp)
+		if err != nil || exp < time.Now().Unix() {
+			fail(w, 401, "session expired")
+			return
+		}
+		u.Admin = admInt == 1
+		if admin && !u.Admin {
+			fail(w, 403, "admin only")
+			return
+		}
+		h(w, r.WithContext(context.WithValue(r.Context(), userKey, u)))
+	})
+}
+
+func (s *Server) userCount() int {
+	var n int
+	s.DB.QueryRow(`SELECT COUNT(*) FROM users`).Scan(&n)
+	return n
+}
+
+func (s *Server) status(w http.ResponseWriter, r *http.Request) {
+	writeJSON(w, 200, map[string]any{"version": version.Current, "needsSetup": s.userCount() == 0, "ffmpeg": s.ffmpeg() != ""})
+}
+
+type creds struct {
+	Name     string `json:"name"`
+	Password string `json:"password"`
+}
+
+func (s *Server) setup(w http.ResponseWriter, r *http.Request) {
+	var c creds
+	if !readJSON(r, &c) || strings.TrimSpace(c.Name) == "" || len(c.Password) < 6 {
+		fail(w, 400, "name required and password must be at least 6 characters")
+		return
+	}
+	if s.userCount() > 0 {
+		fail(w, 409, "already set up")
+		return
+	}
+	if err := s.createUser(c, true); err != nil {
+		fail(w, 500, err.Error())
+		return
+	}
+	s.login(w, r2(r, c))
+}
+
+func (s *Server) createUser(c creds, admin bool) error {
+	h, err := bcrypt.GenerateFromPassword([]byte(c.Password), bcrypt.DefaultCost)
+	if err != nil {
+		return err
+	}
+	a := 0
+	if admin {
+		a = 1
+	}
+	_, err = s.DB.Exec(`INSERT INTO users(name,hash,admin,created_at) VALUES(?,?,?,?)`, strings.TrimSpace(c.Name), string(h), a, time.Now().Unix())
+	return err
+}
+
+func (s *Server) login(w http.ResponseWriter, r *http.Request) {
+	var c creds
+	if cached, ok := r.Context().Value(credsKey).(creds); ok {
+		c = cached
+	} else if !readJSON(r, &c) {
+		fail(w, 400, "bad request")
+		return
+	}
+	var u user
+	var hash string
+	var adm int
+	err := s.DB.QueryRow(`SELECT id,name,hash,admin FROM users WHERE name=?`, strings.TrimSpace(c.Name)).Scan(&u.ID, &u.Name, &hash, &adm)
+	if err != nil || bcrypt.CompareHashAndPassword([]byte(hash), []byte(c.Password)) != nil {
+		fail(w, 401, "wrong name or password")
+		return
+	}
+	u.Admin = adm == 1
+	tok := randToken()
+	exp := time.Now().Add(30 * 24 * time.Hour)
+	s.DB.Exec(`DELETE FROM sessions WHERE expires<?`, time.Now().Unix())
+	s.DB.Exec(`INSERT INTO sessions(token,user_id,expires) VALUES(?,?,?)`, tok, u.ID, exp.Unix())
+	http.SetCookie(w, &http.Cookie{Name: "aurora_session", Value: tok, Path: "/", Expires: exp, HttpOnly: true, SameSite: http.SameSiteLaxMode})
+	writeJSON(w, 200, u)
+}
+
+type credsCtx int
+
+const credsKey credsCtx = 0
+
+// r2 hands already-parsed credentials to login after setup.
+func r2(r *http.Request, c creds) *http.Request {
+	return r.WithContext(context.WithValue(r.Context(), credsKey, c))
+}
+
+func (s *Server) logout(w http.ResponseWriter, r *http.Request) {
+	if c, err := r.Cookie("aurora_session"); err == nil {
+		s.DB.Exec(`DELETE FROM sessions WHERE token=?`, c.Value)
+	}
+	http.SetCookie(w, &http.Cookie{Name: "aurora_session", Value: "", Path: "/", MaxAge: -1})
+	writeJSON(w, 200, map[string]bool{"ok": true})
+}
