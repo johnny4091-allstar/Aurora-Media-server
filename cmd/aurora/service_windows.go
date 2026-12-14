@@ -4,11 +4,14 @@ package main
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log"
 	"os"
+	"syscall"
 	"time"
 
+	"golang.org/x/sys/windows"
 	"golang.org/x/sys/windows/svc"
 	"golang.org/x/sys/windows/svc/mgr"
 )
@@ -66,14 +69,26 @@ func serviceControl(cmd, dataDir string) error {
 	switch cmd {
 	case "install":
 		exe, _ := os.Executable()
-		s, err := m.CreateService(svcName, exe, mgr.Config{DisplayName: "Aurora Media Server", Description: "Self-hosted media server", StartType: mgr.StartAutomatic}, "-data", dataDir)
-		if err != nil {
-			return err
+		// Reinstalling over an existing install: keep the service, point it at this exe, start it.
+		s, err := m.OpenService(svcName)
+		if err == nil {
+			if c, cerr := s.Config(); cerr == nil {
+				c.BinaryPathName = syscall.EscapeArg(exe) + " -data " + syscall.EscapeArg(dataDir)
+				s.UpdateConfig(c)
+			}
+		} else {
+			s, err = m.CreateService(svcName, exe, mgr.Config{DisplayName: "Aurora Media Server", Description: "Self-hosted media server", StartType: mgr.StartAutomatic}, "-data", dataDir)
+			if err != nil {
+				return err
+			}
 		}
 		defer s.Close()
 		// Restart on failure/exit-1 so self-updates take effect automatically.
 		s.SetRecoveryActions([]mgr.RecoveryAction{{Type: mgr.ServiceRestart, Delay: 2 * time.Second}, {Type: mgr.ServiceRestart, Delay: 5 * time.Second}, {Type: mgr.ServiceRestart, Delay: 30 * time.Second}}, 86400)
-		return s.Start()
+		if err := s.Start(); err != nil && !errors.Is(err, windows.ERROR_SERVICE_ALREADY_RUNNING) {
+			return err
+		}
+		return nil
 	case "uninstall":
 		s, err := m.OpenService(svcName)
 		if err != nil {
