@@ -31,6 +31,7 @@ func (s *Server) applyMatch(w http.ResponseWriter, r *http.Request) {
 		Year     int    `json:"year"`
 		Overview string `json:"overview"`
 		Poster   string `json:"poster"`
+		Backdrop string `json:"backdrop"`
 		Scope    string `json:"scope"` // "show" applies overview+poster to all episodes
 	}
 	if !readJSON(r, &b) {
@@ -44,11 +45,11 @@ func (s *Server) applyMatch(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if kind == "show" && b.Scope == "show" && show != "" {
-		s.DB.Exec(`UPDATE media SET overview=?,poster=?,manual=1 WHERE kind='show' AND show=?`, b.Overview, b.Poster, show)
+		s.DB.Exec(`UPDATE media SET overview=?,poster=?,backdrop=?,manual=1 WHERE kind='show' AND show=?`, b.Overview, b.Poster, b.Backdrop, show)
 	} else if kind == "movie" && strings.TrimSpace(b.Title) != "" {
-		s.DB.Exec(`UPDATE media SET title=?,year=?,overview=?,poster=?,manual=1 WHERE id=?`, strings.TrimSpace(b.Title), nz(b.Year), b.Overview, b.Poster, id)
+		s.DB.Exec(`UPDATE media SET title=?,year=?,overview=?,poster=?,backdrop=?,manual=1 WHERE id=?`, strings.TrimSpace(b.Title), nz(b.Year), b.Overview, b.Poster, b.Backdrop, id)
 	} else {
-		s.DB.Exec(`UPDATE media SET overview=?,poster=?,manual=1 WHERE id=?`, b.Overview, b.Poster, id)
+		s.DB.Exec(`UPDATE media SET overview=?,poster=?,backdrop=?,manual=1 WHERE id=?`, b.Overview, b.Poster, b.Backdrop, id)
 	}
 	writeJSON(w, 200, map[string]bool{"ok": true})
 }

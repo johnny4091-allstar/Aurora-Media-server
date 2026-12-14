@@ -18,7 +18,7 @@ type Scanner struct {
 	FFprobePath func() string // resolved lazily so config changes apply
 	// Enrich is the optional TMDb hook. Empty results mean "no match"; an error means the
 	// lookup could not run (no key, offline) and should be retried on a later scan.
-	Enrich func(ctx context.Context, kind, title string, year int) (overview, poster string, err error)
+	Enrich func(ctx context.Context, kind, title string, year int) (overview, poster, backdrop string, err error)
 }
 
 // Scan syncs one library with disk: adds new files, updates changed ones, removes vanished ones.
@@ -159,7 +159,7 @@ func (s *Scanner) Match(ctx context.Context, libID int64, all bool) (matched int
 			kind = "show"
 			q, year = SplitYear(j.show)
 		}
-		overview, poster, err := s.Enrich(ctx, kind, q, year)
+		overview, poster, backdrop, err := s.Enrich(ctx, kind, q, year)
 		if err != nil {
 			log.Printf("metadata lookup stopped: %v", err)
 			return // no key or offline: leave the rest for the next scan
@@ -170,11 +170,11 @@ func (s *Scanner) Match(ctx context.Context, libID int64, all bool) (matched int
 		}
 		switch {
 		case j.show != "" && found:
-			s.DB.Exec(`UPDATE media SET overview=?,poster=?,match_at=? WHERE library_id=? AND kind='show' AND show=? AND manual=0`, overview, poster, now, libID, j.show)
+			s.DB.Exec(`UPDATE media SET overview=?,poster=?,backdrop=?,match_at=? WHERE library_id=? AND kind='show' AND show=? AND manual=0`, overview, poster, backdrop, now, libID, j.show)
 		case j.show != "":
 			s.DB.Exec(`UPDATE media SET match_at=? WHERE library_id=? AND kind='show' AND show=? AND manual=0`, now, libID, j.show)
 		case found:
-			s.DB.Exec(`UPDATE media SET overview=?,poster=?,match_at=? WHERE id=?`, overview, poster, now, j.id)
+			s.DB.Exec(`UPDATE media SET overview=?,poster=?,backdrop=?,match_at=? WHERE id=?`, overview, poster, backdrop, now, j.id)
 		default:
 			s.DB.Exec(`UPDATE media SET match_at=? WHERE id=?`, now, j.id)
 		}

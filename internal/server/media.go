@@ -29,17 +29,18 @@ type mediaItem struct {
 	Duration float64 `json:"duration"`
 	Overview string  `json:"overview,omitempty"`
 	Poster   string  `json:"poster,omitempty"`
+	Backdrop string  `json:"backdrop,omitempty"`
 	Position float64 `json:"position"`
 	Watched  bool    `json:"watched"`
 }
 
 const mediaCols = `m.id,m.library_id,m.kind,m.title,COALESCE(m.year,0),COALESCE(m.show,''),COALESCE(m.season,0),COALESCE(m.episode,0),
- COALESCE(m.artist,''),COALESCE(m.album,''),m.duration,m.overview,m.poster,COALESCE(p.position,0),COALESCE(p.watched,0)`
+ COALESCE(m.artist,''),COALESCE(m.album,''),m.duration,m.overview,m.poster,m.backdrop,COALESCE(p.position,0),COALESCE(p.watched,0)`
 
 func scanItem(sc interface{ Scan(...any) error }) (mediaItem, error) {
 	var m mediaItem
 	var w int
-	err := sc.Scan(&m.ID, &m.Library, &m.Kind, &m.Title, &m.Year, &m.Show, &m.Season, &m.Episode, &m.Artist, &m.Album, &m.Duration, &m.Overview, &m.Poster, &m.Position, &w)
+	err := sc.Scan(&m.ID, &m.Library, &m.Kind, &m.Title, &m.Year, &m.Show, &m.Season, &m.Episode, &m.Artist, &m.Album, &m.Duration, &m.Overview, &m.Poster, &m.Backdrop, &m.Position, &w)
 	m.Watched = w == 1
 	return m, err
 }
@@ -69,6 +70,18 @@ func (s *Server) listMedia(w http.ResponseWriter, r *http.Request) {
 	}
 	if v := q.Get("kind"); v != "" {
 		where, args = append(where, "m.kind=?"), append(args, v)
+	}
+	if v := q.Get("ids"); v != "" { // e.g. the movies on My List
+		var marks []string
+		for _, id := range strings.Split(v, ",") {
+			if n, err := strconv.ParseInt(id, 10, 64); err == nil && len(marks) < 500 {
+				marks, args = append(marks, "?"), append(args, n)
+			}
+		}
+		if len(marks) == 0 {
+			marks = []string{"NULL"}
+		}
+		where = append(where, "m.id IN ("+strings.Join(marks, ",")+")")
 	}
 	if v := q.Get("show"); v != "" {
 		where, args = append(where, "m.show=?"), append(args, v)
@@ -100,7 +113,7 @@ func (s *Server) listMedia(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) listShows(w http.ResponseWriter, r *http.Request) {
-	rows, err := s.DB.Query(`SELECT show, COUNT(*), MAX(poster), MAX(overview), MIN(id) FROM media WHERE kind='show' AND show IS NOT NULL GROUP BY show ORDER BY show COLLATE NOCASE`)
+	rows, err := s.DB.Query(`SELECT show, COUNT(*), MAX(poster), MAX(overview), MIN(id), MAX(backdrop), COUNT(DISTINCT season), COALESCE(MIN(year),0) FROM media WHERE kind='show' AND show IS NOT NULL GROUP BY show ORDER BY show COLLATE NOCASE`)
 	if err != nil {
 		fail(w, 500, err.Error())
 		return
@@ -112,11 +125,14 @@ func (s *Server) listShows(w http.ResponseWriter, r *http.Request) {
 		Poster   string `json:"poster"`
 		Overview string `json:"overview"`
 		ThumbID  int64  `json:"thumbId"`
+		Backdrop string `json:"backdrop"`
+		Seasons  int    `json:"seasons"`
+		Year     int    `json:"year,omitempty"`
 	}
 	out := []show{}
 	for rows.Next() {
 		var sh show
-		rows.Scan(&sh.Name, &sh.Episodes, &sh.Poster, &sh.Overview, &sh.ThumbID)
+		rows.Scan(&sh.Name, &sh.Episodes, &sh.Poster, &sh.Overview, &sh.ThumbID, &sh.Backdrop, &sh.Seasons, &sh.Year)
 		out = append(out, sh)
 	}
 	writeJSON(w, 200, out)

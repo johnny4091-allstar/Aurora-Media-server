@@ -32,18 +32,18 @@ func TestAutomaticMatching(t *testing.T) {
 	haveKey := false
 	version := "v1"
 	var calls []string
-	sc := &scanner.Scanner{DB: d, Enrich: func(_ context.Context, kind, title string, year int) (string, string, error) {
+	sc := &scanner.Scanner{DB: d, Enrich: func(_ context.Context, kind, title string, year int) (string, string, string, error) {
 		if !haveKey {
-			return "", "", errors.New("no key")
+			return "", "", "", errors.New("no key")
 		}
 		calls = append(calls, kind+":"+title)
 		if title == "Home Video" {
-			return "", "", nil // TMDb does not know it
+			return "", "", "", nil // TMDb does not know it
 		}
 		if title == "Doctor Who" && year != 2005 {
 			t.Errorf("show year not passed: %d", year)
 		}
-		return title + " overview " + version, "http://img/" + title + "-" + version + ".jpg", nil
+		return title + " overview " + version, "http://img/" + title + "-" + version + ".jpg", "http://img/" + title + "-wide.jpg", nil
 	}}
 	ctx := context.Background()
 	count := func(where string) (n int) {
@@ -64,6 +64,9 @@ func TestAutomaticMatching(t *testing.T) {
 	sc.Scan(ctx, 2)
 	if count("kind='movie' AND poster<>''") != 1 || count("kind='show' AND poster<>'' AND overview<>''") != 3 {
 		t.Fatalf("not matched on rescan: movies=%d episodes=%d", count("kind='movie' AND poster<>''"), count("kind='show' AND poster<>''"))
+	}
+	if count("backdrop='http://img/Dune-wide.jpg'") != 1 || count("kind='show' AND backdrop<>''") != 3 {
+		t.Fatal("wide artwork not stored")
 	}
 	if len(calls) != 3 { // Dune, Home Video, and ONE lookup for the three episodes
 		t.Fatalf("lookups = %v, want 3", calls)
