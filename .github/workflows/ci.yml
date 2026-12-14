@@ -75,7 +75,7 @@ jobs:
           if (-not $set.ffmpegFound) { throw 'the installed server does not find ffmpeg' }
           Invoke-RestMethod "$api/libraries" -Method Post -ContentType 'application/json' -Body '{"name":"Movies","kind":"movie","path":"C:\\media"}' -WebSession $s | Out-Null
           $items = @()
-          foreach ($i in 1..30) { $items = @(Invoke-RestMethod "$api/media" -WebSession $s); if ($items.Count -ge 1) { break }; Start-Sleep 1 }
+          foreach ($i in 1..30) { $items = @((Invoke-RestMethod "$api/media" -WebSession $s) | Where-Object { $_.id }); if ($items.Count -ge 1) { break }; Start-Sleep 1 }
           if ($items.Count -lt 1) { throw 'the movie was not scanned' }
           $id = $items[0].id
           $play = Invoke-RestMethod "$api/media/$id/play" -WebSession $s
