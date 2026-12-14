@@ -109,7 +109,8 @@ jobs:
         working-directory: android
         run: |
           gradle --no-daemon testDebugUnitTest assembleDebug
-          "$ANDROID_HOME"/build-tools/*/aapt dump badging app/build/outputs/apk/debug/app-debug.apk | tee badging.txt | grep -E "launchable|feature"
+          BT="$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)"
+          "$BT"aapt dump badging app/build/outputs/apk/debug/app-debug.apk | tee badging.txt | grep -E "launchable|feature"
           grep -q "^launchable-activity" badging.txt
           grep -q "^leanback-launchable-activity" badging.txt   # shows up on the Android TV home screen
       - name: Start an Aurora server with an administrator

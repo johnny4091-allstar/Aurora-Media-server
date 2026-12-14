@@ -89,7 +89,8 @@ jobs:
           cd android
           AURORA_VERSION="$V" gradle --no-daemon testReleaseUnitTest assembleRelease
           cp app/build/outputs/apk/release/app-release.apk ../Aurora-android.apk
-          "$ANDROID_HOME"/build-tools/*/apksigner verify --print-certs ../Aurora-android.apk | grep -i "SHA-256"
+          BT="$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)"
+          "$BT"apksigner verify --print-certs ../Aurora-android.apk | grep -i "SHA-256"
           (cd .. && sha256sum Aurora-android.apk > Aurora-android.apk.sha256)
       - uses: softprops/action-gh-release@v2
         with:
