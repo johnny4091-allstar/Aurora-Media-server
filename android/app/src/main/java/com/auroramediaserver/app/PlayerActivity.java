@@ -276,6 +276,7 @@ public class PlayerActivity extends Activity {
                     nextId = next;
                     serverDuration = dur;
                     titleView.setText(shown);
+                    if (!play.optString("warning").isEmpty()) Toast.makeText(PlayerActivity.this, play.optString("warning"), Toast.LENGTH_LONG).show();
                     MediaItem.Builder b = new MediaItem.Builder().setUri(url).setSubtitleConfigurations(subs);
                     if (!isDirect) b.setMimeType(MimeTypes.APPLICATION_M3U8);
                     Log.i(TAG, "open id=" + item + " mode=" + play.optString("mode") + " at=" + (long) at);

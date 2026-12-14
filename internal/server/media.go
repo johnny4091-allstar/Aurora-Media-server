@@ -244,10 +244,12 @@ func (s *Server) playInfo(w http.ResponseWriter, r *http.Request) {
 	}
 	id := pathID(r)
 	direct := !s.needsTranscode(r, p)
+	resp := map[string]any{"direct": direct, "mode": "direct"}
 	if !direct && s.ffmpeg() == "" {
 		direct = true // best effort: let the player try
+		resp["direct"] = true
+		resp["warning"] = "This file needs converting, but the converter (ffmpeg) is not installed on the server, so it may play without sound or not at all. The server downloads it by itself; try again in a few minutes."
 	}
-	resp := map[string]any{"direct": direct, "mode": "direct"}
 	if direct {
 		resp["url"] = fmt.Sprintf("/api/media/%d/file", id)
 	} else {

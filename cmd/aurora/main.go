@@ -11,6 +11,7 @@ import (
 	"os/exec"
 	"os/signal"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"syscall"
 	"time"
@@ -71,6 +72,7 @@ func run(ctx context.Context, dataDir string, restart func()) error {
 	}
 	defer d.Close()
 
+	transcode.ExtraDir = filepath.Join(dataDir, "ffmpeg")
 	ffprobe := func() string { return transcode.Find(cfg.FFprobePath, "ffprobe") }
 	tm := meta.New(func() string { // the admin's own key wins over the one built into the release
 		if k := strings.TrimSpace(cfg.TMDBKey); k != "" {
@@ -81,7 +83,30 @@ func run(ctx context.Context, dataDir string, restart func()) error {
 	sc := &scanner.Scanner{DB: d, FFprobePath: ffprobe, Enrich: tm.Lookup}
 	tc := transcode.New(filepath.Join(dataDir, "transcode"), func() string { return transcode.Find(cfg.FFmpegPath, "ffmpeg") })
 	tc.Encoder = func() string { return cfg.HWEncoder }
-	srv := server.New(cfg, d, sc, tc, updater.New(cfg.UpdateRepo))
+	upd := updater.New(cfg.UpdateRepo)
+	// Without ffmpeg, Dolby/DTS sound stays silent and many files will not play. The installer
+	// ships it; a server that only ever updated itself in place gets it here.
+	if runtime.GOOS == "windows" {
+		go func() {
+			for {
+				if transcode.Find(cfg.FFmpegPath, "ffmpeg") != "" && transcode.Find(cfg.FFprobePath, "ffprobe") != "" {
+					return
+				}
+				log.Print("ffmpeg is missing: downloading it")
+				if err := upd.FetchFFmpeg(ctx, transcode.ExtraDir); err != nil {
+					log.Print("ffmpeg download: ", err)
+				} else {
+					log.Print("ffmpeg installed in ", transcode.ExtraDir)
+				}
+				select {
+				case <-ctx.Done():
+					return
+				case <-time.After(30 * time.Minute):
+				}
+			}
+		}()
+	}
+	srv := server.New(cfg, d, sc, tc, upd)
 	srv.TMDB = tm
 	srv.DLNA = &dlna.Server{DB: d, Enabled: func() bool { return cfg.DLNAEnabled }, Name: func() string { return cfg.DLNAName }, UUID: cfg.DLNAUUID, Version: version.Current,
 		Port: func() int { return cfg.Port }, FFmpeg: func() string { return transcode.Find(cfg.FFmpegPath, "ffmpeg") }, VideoArgs: func() []string { return transcode.EncoderArgs(cfg.HWEncoder) }}

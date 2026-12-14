@@ -1,6 +1,8 @@
 package updater
 
 import (
+	"archive/zip"
+	"bytes"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
@@ -9,6 +11,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/johnny4091-allstar/aurora-media-server/internal/version"
@@ -82,5 +85,57 @@ func TestNoUpdateWhenCurrent(t *testing.T) {
 	r, _ := u.Check(context.Background())
 	if r.Available {
 		t.Fatal("should not be available")
+	}
+}
+
+func TestFetchFFmpeg(t *testing.T) {
+	var zb bytes.Buffer
+	zw := zip.NewWriter(&zb)
+	for _, n := range []string{"ffmpeg.exe", "ffprobe.exe", "sub/avcodec-61.dll", "../../evil.dll"} {
+		w, _ := zw.Create(n)
+		w.Write([]byte("bin:" + n))
+	}
+	zw.Close()
+	sum := sha256.Sum256(zb.Bytes())
+	good := hex.EncodeToString(sum[:])
+	served := good
+	var ts *httptest.Server
+	ts = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/repos/o/r/releases/latest":
+			fmt.Fprintf(w, `{"tag_name":"v9","assets":[{"name":%q,"browser_download_url":%q},{"name":%q,"browser_download_url":%q}]}`,
+				FFmpegAsset, ts.URL+"/z", FFmpegAsset+".sha256", ts.URL+"/s")
+		case "/z":
+			w.Write(zb.Bytes())
+		case "/s":
+			fmt.Fprint(w, served+"  "+FFmpegAsset)
+		}
+	}))
+	defer ts.Close()
+	u := New("o/r")
+	u.APIBase = ts.URL
+	root := t.TempDir()
+	dir := filepath.Join(root, "data", "ffmpeg")
+	if err := u.FetchFFmpeg(context.Background(), dir); err != nil {
+		t.Fatal(err)
+	}
+	for _, n := range []string{"ffmpeg.exe", "ffprobe.exe", "avcodec-61.dll", "evil.dll"} {
+		if _, err := os.Stat(filepath.Join(dir, n)); err != nil {
+			t.Errorf("%s was not installed", n)
+		}
+	}
+	if _, err := os.Stat(filepath.Join(root, "evil.dll")); err == nil {
+		t.Fatal("a file escaped the converter folder")
+	}
+	if FFmpegStatus() != "installed" {
+		t.Errorf("status = %q", FFmpegStatus())
+	}
+	served = strings.Repeat("0", 64)
+	dir2 := filepath.Join(root, "data2", "ffmpeg")
+	if err := u.FetchFFmpeg(context.Background(), dir2); err == nil {
+		t.Fatal("a download with the wrong checksum must be refused")
+	}
+	if _, err := os.Stat(dir2); err == nil {
+		t.Fatal("nothing may be installed after a failed integrity check")
 	}
 }
