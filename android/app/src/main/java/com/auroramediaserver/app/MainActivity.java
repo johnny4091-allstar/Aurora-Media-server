@@ -123,6 +123,9 @@ public class MainActivity extends Activity {
         if (intent != null && Updater.ACTION_INSTALL_STATUS.equals(intent.getAction())) {
             updater.onInstallStatus(intent);
         }
+        // "Play this item" from a launcher shortcut or another app: am start ... --el play <id>
+        final long play = intent == null ? 0 : intent.getLongExtra("play", 0);
+        if (play > 0 && state == CONNECTED) web.evaluateJavascript("play(" + play + ")", null);
     }
 
     // ---- connect screen ----
@@ -317,6 +320,18 @@ public class MainActivity extends Activity {
     }
 
     private class Bridge {
+        /** The web interface hands videos to the built-in player, which plays far more formats. */
+        @JavascriptInterface
+        public void play(final String id, final double start) {
+            runOnUiThread(() -> {
+                try {
+                    startActivity(new Intent(MainActivity.this, PlayerActivity.class)
+                            .putExtra("base", base).putExtra("id", Long.parseLong(id)).putExtra("start", start));
+                } catch (NumberFormatException ignored) {
+                }
+            });
+        }
+
         @JavascriptInterface
         public void result(final String r) {
             runOnUiThread(() -> {
@@ -423,6 +438,12 @@ public class MainActivity extends Activity {
         } else {
             super.onBackPressed();
         }
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        if (state == CONNECTED && web != null) web.evaluateJavascript("window.auroraNativeDone&&auroraNativeDone()", null);   // refresh progress after the player closes
     }
 
     @Override

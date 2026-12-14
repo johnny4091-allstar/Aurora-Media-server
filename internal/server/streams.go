@@ -51,6 +51,8 @@ type audioTrack struct {
 	Label   string `json:"label"`
 	Lang    string `json:"lang"`
 	Default bool   `json:"default"`
+	Codec   string `json:"codec"`
+	Ch      int    `json:"channels"`
 }
 type subTrack struct {
 	ID    string `json:"id"`
@@ -65,7 +67,7 @@ func (s *Server) tracks(id int64, path string) ([]audioTrack, []subTrack) {
 	audio, subs := []audioTrack{}, []subTrack{}
 	if in := s.probeInfo(path); in != nil {
 		for _, a := range in.Audio {
-			audio = append(audio, audioTrack{a.Index, a.Label(true), a.Lang, a.Default})
+			audio = append(audio, audioTrack{a.Index, a.Label(true), a.Lang, a.Default, probe.AudioName(a.Codec), a.Channels})
 		}
 		for _, st := range in.Subs {
 			t := subTrack{ID: fmt.Sprintf("emb:%d", st.Index), Label: st.Label(false), Burn: -1, Lang: st.Lang}
@@ -92,7 +94,7 @@ func (s *Server) streams(w http.ResponseWriter, r *http.Request) {
 	audio, subs := s.tracks(pathID(r), p)
 	resp := map[string]any{"audio": audio, "subs": subs}
 	if in := s.probeInfo(p); in != nil {
-		resp["video"] = map[string]any{"codec": in.VCodec, "width": in.Width, "height": in.Height, "container": in.Container, "directPlayable": in.DirectPlayable()}
+		resp["video"] = map[string]any{"codec": probe.VideoName(in.VCodec), "width": in.Width, "height": in.Height, "container": in.Container, "directPlayable": in.DirectPlayable()}
 	}
 	writeJSON(w, 200, resp)
 }

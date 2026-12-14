@@ -113,13 +113,23 @@ jobs:
           "$BT"aapt dump badging app/build/outputs/apk/debug/app-debug.apk | tee badging.txt | grep -E "launchable|feature"
           grep -q "^launchable-activity" badging.txt
           grep -q "^leanback-launchable-activity" badging.txt   # shows up on the Android TV home screen
+      - name: Install ffmpeg
+        run: sudo apt-get update && sudo apt-get install -y ffmpeg
       - name: Start an Aurora server with an administrator
         run: |
           go build -o aurora ./cmd/aurora
           mkdir -p "$RUNNER_TEMP/data"
           AURORA_DATA="$RUNNER_TEMP/data" nohup ./aurora > "$RUNNER_TEMP/aurora.log" 2>&1 &
           for i in $(seq 1 20); do curl -sf http://localhost:2026/api/status && break; sleep 1; done
-          curl -sf -H 'Content-Type: application/json' -d '{"name":"admin","password":"secret123"}' http://localhost:2026/api/setup
+          curl -sf -c ck -H 'Content-Type: application/json' -d '{"name":"admin","password":"secret123"}' http://localhost:2026/api/setup
+          # Two films for the player check: HEVC picture with DTS sound, and a Windows Media file.
+          mkdir -p "$RUNNER_TEMP/movies"
+          SRC='-f lavfi -i testsrc2=size=640x360:rate=24:duration=90 -f lavfi -i sine=frequency=440:duration=90'
+          ffmpeg -hide_banner -loglevel error $SRC -c:v libx265 -x265-params log-level=error -pix_fmt yuv420p -c:a dca -strict -2 -ac 2 "$RUNNER_TEMP/movies/Direct Play (2020).mkv"
+          ffmpeg -hide_banner -loglevel error $SRC -c:v wmv2 -c:a wmav2 "$RUNNER_TEMP/movies/Windows Media (2021).wmv"
+          curl -sf -b ck -H 'Content-Type: application/json' -d "{\"name\":\"Movies\",\"kind\":\"movie\",\"path\":\"$RUNNER_TEMP/movies\"}" http://localhost:2026/api/libraries
+          for i in $(seq 1 30); do [ "$(curl -sf -b ck 'http://localhost:2026/api/media?limit=10' | grep -o '"id"' | wc -l)" -ge 2 ] && break; sleep 1; done
+          curl -sf -b ck 'http://localhost:2026/api/media?limit=10' | grep -o '"title":"[^"]*"'
       - name: Enable KVM for the emulator
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules

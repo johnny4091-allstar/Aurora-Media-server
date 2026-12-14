@@ -16,6 +16,7 @@ type Stream struct {
 	Lang     string `json:"lang"`
 	Title    string `json:"title"`
 	Channels int    `json:"channels,omitempty"`
+	Profile  string `json:"-"`
 	Default  bool   `json:"default"`
 	Forced   bool   `json:"forced"`
 	Text     bool   `json:"text"` // subtitles only: can be converted to WebVTT (false = bitmap, needs burn-in)
@@ -127,6 +128,113 @@ func (i *Info) DirectPlayable() bool {
 		}
 	}
 	return true
+}
+
+// Caps describes what one player can decode, as it reported to the server.
+type Caps struct {
+	Video, Audio, Container map[string]bool
+	Native                  bool // a native player: picks audio tracks and reads embedded subtitles itself
+}
+
+// VideoName and AudioName fold ffprobe's codec names into the short names clients use.
+func VideoName(c string) string {
+	switch c {
+	case "mpeg2video":
+		return "mpeg2"
+	case "mpeg1video":
+		return "mpeg1"
+	case "wmv3", "wmv2", "wmv1":
+		return "wmv"
+	case "msmpeg4v3", "msmpeg4v2":
+		return "msmpeg4"
+	}
+	return c
+}
+
+func AudioName(c string) string {
+	switch {
+	case strings.HasPrefix(c, "pcm_"):
+		return "pcm"
+	case strings.HasPrefix(c, "wma"):
+		return "wma"
+	case c == "dca":
+		return "dts"
+	case c == "mlp":
+		return "truehd"
+	}
+	return c
+}
+
+// Family names the container the way clients describe what they can open.
+func (i *Info) Family() string {
+	c := i.Container
+	has := func(s string) bool { return strings.Contains(c, s) }
+	switch {
+	case has("mp4"):
+		return "mp4"
+	case has("matroska"), c == "webm":
+		web := i.VCodec == "" || i.VCodec == "vp8" || i.VCodec == "vp9" || i.VCodec == "av1"
+		for _, a := range i.Audio {
+			web = web && (a.Codec == "opus" || a.Codec == "vorbis")
+		}
+		if web {
+			return "webm"
+		}
+		return "mkv"
+	case has("mpegts"):
+		return "ts"
+	case c == "mpeg":
+		return "mpg"
+	}
+	return c // avi, asf, flv, ogg, wav, mp3, flac, aac, aiff ...
+}
+
+func (i *Info) eightBit() bool {
+	return i.PixFmt == "" || i.PixFmt == "yuv420p" || i.PixFmt == "yuvj420p"
+}
+
+// PlayableBy reports whether a player with these capabilities can play the file as it is,
+// using the given audio track.
+func (i *Info) PlayableBy(c Caps, audio int) bool {
+	if !c.Container[i.Family()] {
+		return false
+	}
+	if i.VCodec == "" && len(i.Audio) == 0 {
+		return false
+	}
+	if i.VCodec != "" && (!c.Video[VideoName(i.VCodec)] || (i.VCodec == "h264" && !i.eightBit())) {
+		return false
+	}
+	if audio > 0 && !c.Native {
+		return false // browsers cannot switch audio tracks inside a file
+	}
+	if audio < len(i.Audio) {
+		a := AudioName(i.Audio[audio].Codec)
+		if !c.Audio[a] || (a == "pcm" && !c.Native && i.Family() != "wav") {
+			return false
+		}
+	}
+	return true
+}
+
+// CopyFor says which streams can be passed through untouched when the file is repackaged
+// as HLS for this player. HEVC needs fragmented-MP4 segments.
+func (i *Info) CopyFor(c Caps, audio int) (video, audioCopy bool) {
+	switch {
+	case i.VCodec == "h264":
+		video = i.eightBit()
+	case i.VCodec == "hevc":
+		video = c.Video["hevc"]
+	}
+	if audio < len(i.Audio) {
+		switch a := i.Audio[audio].Codec; a {
+		case "aac":
+			audioCopy = c.Audio["aac"]
+		case "ac3", "eac3":
+			audioCopy = c.Native && c.Audio[a]
+		}
+	}
+	return
 }
 
 // CanCopyVideo reports whether the video stream can be remuxed into HLS without re-encoding.

@@ -10,8 +10,10 @@ import (
 )
 
 var (
-	VideoExt = map[string]bool{".mkv": true, ".mp4": true, ".avi": true, ".mov": true, ".m4v": true, ".wmv": true, ".webm": true, ".ts": true, ".mpg": true, ".mpeg": true}
-	AudioExt = map[string]bool{".mp3": true, ".flac": true, ".m4a": true, ".aac": true, ".ogg": true, ".opus": true, ".wav": true, ".wma": true}
+	VideoExt = map[string]bool{".mkv": true, ".mp4": true, ".avi": true, ".mov": true, ".m4v": true, ".wmv": true, ".webm": true, ".ts": true, ".mpg": true, ".mpeg": true,
+		".m2ts": true, ".mts": true, ".vob": true, ".flv": true, ".3gp": true, ".ogv": true, ".asf": true, ".divx": true, ".m2v": true}
+	AudioExt = map[string]bool{".mp3": true, ".flac": true, ".m4a": true, ".aac": true, ".ogg": true, ".opus": true, ".wav": true, ".wma": true,
+		".oga": true, ".mka": true, ".aiff": true, ".aif": true, ".ape": true, ".wv": true, ".ac3": true, ".eac3": true, ".dts": true, ".mp2": true}
 
 	reEpisode = regexp.MustCompile(`(?i)^(.*?)[ ._\-\[\(]*s(\d{1,2})[ ._\-]*e(\d{1,3})`)
 	reAltEp   = regexp.MustCompile(`(?i)^(.*?)[ ._\-\[\(]*(\d{1,2})x(\d{2,3})`)
