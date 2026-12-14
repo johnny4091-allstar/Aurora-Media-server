@@ -53,7 +53,20 @@ def wait_for(rid, timeout=40, text=None, gone=False):
     sys.exit("FAIL: timed out waiting for %s%s (text=%r)" % (rid, " to disappear" if gone else "", text))
 
 
+def keyboard_shown():
+    return "mInputShown=true" in adb("shell", "dumpsys", "input_method")
+
+
+def hide_keyboard():
+    """What a person does when the on-screen keyboard covers the form: dismiss it."""
+    if keyboard_shown():
+        adb("shell", "input", "keyevent", "4")
+        time.sleep(1)
+
+
 def tap(rid):
+    if node(dump(), rid) is None:
+        hide_keyboard()
     n = wait_for(rid)
     x1, y1, x2, y2 = map(int, re.findall(r"\d+", attr(n, "bounds")))
     adb("shell", "input", "tap", str((x1 + x2) // 2), str((y1 + y2) // 2))
@@ -169,12 +182,15 @@ if attr(n, "focused") != "true":
     shot("6-no-focus")
     sys.exit("FAIL: on a TV the address field must have focus at start")
 type_text("10.0.2.2")
+hide_keyboard()
 key(DPAD_DOWN)
 if attr(wait_for("user"), "focused") != "true":
     sys.exit("FAIL: remote 'down' did not move to the username field")
 type_text("admin")
+hide_keyboard()
 key(DPAD_DOWN)
 type_text("secret123")
+hide_keyboard()
 key(DPAD_DOWN)
 if attr(wait_for("go"), "focused") != "true":
     shot("6-button-not-focused")
@@ -187,6 +203,7 @@ time.sleep(6)
 shot("7-tv-signed-in")
 print("ok: signed in on a TV-sized screen using only remote control keys")
 
+hide_keyboard()
 # 8. Back at the top level offers changing server; choosing it returns to the connect screen.
 key(BACK)
 time.sleep(2)
