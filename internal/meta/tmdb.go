@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/url"
 	"strconv"
+	"strings"
 	"time"
 )
 
@@ -15,6 +16,25 @@ type TMDB struct {
 	Key    func() string
 	Client *http.Client
 	Base   string // default https://api.themoviedb.org/3
+}
+
+// BuiltinKey is a TMDb key compiled into official releases (set with -ldflags -X), so a
+// fresh install shows posters without any setup. Empty in ordinary builds.
+var BuiltinKey string
+
+// request builds a TMDb GET. Both key formats TMDb hands out work: the short "API Key"
+// goes in the query string, the long "API Read Access Token" in an Authorization header.
+func (t *TMDB) request(ctx context.Context, key, endpoint string, q url.Values) *http.Request {
+	key = strings.TrimSpace(key)
+	bearer := strings.HasPrefix(key, "eyJ")
+	if !bearer {
+		q.Set("api_key", key)
+	}
+	req, _ := http.NewRequestWithContext(ctx, "GET", t.Base+endpoint+"?"+q.Encode(), nil)
+	if bearer {
+		req.Header.Set("Authorization", "Bearer "+key)
+	}
+	return req
 }
 
 func New(key func() string) *TMDB {
@@ -31,11 +51,11 @@ func (t *TMDB) Lookup(ctx context.Context, kind, title string, year int) (string
 	if kind == "show" {
 		endpoint, yearParam = "/search/tv", "first_air_date_year"
 	}
-	q := url.Values{"api_key": {key}, "query": {title}}
+	q := url.Values{"query": {title}}
 	if year > 0 {
 		q.Set(yearParam, strconv.Itoa(year))
 	}
-	req, _ := http.NewRequestWithContext(ctx, "GET", t.Base+endpoint+"?"+q.Encode(), nil)
+	req := t.request(ctx, key, endpoint, q)
 	resp, err := t.Client.Do(req)
 	if err != nil {
 		return "", ""
@@ -74,7 +94,7 @@ func (t *TMDB) Search(ctx context.Context, kind, query string) ([]Candidate, err
 	if kind == "show" {
 		endpoint = "/search/tv"
 	}
-	req, _ := http.NewRequestWithContext(ctx, "GET", t.Base+endpoint+"?"+url.Values{"api_key": {key}, "query": {query}}.Encode(), nil)
+	req := t.request(ctx, key, endpoint, url.Values{"query": {query}})
 	resp, err := t.Client.Do(req)
 	if err != nil {
 		return nil, err

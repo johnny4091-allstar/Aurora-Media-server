@@ -2,6 +2,7 @@ package server
 
 import (
 	"context"
+	"github.com/johnny4091-allstar/aurora-media-server/internal/meta"
 	"net/http"
 	"strings"
 	"time"
@@ -66,11 +67,12 @@ type settings struct {
 	TLSCert     string `json:"tlsCert"`
 	TLSKey      string `json:"tlsKey"`
 	FFmpegFound bool   `json:"ffmpegFound"`
+	TMDBBuiltin bool   `json:"tmdbBuiltin"` // a key ships with this build; its value is never sent
 }
 
 func (s *Server) getSettings(w http.ResponseWriter, r *http.Request) {
 	c := s.Cfg
-	writeJSON(w, 200, settings{c.FFmpegPath, c.TMDBKey, c.UpdateRepo, c.AutoUpdate, c.ScanMinutes, c.HTTPSPort, c.HWEncoder, c.DLNAEnabled, c.DLNAName, c.TLSCert, c.TLSKey, s.ffmpeg() != ""})
+	writeJSON(w, 200, settings{c.FFmpegPath, c.TMDBKey, c.UpdateRepo, c.AutoUpdate, c.ScanMinutes, c.HTTPSPort, c.HWEncoder, c.DLNAEnabled, c.DLNAName, c.TLSCert, c.TLSKey, s.ffmpeg() != "", meta.BuiltinKey != ""})
 }
 
 func (s *Server) putSettings(w http.ResponseWriter, r *http.Request) {
