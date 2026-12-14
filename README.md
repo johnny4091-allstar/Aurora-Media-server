@@ -24,7 +24,7 @@ A self-hosted media server for Windows (single `aurora.exe`, also runs on Linux/
 Click the cast icon in the top bar (Chrome/Edge). The video moves to the TV and the player becomes a remote (play/pause, seek, volume, subtitles, next episode). Files a Chromecast can't decode (MKV, HEVC, …) are transcoded to H.264/AAC HLS automatically.
 - The TV fetches media straight from the server using short-lived signed URLs (12h, scoped to one title), so it needs no login.
 - Chrome only enables casting on `localhost` or **HTTPS**. Aurora also serves a self-signed HTTPS site on port **8920** (change/disable in Admin → Settings); from another PC use `https://<server>:8920` and accept the certificate warning once. A "🔒 Cast" button appears when you're on plain http.
-- Open TCP 8096 in Windows Firewall (the installer does this).
+- Open TCP 2026 in Windows Firewall (the installer does this).
 - Limitations: the browser loads Google's `cast_sender.js`, so the *browser* needs internet; the page must stay open while casting (it is the remote); HLS transcodes are seekable only up to what ffmpeg has produced so far.
 
 ## DLNA / UPnP
@@ -34,11 +34,11 @@ Enable it in Admin → Settings → Network. The server then shows up as a sourc
 Open Aurora over HTTPS (`https://<server>:8920`, or your own certificate in Settings) and use the browser's *Install* / *Add to Home screen*. On TV browsers, arrow keys + Enter navigate, Backspace goes back.
 
 ## Remote access
-Aurora is meant for your LAN. To reach it from outside, prefer a private tunnel (Tailscale/WireGuard) or put a reverse proxy with a real certificate in front of it, and set the certificate paths in Settings. Do not simply forward port 8096.
+Aurora is meant for your LAN. To reach it from outside, prefer a private tunnel (Tailscale/WireGuard) or put a reverse proxy with a real certificate in front of it, and set the certificate paths in Settings. Do not simply forward port 2026.
 
 ## Run
 ```
-aurora.exe                         # console mode, http://localhost:8096
+aurora.exe                         # console mode, http://localhost:2026
 aurora.exe -service install        # (admin prompt) install + start as a Windows service
 ```
 First visit creates the admin account. Put `ffmpeg.exe`/`ffprobe.exe` next to `aurora.exe` (or set the path in Admin → Settings) to enable transcoding and durations.

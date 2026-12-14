@@ -567,7 +567,7 @@ async function pageAdmin(tab, nid) {
     <p><b>Requirements</b></p><ul>
     <li>The Chromecast and this server must be on the same network.</li>
     <li>Chrome only allows casting from <code>http://localhost</code> or an <b>https://</b> page. From another PC, open the secure address: <a href="${esc(sec)}"><code>${esc(sec)}</code></a> (accept the one-time self-signed certificate warning).</li>
-    <li>Windows Firewall must allow port <code>8096</code> in (the installer adds this rule).</li>
+    <li>Windows Firewall must allow port <code>2026</code> in (the installer adds this rule).</li>
     <li>The browser loads Google’s cast script, so the <i>browser</i> needs internet; the media itself streams directly from this server to the TV.</li></ul>
     <p><b>Address the TV will use to fetch media</b></p><div>${(status.castTargets || []).map(t => `<code>${esc(t)}</code>`).join(' ') || '<span class="err">No LAN address detected</span>'}</div>
     <p class="mut">Status: ${isSecureContext ? '<span class="ok">✓ this page is a secure context</span>' : '<span class="err">✗ this page is plain http — use the https address above</span>'} · ${CAST.ready ? '<span class="ok">✓ Cast SDK loaded</span>' : 'Cast SDK not loaded'}</p>
