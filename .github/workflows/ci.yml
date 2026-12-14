@@ -82,6 +82,8 @@ jobs:
           $play | ConvertTo-Json
           if ($play.direct) { throw 'AC-3 audio was sent to the browser as-is: it would play silently' }
           $list = (Invoke-WebRequest "http://localhost:2026$($play.url)" -WebSession $s -UseBasicParsing).Content
+          if ($list -is [byte[]]) { $list = [Text.Encoding]::UTF8.GetString($list) }
+          $list
           $seg = ($list -split "`n" | Where-Object { $_ -match '^seg\d+\.ts' } | Select-Object -First 1).Trim()
           Invoke-WebRequest "$api/media/$id/hls/$seg" -WebSession $s -OutFile seg.ts -UseBasicParsing
           $codecs = & "$app\ffprobe.exe" -v error -show_entries stream=codec_type,codec_name -of csv=p=0 seg.ts
