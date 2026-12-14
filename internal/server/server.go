@@ -130,6 +130,14 @@ func (s *Server) Handler() http.Handler {
 // StartBackground launches the periodic rescan and (optional) auto-update loops.
 func (s *Server) StartBackground(ctx context.Context) {
 	go func() {
+		// Shortly after every start (including right after an update): pick up new files and
+		// fill in any missing posters without waiting for the first timed rescan.
+		select {
+		case <-ctx.Done():
+			return
+		case <-time.After(10 * time.Second):
+			s.scanAll()
+		}
 		for {
 			mins := s.Cfg.ScanMinutes
 			if mins <= 0 {

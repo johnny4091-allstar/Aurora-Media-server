@@ -1,6 +1,8 @@
 package server
 
 import (
+	"context"
+	"log"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -66,7 +68,16 @@ func (s *Server) delLibrary(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) scanLibrary(w http.ResponseWriter, r *http.Request) {
-	go s.runScan(pathID(r))
+	id := pathID(r)
+	if r.URL.Query().Get("rematch") != "" { // look every item up again, except hand-picked matches
+		go func() {
+			s.runScan(id)
+			n := s.Scan.Match(context.Background(), id, true)
+			log.Printf("re-matched library %d: %d items matched", id, n)
+		}()
+	} else {
+		go s.runScan(id)
+	}
 	writeJSON(w, 202, map[string]bool{"started": true})
 }
 

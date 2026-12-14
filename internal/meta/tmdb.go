@@ -10,6 +10,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode"
 )
 
 type TMDB struct {
@@ -41,40 +42,119 @@ func New(key func() string) *TMDB {
 	return &TMDB{Key: key, Client: &http.Client{Timeout: 10 * time.Second}, Base: "https://api.themoviedb.org/3"}
 }
 
-// Lookup returns (overview, posterURL); both empty when no key or no match.
-func (t *TMDB) Lookup(ctx context.Context, kind, title string, year int) (string, string) {
+// Lookup finds the best TMDb match and returns its overview and poster URL. Both are empty
+// when nothing matches. An error means the lookup could not be done at all (no key, network
+// down, key rejected), so the caller should try again later rather than record "no match".
+func (t *TMDB) Lookup(ctx context.Context, kind, title string, year int) (string, string, error) {
 	key := t.Key()
-	if key == "" || title == "" || kind == "music" {
-		return "", ""
+	if strings.TrimSpace(key) == "" {
+		return "", "", errNoKey
+	}
+	if title == "" || kind == "music" {
+		return "", "", nil
 	}
 	endpoint, yearParam := "/search/movie", "year"
 	if kind == "show" {
 		endpoint, yearParam = "/search/tv", "first_air_date_year"
 	}
-	q := url.Values{"query": {title}}
-	if year > 0 {
-		q.Set(yearParam, strconv.Itoa(year))
+	search := func(withYear bool) ([]result, error) {
+		q := url.Values{"query": {title}}
+		if withYear {
+			q.Set(yearParam, strconv.Itoa(year))
+		}
+		resp, err := t.Client.Do(t.request(ctx, key, endpoint, q))
+		if err != nil {
+			return nil, err
+		}
+		defer resp.Body.Close()
+		if resp.StatusCode != 200 {
+			return nil, fmt.Errorf("TMDb: %s", resp.Status)
+		}
+		var r struct {
+			Results []result `json:"results"`
+		}
+		if err := json.NewDecoder(resp.Body).Decode(&r); err != nil {
+			return nil, err
+		}
+		return r.Results, nil
 	}
-	req := t.request(ctx, key, endpoint, q)
-	resp, err := t.Client.Do(req)
+	res, err := search(year > 0)
 	if err != nil {
-		return "", ""
+		return "", "", err
 	}
-	defer resp.Body.Close()
-	var r struct {
-		Results []struct {
-			Overview string `json:"overview"`
-			Poster   string `json:"poster_path"`
-		} `json:"results"`
+	if len(res) == 0 && year > 0 { // the year in the file name is often off or wrong
+		if res, err = search(false); err != nil {
+			return "", "", err
+		}
 	}
-	if resp.StatusCode != 200 || json.NewDecoder(resp.Body).Decode(&r) != nil || len(r.Results) == 0 {
-		return "", ""
+	best := pick(res, title, year)
+	if best == nil {
+		return "", "", nil
 	}
 	poster := ""
-	if p := r.Results[0].Poster; p != "" {
-		poster = "https://image.tmdb.org/t/p/w342" + p
+	if best.Poster != "" {
+		poster = "https://image.tmdb.org/t/p/w342" + best.Poster
 	}
-	return r.Results[0].Overview, poster
+	return best.Overview, poster, nil
+}
+
+type result struct {
+	Title         string `json:"title"`
+	Name          string `json:"name"`
+	OriginalTitle string `json:"original_title"`
+	OriginalName  string `json:"original_name"`
+	ReleaseDate   string `json:"release_date"`
+	FirstAirDate  string `json:"first_air_date"`
+	Overview      string `json:"overview"`
+	Poster        string `json:"poster_path"`
+}
+
+// norm reduces a title to lower-case letters and digits so "Spider-Man: Homecoming"
+// equals "spider man homecoming".
+func norm(s string) string {
+	var b strings.Builder
+	for _, r := range strings.ToLower(s) {
+		if unicode.IsLetter(r) || unicode.IsDigit(r) {
+			b.WriteRune(r)
+		}
+	}
+	return strings.TrimPrefix(b.String(), "the")
+}
+
+// pick chooses among TMDb's results (which arrive most-popular first): an exact title beats
+// a partial one, the right year beats the wrong one, and ties keep TMDb's order.
+func pick(res []result, title string, year int) *result {
+	var best *result
+	bestScore := -1
+	want := norm(title)
+	for i := range res {
+		r := &res[i]
+		score := 0
+		for _, name := range []string{r.Title, r.Name, r.OriginalTitle, r.OriginalName} {
+			if name != "" && norm(name) == want {
+				score = 4
+			}
+		}
+		date := r.ReleaseDate + r.FirstAirDate
+		if y, _ := strconv.Atoi(firstN(date, 4)); year > 0 && y > 0 {
+			if d := y - year; d == 0 {
+				score += 2
+			} else if d == 1 || d == -1 {
+				score++
+			}
+		}
+		if score > bestScore {
+			best, bestScore = r, score
+		}
+	}
+	return best
+}
+
+func firstN(s string, n int) string {
+	if len(s) < n {
+		return ""
+	}
+	return s[:n]
 }
 
 type Candidate struct {

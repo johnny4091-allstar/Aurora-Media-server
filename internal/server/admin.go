@@ -83,6 +83,7 @@ func (s *Server) putSettings(w http.ResponseWriter, r *http.Request) {
 	}
 	c := s.Cfg
 	c.Lock()
+	keyChanged := strings.TrimSpace(b.TMDBKey) != strings.TrimSpace(c.TMDBKey)
 	c.FFmpegPath, c.TMDBKey, c.UpdateRepo, c.AutoUpdate, c.ScanMinutes, c.HTTPSPort = b.FFmpegPath, b.TMDBKey, b.UpdateRepo, b.AutoUpdate, b.ScanMinutes, b.HTTPSPort
 	c.HWEncoder, c.DLNAEnabled, c.TLSCert, c.TLSKey = b.HWEncoder, b.DLNAEnabled, b.TLSCert, b.TLSKey
 	if strings.TrimSpace(b.DLNAName) != "" {
@@ -93,6 +94,9 @@ func (s *Server) putSettings(w http.ResponseWriter, r *http.Request) {
 	if err := c.Save(); err != nil {
 		fail(w, 500, err.Error())
 		return
+	}
+	if keyChanged {
+		go s.scanAll() // a new key can match what the old one (or none) could not
 	}
 	s.getSettings(w, r)
 }

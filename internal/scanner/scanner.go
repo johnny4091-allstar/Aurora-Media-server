@@ -15,8 +15,10 @@ import (
 
 type Scanner struct {
 	DB          *sql.DB
-	FFprobePath func() string                                                                     // resolved lazily so config changes apply
-	Enrich      func(ctx context.Context, kind, title string, year int) (overview, poster string) // optional TMDb hook
+	FFprobePath func() string // resolved lazily so config changes apply
+	// Enrich is the optional TMDb hook. Empty results mean "no match"; an error means the
+	// lookup could not run (no key, offline) and should be retried on a later scan.
+	Enrich func(ctx context.Context, kind, title string, year int) (overview, poster string, err error)
 }
 
 // Scan syncs one library with disk: adds new files, updates changed ones, removes vanished ones.
@@ -45,14 +47,21 @@ func (s *Scanner) Scan(ctx context.Context, libID int64) (added, removed int, er
 		var oldMtime, oldSize int64
 		row := s.DB.QueryRow(`SELECT mtime,size FROM media WHERE path=?`, p)
 		exists := row.Scan(&oldMtime, &oldSize) == nil
-		if exists && oldMtime == fi.ModTime().Unix() && oldSize == fi.Size() {
-			return nil
-		}
 		var info Info
 		if kind == "music" {
 			info = ParseAudio(p)
 		} else {
 			info = ParseVideo(p, kind)
+		}
+		if exists && oldMtime == fi.ModTime().Unix() && oldSize == fi.Size() {
+			// Unchanged file. If a newer version reads its name better, adopt the new title
+			// and look it up again, unless an admin already fixed this item by hand.
+			if kind != "music" {
+				s.DB.Exec(`UPDATE media SET title=?,year=?,show=?,season=?,episode=?,match_at=0 WHERE path=? AND manual=0
+					AND (title<>? OR COALESCE(year,0)<>? OR COALESCE(show,'')<>?)`,
+					info.Title, nz(info.Year), ns(info.Show), nz(info.Season), nz(info.Episode), p, info.Title, info.Year, info.Show)
+			}
+			return nil
 		}
 		dur := s.probeDuration(ctx, p)
 		if exists {
@@ -60,17 +69,9 @@ func (s *Scanner) Scan(ctx context.Context, libID int64) (added, removed int, er
 				info.Title, nz(info.Year), ns(info.Show), nz(info.Season), nz(info.Episode), ns(info.Artist), ns(info.Album), dur, fi.Size(), fi.ModTime().Unix(), p)
 			return nil
 		}
-		var overview, poster string
-		if s.Enrich != nil {
-			q := info.Title
-			if kind == "show" {
-				q = info.Show
-			}
-			overview, poster = s.Enrich(ctx, kind, q, info.Year)
-		}
-		_, e = s.DB.Exec(`INSERT INTO media(library_id,path,kind,title,year,show,season,episode,artist,album,duration,size,mtime,overview,poster,added_at)
-			VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`, libID, p, kind, info.Title, nz(info.Year), ns(info.Show), nz(info.Season), nz(info.Episode),
-			ns(info.Artist), ns(info.Album), dur, fi.Size(), fi.ModTime().Unix(), overview, poster, time.Now().Unix())
+		_, e = s.DB.Exec(`INSERT INTO media(library_id,path,kind,title,year,show,season,episode,artist,album,duration,size,mtime,added_at)
+			VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)`, libID, p, kind, info.Title, nz(info.Year), ns(info.Show), nz(info.Season), nz(info.Episode),
+			ns(info.Artist), ns(info.Album), dur, fi.Size(), fi.ModTime().Unix(), time.Now().Unix())
 		if e != nil {
 			log.Printf("scan insert %s: %v", p, e)
 		} else {
@@ -98,6 +99,88 @@ func (s *Scanner) Scan(ctx context.Context, libID int64) (added, removed int, er
 	for _, id := range gone {
 		s.DB.Exec(`DELETE FROM media WHERE id=?`, id)
 		removed++
+	}
+	s.Match(ctx, libID, false)
+	return
+}
+
+// retryUnmatched is how long to wait before looking up again something TMDb did not know.
+const retryUnmatched = 24 * time.Hour
+
+// Match fills in posters and overviews for a library. It looks up everything that has never
+// been looked up (including items scanned before a TMDb key existed, or by an older version),
+// and retries unmatched items once a day. With all set, it looks everything up again.
+// Matches an admin picked by hand are never touched.
+func (s *Scanner) Match(ctx context.Context, libID int64, all bool) (matched int) {
+	if s.Enrich == nil {
+		return 0
+	}
+	if all {
+		s.DB.Exec(`UPDATE media SET match_at=0 WHERE library_id=? AND manual=0`, libID)
+	}
+	now := time.Now().Unix()
+	const due = `library_id=? AND manual=0 AND (match_at=0 OR (poster='' AND overview='' AND match_at<?))`
+	retry := now - int64(retryUnmatched.Seconds())
+
+	type job struct {
+		id          int64
+		title, show string
+		year        int
+	}
+	var jobs []job
+	rows, err := s.DB.Query(`SELECT id,title,COALESCE(year,0) FROM media WHERE kind='movie' AND `+due, libID, retry)
+	if err != nil {
+		return 0
+	}
+	for rows.Next() {
+		var j job
+		rows.Scan(&j.id, &j.title, &j.year)
+		jobs = append(jobs, j)
+	}
+	rows.Close()
+	// One lookup per show, not per episode.
+	rows, err = s.DB.Query(`SELECT DISTINCT show FROM media WHERE kind='show' AND show IS NOT NULL AND `+due, libID, retry)
+	if err != nil {
+		return 0
+	}
+	for rows.Next() {
+		var j job
+		rows.Scan(&j.show)
+		jobs = append(jobs, j)
+	}
+	rows.Close()
+
+	for _, j := range jobs {
+		if ctx.Err() != nil {
+			return
+		}
+		kind, q, year := "movie", j.title, j.year
+		if j.show != "" {
+			kind = "show"
+			q, year = SplitYear(j.show)
+		}
+		overview, poster, err := s.Enrich(ctx, kind, q, year)
+		if err != nil {
+			log.Printf("metadata lookup stopped: %v", err)
+			return // no key or offline: leave the rest for the next scan
+		}
+		found := overview != "" || poster != ""
+		if found {
+			matched++
+		}
+		switch {
+		case j.show != "" && found:
+			s.DB.Exec(`UPDATE media SET overview=?,poster=?,match_at=? WHERE library_id=? AND kind='show' AND show=? AND manual=0`, overview, poster, now, libID, j.show)
+		case j.show != "":
+			s.DB.Exec(`UPDATE media SET match_at=? WHERE library_id=? AND kind='show' AND show=? AND manual=0`, now, libID, j.show)
+		case found:
+			s.DB.Exec(`UPDATE media SET overview=?,poster=?,match_at=? WHERE id=?`, overview, poster, now, j.id)
+		default:
+			s.DB.Exec(`UPDATE media SET match_at=? WHERE id=?`, now, j.id)
+		}
+	}
+	if len(jobs) > 0 {
+		log.Printf("metadata: library %d, looked up %d, matched %d", libID, len(jobs), matched)
 	}
 	return
 }

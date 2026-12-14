@@ -17,6 +17,13 @@ func Open(dataDir string) (*sql.DB, error) {
 	if _, err := d.Exec(schema); err != nil {
 		return nil, err
 	}
+	// Columns added after the first release; "duplicate column" on later starts is expected.
+	for _, col := range []string{
+		"match_at INTEGER NOT NULL DEFAULT 0", // when automatic matching last looked this item up
+		"manual INTEGER NOT NULL DEFAULT 0",   // an admin picked the match by hand; never overwrite it
+	} {
+		d.Exec("ALTER TABLE media ADD COLUMN " + col)
+	}
 	return d, nil
 }
 
