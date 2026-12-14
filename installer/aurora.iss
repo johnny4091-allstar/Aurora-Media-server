@@ -13,6 +13,8 @@ Compression=lzma2
 DisableProgramGroupPage=yes
 [Files]
 Source: "..\dist\aurora-windows-amd64.exe"; DestDir: "{app}"; DestName: "aurora.exe"; Flags: ignoreversion
+; ffmpeg + ffprobe (and their DLLs): Aurora looks for them next to aurora.exe.
+Source: "..\dist\ffmpeg\*"; DestDir: "{app}"; Flags: ignoreversion
 [Run]
 Filename: "{app}\aurora.exe"; Parameters: "-service install"; Flags: runhidden; StatusMsg: "Installing service..."
 Filename: "netsh"; Parameters: "advfirewall firewall delete rule name=""Aurora Media Server"""; Flags: runhidden

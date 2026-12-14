@@ -41,6 +41,9 @@ jobs:
           M=github.com/johnny4091-allstar/aurora-media-server/internal
           GOOS=windows GOARCH=amd64 go build -trimpath -ldflags "-s -w -X $M/version.Current=$V -X $M/meta.BuiltinKey=$K" -o dist/aurora-windows-amd64.exe ./cmd/aurora
           (cd dist && sha256sum aurora-windows-amd64.exe > aurora-windows-amd64.exe.sha256)
+      - name: Bundle ffmpeg
+        shell: pwsh
+        run: installer\get-ffmpeg.ps1
       - name: Installer
         shell: pwsh
         run: iscc "/DAppVersion=$env:VER" installer\aurora.iss
@@ -54,3 +57,44 @@ jobs:
             dist/aurora-windows-amd64.exe
             dist/aurora-windows-amd64.exe.sha256
             dist/AuroraSetup.exe
+
+  # Android / Android TV app, attached to the same release as Aurora-android.apk.
+  # Sign it with the same key every time (secrets ANDROID_KEYSTORE_B64 + ANDROID_KEYSTORE_PASSWORD),
+  # otherwise Android refuses to install one release over another and in-app updates fail.
+  android:
+    needs: release
+    runs-on: ubuntu-latest
+    env:
+      VERSION: ${{ github.event.inputs.version || github.ref_name }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: "8.9" }
+      - name: Build APK
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
+          AURORA_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          V="${VERSION#v}"
+          echo "TAG=v$V" >> "$GITHUB_ENV"
+          if [ -n "$KEYSTORE_B64" ]; then
+            printf %s "$KEYSTORE_B64" | tr -d '[:space:]' | base64 -d > "$RUNNER_TEMP/aurora.jks"
+            export AURORA_KEYSTORE="$RUNNER_TEMP/aurora.jks"
+            echo "Android signing key: from repository secret"
+          else
+            echo "::warning::No ANDROID_KEYSTORE_B64 secret: this APK is signed with a throwaway key and cannot be updated in place"
+          fi
+          cd android
+          AURORA_VERSION="$V" gradle --no-daemon testReleaseUnitTest assembleRelease
+          cp app/build/outputs/apk/release/app-release.apk ../Aurora-android.apk
+          BT="$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)"
+          "$BT"apksigner verify --print-certs ../Aurora-android.apk | grep -i "SHA-256"
+          (cd .. && sha256sum Aurora-android.apk > Aurora-android.apk.sha256)
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ env.TAG }}
+          files: |
+            Aurora-android.apk
+            Aurora-android.apk.sha256

@@ -1,0 +1,50 @@
+plugins {
+    id 'com.android.application'
+}
+
+// The release workflow passes the version (e.g. 1.2.3) and, when the repository has one,
+// the path of the signing keystore. Local builds get 0.0.0 and the debug key.
+def ver = System.getenv('AURORA_VERSION') ?: '0.0.0'
+def nums = (ver.tokenize('.') + ['0', '0', '0']).take(3).collect { (it.replaceAll(/\D/, '') ?: '0') as int }
+def keystore = System.getenv('AURORA_KEYSTORE')
+
+android {
+    namespace 'com.auroramediaserver.app'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId 'com.auroramediaserver.app'
+        minSdk 23
+        targetSdk 34
+        versionCode Math.max(1, nums[0] * 1000000 + nums[1] * 1000 + nums[2])
+        versionName ver
+    }
+    signingConfigs {
+        release {
+            if (keystore) {
+                storeFile file(keystore)
+                storePassword System.getenv('AURORA_KEYSTORE_PASSWORD')
+                keyAlias 'aurora'
+                keyPassword System.getenv('AURORA_KEYSTORE_PASSWORD')
+            }
+        }
+    }
+    buildTypes {
+        release {
+            minifyEnabled false
+            signingConfig keystore ? signingConfigs.release : signingConfigs.debug
+        }
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+    lint {
+        abortOnError false
+        checkReleaseBuilds false
+    }
+}
+
+dependencies {
+    testImplementation 'junit:junit:4.13.2'
+}
