@@ -32,11 +32,12 @@ jobs:
           mkdir dist
           V="${VERSION#v}"
           echo "TAG=v$V" >> "$GITHUB_ENV"
+          echo "VER=$V" >> "$GITHUB_ENV"
           GOOS=windows GOARCH=amd64 go build -trimpath -ldflags "-s -w -X github.com/johnny4091-allstar/aurora-media-server/internal/version.Current=$V" -o dist/aurora-windows-amd64.exe ./cmd/aurora
           (cd dist && sha256sum aurora-windows-amd64.exe > aurora-windows-amd64.exe.sha256)
       - name: Installer
         shell: pwsh
-        run: iscc /DAppVersion=$env:TAG.TrimStart('v') installer\aurora.iss
+        run: iscc "/DAppVersion=$env:VER" installer\aurora.iss
       - uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ env.TAG }}
