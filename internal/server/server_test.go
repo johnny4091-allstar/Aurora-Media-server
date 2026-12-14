@@ -40,6 +40,7 @@ func setup(t *testing.T) *env {
 	if err != nil {
 		t.Fatal(err)
 	}
+	t.Cleanup(func() { d.Close() }) // Windows cannot delete the temp dir while the database file is open
 	ff := func() string { return transcode.Find("", "ffmpeg") }
 	s := server.New(cfg, d, &scanner.Scanner{DB: d, FFprobePath: func() string { return transcode.Find("", "ffprobe") }},
 		transcode.New(filepath.Join(data, "tc"), ff), updater.New("o/r"))
