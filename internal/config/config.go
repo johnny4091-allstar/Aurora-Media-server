@@ -27,7 +27,8 @@ type Config struct {
 	DLNAUUID     string `json:"dlnaUuid"`
 	TLSCert      string `json:"tlsCert"`
 	TLSKey       string `json:"tlsKey"`
-	Schema       int    `json:"schema"` // settings format; bumped when a default is migrated
+	RemoteAccess bool   `json:"remoteAccess"` // ask the router (UPnP) to forward the HTTPS port
+	Schema       int    `json:"schema"`       // settings format; bumped when a default is migrated
 	DataDir      string `json:"-"`
 	mu           sync.Mutex
 }

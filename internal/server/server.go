@@ -10,6 +10,7 @@ import (
 	"encoding/json"
 	"github.com/johnny4091-allstar/aurora-media-server/internal/dlna"
 	"github.com/johnny4091-allstar/aurora-media-server/internal/meta"
+	"github.com/johnny4091-allstar/aurora-media-server/internal/remote"
 	"io/fs"
 	"log"
 	"mime"
@@ -37,6 +38,7 @@ type Server struct {
 	Restart func() // called after a successful update is applied
 	TMDB    *meta.TMDB
 	DLNA    *dlna.Server
+	Remote  *remote.Manager
 
 	limiter  limiter
 	scanMu   sync.Mutex
@@ -107,6 +109,8 @@ func (s *Server) Handler() http.Handler {
 
 	adm("GET /api/match/search", s.matchSearch)
 	adm("POST /api/media/{id}/match", s.applyMatch)
+	adm("GET /api/remote", s.getRemote)
+	adm("POST /api/remote", s.setRemote)
 	adm("GET /api/encoders", s.listEncoders)
 	adm("POST /api/encoders/test", s.testEncoder)
 	if s.DLNA != nil {

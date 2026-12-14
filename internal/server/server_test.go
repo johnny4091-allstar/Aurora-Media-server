@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"github.com/johnny4091-allstar/aurora-media-server/internal/dlna"
 	"github.com/johnny4091-allstar/aurora-media-server/internal/meta"
+	"github.com/johnny4091-allstar/aurora-media-server/internal/remote"
 	"io"
 	"net/http"
 	"net/http/cookiejar"
@@ -48,6 +49,7 @@ func setup(t *testing.T) *env {
 	s.TMDB = tm
 	s.DLNA = &dlna.Server{DB: d, Enabled: func() bool { return true }, Name: func() string { return "Test" }, UUID: "u-u-i-d", Version: "1", Port: func() int { return 8096 },
 		FFmpeg: ff, VideoArgs: func() []string { return transcode.EncoderArgs("") }}
+	s.Remote = &remote.Manager{Enabled: func() bool { return cfg.RemoteAccess }, Port: func() int { return 0 }}
 	ts := httptest.NewServer(s.Handler())
 	t.Cleanup(ts.Close)
 	jar, _ := cookiejar.New(nil)
@@ -91,9 +93,22 @@ func TestAuthFlow(t *testing.T) {
 	if !me.Admin {
 		t.Fatal("first user should be admin")
 	}
+	var ra struct {
+		Enabled bool
+		State   string
+	}
+	if c := e.do("GET", "/api/remote", nil, &ra); c != 200 || ra.Enabled || ra.State != "off" {
+		t.Fatalf("remote access should start off: %d %+v", c, ra)
+	}
+	if c := e.do("POST", "/api/remote", map[string]bool{"enabled": true}, &ra); c != 200 || !ra.Enabled {
+		t.Fatalf("enable remote access: %d %+v", c, ra)
+	}
 	// A normal user must not reach admin endpoints.
 	e.do("POST", "/api/users", map[string]any{"name": "kid", "password": "kidpass1"}, nil)
 	e.do("POST", "/api/logout", nil, nil)
+	if c := e.do("GET", "/api/remote", nil, nil); c != 401 {
+		t.Fatalf("signed-out remote status = %d", c)
+	}
 	if c := e.do("POST", "/api/login", map[string]string{"name": "kid", "password": "wrong"}, nil); c != 401 {
 		t.Fatalf("bad login = %d", c)
 	}

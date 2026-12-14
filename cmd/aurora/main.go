@@ -18,6 +18,7 @@ import (
 	"github.com/johnny4091-allstar/aurora-media-server/internal/db"
 	"github.com/johnny4091-allstar/aurora-media-server/internal/dlna"
 	"github.com/johnny4091-allstar/aurora-media-server/internal/meta"
+	"github.com/johnny4091-allstar/aurora-media-server/internal/remote"
 	"github.com/johnny4091-allstar/aurora-media-server/internal/scanner"
 	"github.com/johnny4091-allstar/aurora-media-server/internal/server"
 	"github.com/johnny4091-allstar/aurora-media-server/internal/transcode"
@@ -79,6 +80,10 @@ func run(ctx context.Context, dataDir string, restart func()) error {
 	srv.DLNA = &dlna.Server{DB: d, Enabled: func() bool { return cfg.DLNAEnabled }, Name: func() string { return cfg.DLNAName }, UUID: cfg.DLNAUUID, Version: version.Current,
 		Port: func() int { return cfg.Port }, FFmpeg: func() string { return transcode.Find(cfg.FFmpegPath, "ffmpeg") }, VideoArgs: func() []string { return transcode.EncoderArgs(cfg.HWEncoder) }}
 	go srv.DLNA.RunSSDP(ctx)
+	srv.Remote = &remote.Manager{Enabled: func() bool { return cfg.RemoteAccess }, Port: func() int { return cfg.HTTPSPort }}
+	remoteDone := make(chan struct{})
+	go func() { srv.Remote.Run(ctx); close(remoteDone) }()
+	defer func() { <-remoteDone }() // let it close the router port before exiting
 	srv.Restart = restart
 	srv.StartBackground(ctx)
 

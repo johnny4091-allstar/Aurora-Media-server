@@ -123,3 +123,32 @@ func (s *Server) updateApply(w http.ResponseWriter, r *http.Request) {
 }
 
 var _ = updater.AssetName
+
+func (s *Server) getRemote(w http.ResponseWriter, r *http.Request) {
+	if s.Remote == nil {
+		fail(w, 404, "remote access is not available")
+		return
+	}
+	writeJSON(w, 200, s.Remote.Status())
+}
+
+// setRemote turns remote access on or off; posting the current value just retries.
+func (s *Server) setRemote(w http.ResponseWriter, r *http.Request) {
+	var b struct {
+		Enabled bool `json:"enabled"`
+	}
+	if s.Remote == nil || !readJSON(r, &b) {
+		fail(w, 400, "bad request")
+		return
+	}
+	c := s.Cfg
+	c.Lock()
+	c.RemoteAccess = b.Enabled
+	c.Unlock()
+	if err := c.Save(); err != nil {
+		fail(w, 500, err.Error())
+		return
+	}
+	s.Remote.Kick()
+	writeJSON(w, 200, s.Remote.Status())
+}

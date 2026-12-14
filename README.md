@@ -34,7 +34,9 @@ Enable it in Admin → Settings → Network. The server then shows up as a sourc
 Open Aurora over HTTPS (`https://<server>:8920`, or your own certificate in Settings) and use the browser's *Install* / *Add to Home screen*. On TV browsers, arrow keys + Enter navigate, Backspace goes back.
 
 ## Remote access
-Aurora is meant for your LAN. To reach it from outside, prefer a private tunnel (Tailscale/WireGuard) or put a reverse proxy with a real certificate in front of it, and set the certificate paths in Settings. Do not simply forward port 2026.
+**Away from home:** in Admin → Phone & remote, tick “Let me reach Aurora from the internet”. Aurora asks your router (UPnP) to forward the HTTPS port and shows the address to open on your phone. It needs a router with UPnP on and an internet connection with its own public address (not carrier-grade NAT); the page tells you when either is missing.
+
+Without that option, Aurora is meant for your LAN. To reach it from outside another way, prefer a private tunnel (Tailscale/WireGuard) or put a reverse proxy with a real certificate in front of it, and set the certificate paths in Settings. Do not simply forward port 2026.
 
 ## Run
 ```
