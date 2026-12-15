@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"io/fs"
 	"log"
+	"os"
 	"os/exec"
 	"path/filepath"
 	"strconv"
@@ -27,8 +28,69 @@ func (s *Scanner) Scan(ctx context.Context, libID int64) (added, removed int, er
 	if err = s.DB.QueryRow(`SELECT path, kind FROM libraries WHERE id=?`, libID).Scan(&root, &kind); err != nil {
 		return
 	}
+	roots := []string{}
+	if rows, e := s.DB.Query(`SELECT path FROM library_paths WHERE library_id=? ORDER BY rowid`, libID); e == nil {
+		for rows.Next() {
+			var p string
+			rows.Scan(&p)
+			roots = append(roots, p)
+		}
+		rows.Close()
+	}
+	if len(roots) == 0 {
+		roots = []string{root}
+	}
 	seen := map[string]bool{}
-	err = filepath.WalkDir(root, func(p string, d fs.DirEntry, werr error) error {
+	// A folder that cannot be read right now (an unplugged drive, a network share that is asleep)
+	// keeps its films and their watch history; only files missing from a readable folder are removed.
+	var offline []string
+	for _, root := range roots {
+		if _, e := os.ReadDir(root); e != nil {
+			offline = append(offline, root)
+			log.Printf("scan: folder %s cannot be read, keeping its items: %v", root, e)
+			continue
+		}
+		if err = s.walk(ctx, libID, kind, root, seen, &added); err != nil {
+			return
+		}
+	}
+	rows, qerr := s.DB.Query(`SELECT id,path FROM media WHERE library_id=?`, libID)
+	if qerr != nil {
+		return added, 0, qerr
+	}
+	var gone []int64
+	for rows.Next() {
+		var id int64
+		var p string
+		rows.Scan(&id, &p)
+		if !seen[p] && !under(p, offline) {
+			gone = append(gone, id)
+		}
+	}
+	rows.Close()
+	for _, id := range gone {
+		s.DB.Exec(`DELETE FROM media WHERE id=?`, id)
+		removed++
+	}
+	s.Match(ctx, libID, false)
+	return
+}
+
+// under reports whether file p lies inside one of the folders.
+func under(p string, folders []string) bool {
+	for _, f := range folders {
+		if rel, err := filepath.Rel(f, p); err == nil && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
+			return true
+		}
+	}
+	return false
+}
+
+// walk adds and updates the files of one folder.
+func (s *Scanner) walk(ctx context.Context, libID int64, kind, root string, seen map[string]bool, count *int) error {
+	added := 0
+	defer func() { *count += added }()
+	return filepath.WalkDir(root, func(p string, d fs.DirEntry, werr error) error {
 		if ctx.Err() != nil {
 			return ctx.Err()
 		}
@@ -79,29 +141,6 @@ func (s *Scanner) Scan(ctx context.Context, libID int64) (added, removed int, er
 		}
 		return nil
 	})
-	if err != nil {
-		return
-	}
-	rows, qerr := s.DB.Query(`SELECT id,path FROM media WHERE library_id=?`, libID)
-	if qerr != nil {
-		return added, 0, qerr
-	}
-	var gone []int64
-	for rows.Next() {
-		var id int64
-		var p string
-		rows.Scan(&id, &p)
-		if !seen[p] {
-			gone = append(gone, id)
-		}
-	}
-	rows.Close()
-	for _, id := range gone {
-		s.DB.Exec(`DELETE FROM media WHERE id=?`, id)
-		removed++
-	}
-	s.Match(ctx, libID, false)
-	return
 }
 
 // retryUnmatched is how long to wait before looking up again something TMDb did not know.

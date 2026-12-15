@@ -226,7 +226,7 @@ func (s *Server) taskDefs() []taskDef {
 			return "All libraries scanned", nil
 		}},
 		{"posters", "Refresh posters and descriptions", "Looks up artwork again for titles that have none.", 0, func(ctx context.Context) (string, error) {
-			rows, err := s.DB.Query(`SELECT id FROM libraries WHERE kind!='music'`)
+			rows, err := s.DB.Query(`SELECT id FROM libraries WHERE kind!='music' AND hidden=0`)
 			if err != nil {
 				return "", err
 			}

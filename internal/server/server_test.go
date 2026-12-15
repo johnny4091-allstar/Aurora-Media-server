@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"database/sql"
 	"encoding/json"
+	"fmt"
 	"github.com/johnny4091-allstar/aurora-media-server/internal/dlna"
 	"github.com/johnny4091-allstar/aurora-media-server/internal/meta"
 	"github.com/johnny4091-allstar/aurora-media-server/internal/remote"
@@ -11,6 +12,7 @@ import (
 	"net/http"
 	"net/http/cookiejar"
 	"net/http/httptest"
+	"net/url"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -994,5 +996,267 @@ func TestLiveTV(t *testing.T) {
 	e.do("GET", "/api/live/channels", nil, &list)
 	if list.Total != 0 {
 		t.Fatalf("channels left after removing the source: %+v", list)
+	}
+}
+
+func TestLibraryFolders(t *testing.T) {
+	e := setup(t)
+	e.do("POST", "/api/setup", map[string]string{"name": "admin", "password": "secret123"}, nil)
+	second, third := t.TempDir(), t.TempDir()
+	os.WriteFile(filepath.Join(e.lib, "One (2001).mkv"), []byte("x"), 0o644)
+	os.WriteFile(filepath.Join(second, "Two (2002).mkv"), []byte("x"), 0o644)
+	os.WriteFile(filepath.Join(third, "Three (2003).mkv"), []byte("x"), 0o644)
+	e.do("POST", "/api/libraries", map[string]string{"name": "Movies", "kind": "movie", "path": e.lib}, nil)
+	waitItems(e, 1)
+	var libs []struct {
+		ID    int64
+		Paths []string
+		Items int
+	}
+	e.do("GET", "/api/libraries", nil, &libs)
+	if len(libs) != 1 || len(libs[0].Paths) != 1 {
+		t.Fatalf("a new library should list its one folder: %+v", libs)
+	}
+	id := itoa(libs[0].ID)
+	if c := e.do("POST", "/api/libraries/"+id+"/paths", map[string]string{"path": second}, nil); c != 201 {
+		t.Fatalf("add folder: %d", c)
+	}
+	if c := e.do("POST", "/api/libraries/"+id+"/paths", map[string]string{"path": second}, nil); c != 400 {
+		t.Fatalf("the same folder was added twice: %d", c)
+	}
+	sub := filepath.Join(second, "sub")
+	os.Mkdir(sub, 0o755)
+	if c := e.do("POST", "/api/libraries/"+id+"/paths", map[string]string{"path": sub}, nil); c != 400 {
+		t.Fatalf("a folder inside an existing one was accepted: %d", c)
+	}
+	if c := e.do("POST", "/api/libraries/"+id+"/paths", map[string]string{"path": filepath.Join(second, "nope")}, nil); c != 400 {
+		t.Fatalf("a missing folder was accepted: %d", c)
+	}
+	e.do("POST", "/api/libraries/"+id+"/paths", map[string]string{"path": third}, nil)
+	items := waitItems(e, 3)
+	var two int64
+	for _, m := range items {
+		if m.Title == "Two" {
+			two = m.ID
+		}
+	}
+
+	// a folder that goes offline keeps its films (and so their watch history)
+	hidden := second + ".away"
+	if err := os.Rename(second, hidden); err != nil {
+		t.Fatal(err)
+	}
+	e.do("POST", "/api/libraries/"+id+"/scan", nil, nil)
+	time.Sleep(600 * time.Millisecond)
+	if got := waitItems(e, 3); len(got) != 3 {
+		t.Fatalf("an unreachable folder lost its films: %+v", got)
+	}
+	os.Rename(hidden, second)
+
+	// a file deleted from a reachable folder does go away
+	os.Remove(filepath.Join(third, "Three (2003).mkv"))
+	e.do("POST", "/api/libraries/"+id+"/scan", nil, nil)
+	waitItems(e, 2)
+
+	// removing a folder removes its films, and the last folder cannot be removed
+	if c := e.do("DELETE", "/api/libraries/"+id+"/paths?path="+url.QueryEscape(second), nil, nil); c != 200 {
+		t.Fatalf("remove folder: %d", c)
+	}
+	left := waitItems(e, 1)
+	if left[0].ID == two {
+		t.Fatal("the removed folder's film is still listed")
+	}
+	e.do("DELETE", "/api/libraries/"+id+"/paths?path="+url.QueryEscape(third), nil, nil)
+	if c := e.do("DELETE", "/api/libraries/"+id+"/paths?path="+url.QueryEscape(e.lib), nil, nil); c != 400 {
+		t.Fatalf("the last folder was removed: %d", c)
+	}
+}
+
+func TestDVR(t *testing.T) {
+	ff, _ := exec.LookPath("ffmpeg")
+	if ff == "" {
+		t.Skip("ffmpeg not installed")
+	}
+	e := setup(t)
+	e.do("POST", "/api/setup", map[string]string{"name": "admin", "password": "secret123"}, nil)
+	clip := filepath.Join(t.TempDir(), "clip.ts")
+	if out, err := exec.Command(ff, "-v", "error", "-f", "lavfi", "-i", "testsrc=size=320x180:rate=25", "-f", "lavfi", "-i", "sine=frequency=440", "-t", "6",
+		"-c:v", "libx264", "-preset", "ultrafast", "-g", "25", "-pix_fmt", "yuv420p", "-c:a", "mp2", "-f", "mpegts", clip).CombinedOutput(); err != nil {
+		t.Fatalf("making the test clip: %v %s", err, out)
+	}
+	data, _ := os.ReadFile(clip)
+	now := time.Now().UTC()
+	stamp := func(d time.Duration) string { return now.Add(d).Format("20060102150405 -0700") }
+	var src *httptest.Server
+	src = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/list.m3u":
+			io.WriteString(w, "#EXTM3U url-tvg=\""+src.URL+"/guide.xml\"\n#EXTINF:-1 tvg-id=\"one\",Channel One\n"+src.URL+"/one.ts\n")
+		case "/guide.xml":
+			io.WriteString(w, `<tv><programme start="`+stamp(-time.Hour)+`" stop="`+stamp(time.Hour)+`" channel="one"><title>On Now</title><desc>Live now.</desc></programme>
+			<programme start="`+stamp(time.Hour)+`" stop="`+stamp(2*time.Hour)+`" channel="one"><title>The Show</title></programme>
+			<programme start="`+stamp(5*time.Hour)+`" stop="`+stamp(6*time.Hour)+`" channel="one"><title>The Show</title></programme></tv>`)
+		case "/one.ts": // an endless channel, sent at about the speed it plays
+			w.Header().Set("Content-Type", "video/mp2t")
+			step := len(data) / 60
+			for {
+				for i := 0; i+step <= len(data); i += step {
+					if _, err := w.Write(data[i : i+step]); err != nil {
+						return
+					}
+					w.(http.Flusher).Flush()
+					select {
+					case <-r.Context().Done():
+						return
+					case <-time.After(100 * time.Millisecond):
+					}
+				}
+			}
+		}
+	}))
+	defer src.Close()
+	e.do("POST", "/api/live/sources", map[string]string{"kind": "m3u", "url": src.URL + "/list.m3u"}, nil)
+	type prog struct {
+		Title       string
+		Start, Stop int64
+		Rec         string
+		RecID       int64
+	}
+	var grid struct {
+		CanRecord bool
+		Channels  []struct {
+			ID       int64
+			Name     string
+			Programs []prog
+		}
+	}
+	for i := 0; ; i++ {
+		e.do("GET", "/api/live/guide?hours=8", nil, &grid)
+		if len(grid.Channels) == 1 && len(grid.Channels[0].Programs) == 3 {
+			break
+		}
+		if i > 50 {
+			t.Fatalf("guide grid: %+v", grid)
+		}
+		time.Sleep(100 * time.Millisecond)
+	}
+	ch, progs := grid.Channels[0].ID, grid.Channels[0].Programs
+	if !grid.CanRecord || progs[0].Title != "On Now" || progs[1].Title != "The Show" {
+		t.Fatalf("grid: %+v", grid)
+	}
+
+	// record every episode of a show: both showings are scheduled
+	if c := e.do("POST", "/api/live/recordings", map[string]any{"channelId": ch, "start": progs[1].Start, "stop": progs[1].Stop, "title": "The Show", "series": true}, nil); c != 201 {
+		t.Fatalf("schedule series: %d", c)
+	}
+	type rec struct {
+		ID, MediaID, Size int64
+		Title, Status     string
+		Series            bool
+	}
+	var list struct {
+		Recordings []rec
+		Rules      []struct{ ID int64 }
+	}
+	e.do("GET", "/api/live/recordings", nil, &list)
+	if len(list.Recordings) != 2 || len(list.Rules) != 1 || !list.Recordings[0].Series || list.Recordings[0].Status != "scheduled" {
+		t.Fatalf("series: %+v", list)
+	}
+	e.do("GET", "/api/live/guide?hours=8", nil, &grid)
+	if grid.Channels[0].Programs[1].Rec != "scheduled" || grid.Channels[0].Programs[0].Rec != "" {
+		t.Fatalf("the guide should mark what will be recorded: %+v", grid.Channels[0].Programs)
+	}
+	e.do("DELETE", "/api/live/rules/"+itoa(list.Rules[0].ID), nil, nil)
+	e.do("GET", "/api/live/recordings", nil, &list)
+	if len(list.Recordings) != 0 || len(list.Rules) != 0 {
+		t.Fatalf("removing the rule should cancel its episodes: %+v", list)
+	}
+	if c := e.do("POST", "/api/live/recordings", map[string]any{"channelId": ch, "start": now.Add(-3 * time.Hour).Unix(), "stop": now.Add(-2 * time.Hour).Unix(), "title": "Old"}, nil); c != 400 {
+		t.Fatalf("a programme that is over was accepted: %d", c)
+	}
+
+	// viewers cannot record unless the administrator allows it
+	e.do("POST", "/api/users", map[string]any{"name": "kid", "password": "secret123"}, nil)
+	jar, _ := cookiejar.New(nil)
+	kid := &http.Client{Jar: jar}
+	lr, _ := kid.Post(e.ts.URL+"/api/login", "application/json", strings.NewReader(`{"name":"kid","password":"secret123"}`))
+	lr.Body.Close()
+	body := fmt.Sprintf(`{"channelId":%d,"minutes":30,"title":"Kid"}`, ch)
+	if r, _ := kid.Post(e.ts.URL+"/api/live/recordings", "application/json", strings.NewReader(body)); r.StatusCode != 403 {
+		t.Fatalf("a viewer could record: %d", r.StatusCode)
+	}
+
+	// record what is on now, stop it early, and play the result
+	folder := t.TempDir()
+	if c := e.do("PUT", "/api/live/dvr", map[string]any{"folder": folder, "before": 0, "after": 0}, nil); c != 200 {
+		t.Fatalf("dvr settings: %d", c)
+	}
+	var made struct{ ID int64 }
+	if c := e.do("POST", "/api/live/recordings", map[string]any{"channelId": ch, "start": progs[0].Start, "stop": progs[0].Stop, "title": "On Now: Part 1/2", "desc": "Live now."}, &made); c != 201 {
+		t.Fatalf("record now: %d", c)
+	}
+	find := func() rec {
+		e.do("GET", "/api/live/recordings", nil, &list)
+		for _, x := range list.Recordings {
+			if x.ID == made.ID {
+				return x
+			}
+		}
+		t.Fatalf("recording %d is gone: %+v", made.ID, list)
+		return rec{}
+	}
+	for i := 0; ; i++ {
+		if x := find(); x.Status == "recording" && x.Size > 100000 {
+			break
+		} else if x.Status == "failed" || i > 150 {
+			t.Fatalf("the recording never got going: %+v", x)
+		}
+		time.Sleep(100 * time.Millisecond)
+	}
+	var stopped struct{ Result string }
+	e.do("DELETE", "/api/live/recordings/"+itoa(made.ID), nil, &stopped)
+	if stopped.Result != "stopped" {
+		t.Fatalf("stopping a running recording: %+v", stopped)
+	}
+	var done rec
+	for i := 0; ; i++ {
+		if done = find(); done.Status == "done" {
+			break
+		} else if i > 100 {
+			t.Fatalf("the stopped recording was not kept: %+v", done)
+		}
+		time.Sleep(100 * time.Millisecond)
+	}
+	files, _ := os.ReadDir(folder)
+	if len(files) != 1 || !strings.HasPrefix(files[0].Name(), "On Now Part 1 2 - ") || !strings.HasSuffix(files[0].Name(), "Channel One.ts") {
+		t.Fatalf("recording file: %v", files)
+	}
+	var m struct {
+		Kind, Title string
+		Duration    float64
+	}
+	if c := e.do("GET", "/api/media/"+itoa(done.MediaID), nil, &m); c != 200 || m.Kind != "recording" || m.Duration < 1 {
+		t.Fatalf("the recording is not playable as an item: %d %+v", c, m)
+	}
+	var play struct{ Mode, URL string }
+	if c := e.do("GET", "/api/media/"+itoa(done.MediaID)+"/play?vc=h264&ac=aac&ct=mp4", nil, &play); c != 200 || play.URL == "" {
+		t.Fatalf("play info: %d %+v", c, play)
+	}
+	// it stays out of the libraries and the film list
+	var libs []struct{ Name string }
+	e.do("GET", "/api/libraries", nil, &libs)
+	var movies []struct{ ID int64 }
+	e.do("GET", "/api/media?kind=movie", nil, &movies)
+	if len(libs) != 0 || len(movies) != 0 {
+		t.Fatalf("recordings leaked into the libraries: %+v %+v", libs, movies)
+	}
+	// deleting it removes the file too
+	e.do("DELETE", "/api/live/recordings/"+itoa(made.ID), nil, &stopped)
+	files, _ = os.ReadDir(folder)
+	if stopped.Result != "deleted" || len(files) != 0 {
+		t.Fatalf("delete: %+v, files left: %v", stopped, files)
+	}
+	if c := e.do("GET", "/api/media/"+itoa(done.MediaID), nil, nil); c != 404 {
+		t.Fatalf("the deleted recording is still an item: %d", c)
 	}
 }

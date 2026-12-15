@@ -28,6 +28,10 @@ func Open(dataDir string) (*sql.DB, error) {
 	if _, err := d.Exec(schema); err != nil {
 		return nil, err
 	}
+	// A library can have several folders; libraries made before that have just the one.
+	d.Exec("INSERT OR IGNORE INTO library_paths(library_id,path) SELECT id,path FROM libraries l WHERE NOT EXISTS(SELECT 1 FROM library_paths p WHERE p.library_id=l.id)")
+	// The hidden library holds finished live TV recordings; it is never scanned or listed.
+	d.Exec("ALTER TABLE libraries ADD COLUMN hidden INTEGER NOT NULL DEFAULT 0")
 	// Columns added after the first release; "duplicate column" on later starts is expected.
 	for _, col := range []string{
 		"match_at INTEGER NOT NULL DEFAULT 0", // when automatic matching last looked this item up
@@ -56,6 +60,8 @@ CREATE TABLE IF NOT EXISTS sessions(
   token TEXT PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, expires INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS libraries(
   id INTEGER PRIMARY KEY, name TEXT NOT NULL, kind TEXT NOT NULL CHECK(kind IN('movie','show','music')), path TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS library_paths(
+  library_id INTEGER NOT NULL REFERENCES libraries(id) ON DELETE CASCADE, path TEXT NOT NULL, PRIMARY KEY(library_id, path));
 CREATE TABLE IF NOT EXISTS media(
   id INTEGER PRIMARY KEY, library_id INTEGER NOT NULL REFERENCES libraries(id) ON DELETE CASCADE,
   path TEXT UNIQUE NOT NULL, kind TEXT NOT NULL, title TEXT NOT NULL, year INTEGER, show TEXT,

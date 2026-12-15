@@ -28,6 +28,10 @@ type Config struct {
 	DLNAUUID     string `json:"dlnaUuid"`
 	TLSCert      string `json:"tlsCert"`
 	TLSKey       string `json:"tlsKey"`
+	DVRFolder    string `json:"dvrFolder"`    // where live TV recordings go; empty = <data>/recordings
+	DVRAllUsers  bool   `json:"dvrAllUsers"`  // viewers may record too, not only administrators
+	DVRBefore    int    `json:"dvrBefore"`    // minutes to start early
+	DVRAfter     int    `json:"dvrAfter"`     // minutes to keep going after the end
 	RemoteAccess bool   `json:"remoteAccess"` // ask the router (UPnP) to forward the HTTPS port
 	Schema       int    `json:"schema"`       // settings format; bumped when a default is migrated
 	DataDir      string `json:"-"`

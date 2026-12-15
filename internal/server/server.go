@@ -52,6 +52,8 @@ type Server struct {
 	liveOnce    sync.Once
 	liveStreams *livetv.Streams
 	liveBusy    sync.Map // source id -> being refreshed
+	dvr         dvrState
+	dvrCtx      context.Context
 }
 
 type ctxKey int
@@ -86,6 +88,8 @@ func (s *Server) Handler() http.Handler {
 	adm("POST /api/libraries", s.addLibrary)
 	adm("DELETE /api/libraries/{id}", s.delLibrary)
 	adm("POST /api/libraries/{id}/scan", s.scanLibrary)
+	adm("POST /api/libraries/{id}/paths", s.addLibraryPath)
+	adm("DELETE /api/libraries/{id}/paths", s.delLibraryPath)
 	adm("GET /api/fs", s.browseFS)
 
 	usr("GET /api/media", s.listMedia)
@@ -136,6 +140,13 @@ func (s *Server) Handler() http.Handler {
 	usr("DELETE /api/live/channels/{id}/fav", s.setLiveFav)
 	usr("GET /api/live/channels/{id}/hls/{file}", s.liveHLS)
 	usr("POST /api/live/channels/{id}/stop", s.liveStop)
+	usr("GET /api/live/guide", s.liveGrid)
+	usr("GET /api/live/recordings", s.listRecordings)
+	usr("POST /api/live/recordings", s.addRecording)
+	usr("DELETE /api/live/recordings/{id}", s.delRecording)
+	usr("DELETE /api/live/rules/{id}", s.delRule)
+	adm("GET /api/live/dvr", s.getDVR)
+	adm("PUT /api/live/dvr", s.putDVR)
 	adm("GET /api/live/sources", s.listLiveSources)
 	adm("POST /api/live/sources", s.addLiveSource)
 	adm("DELETE /api/live/sources/{id}", s.delLiveSource)
@@ -179,6 +190,8 @@ func (s *Server) Handler() http.Handler {
 // StartBackground launches the periodic rescan and (optional) auto-update loops.
 func (s *Server) StartBackground(ctx context.Context) {
 	go s.runTasks(ctx)
+	s.dvrCtx = ctx
+	s.dvrInit() // recordings scheduled before a restart still start on time
 	go func() {
 		// Shortly after every start (including right after an update): pick up new files and
 		// fill in any missing posters without waiting for the first timed rescan.
@@ -227,7 +240,7 @@ func (s *Server) StartBackground(ctx context.Context) {
 }
 
 func (s *Server) scanAll() {
-	rows, err := s.DB.Query(`SELECT id FROM libraries`)
+	rows, err := s.DB.Query(`SELECT id FROM libraries WHERE hidden=0`)
 	if err != nil {
 		return
 	}
