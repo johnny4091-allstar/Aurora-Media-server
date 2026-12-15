@@ -194,7 +194,7 @@ async function route() {
   } catch (e) { if (id === navId) app.innerHTML = empty('⚠️', esc(e.message), '<p><button onclick="route()">Retry</button></p>'); }
 }
 let afterRender = () => { };
-window.addEventListener('hashchange', () => me && route());
+window.addEventListener('hashchange', () => { if (P.id && !P.casting) closePlayer(); closeLive(); if (me) route(); });   // Back closes the player
 
 /* ---------- pages ---------- */
 async function pageHome() {
@@ -557,11 +557,15 @@ video.onerror = () => { if (P.info?.direct && !P.tc && P.id) { toast('This brows
 ['playing', 'canplay', 'seeked'].forEach(ev => video.addEventListener(ev, () => $('#spin').hidden = true));
 video.addEventListener('pause', () => { if (!P.casting && !video.ended) saveNow(); });
 video.addEventListener('ended', onEnded);
-setInterval(() => { if (P.id && !$('#player').hidden && !cur().paused) saveNow(); }, 10000);
+setInterval(() => { if (P.id && !$('#player').hidden) saveNow(); }, 10000);   // also while paused, so the dashboard knows the player is still open
 document.addEventListener('visibilitychange', () => document.hidden && saveNow());
+window.addEventListener('pagehide', () => { leaving = true; saveNow(false, true); audioPing(true); leaving = false; });   // tab closed or page left: playback is over
 
+let leaving = false;
 function saveNow(done, stopped) {
-  if (!P.id || !P.m) return; const c = cur(), post = (what, body) => fetch(`/api/media/${P.id}/${what}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, keepalive: true, body: JSON.stringify(body) }).catch(() => { });
+  if (!P.id || !P.m) return; const c = cur(), url = what => `/api/media/${P.id}/${what}`;
+  // While the page is going away only a beacon is sure to be delivered.
+  const post = (what, body) => leaving && navigator.sendBeacon ? navigator.sendBeacon(url(what), new Blob([JSON.stringify(body)], { type: 'application/json' })) : fetch(url(what), { method: 'POST', headers: { 'Content-Type': 'application/json' }, keepalive: true, body: JSON.stringify(body) }).catch(() => { });
   if (!P.ready || (!done && c.t < 3)) { if (stopped) post('ping', { position: c.t, duration: c.d, stopped: true }); return; }   // too early to save a position, but tell the dashboard
   post('progress', { position: c.t, duration: c.d, watched: done || undefined, paused: c.paused || undefined, stopped: stopped || undefined });
 }
@@ -641,7 +645,7 @@ function loadTrack() {
 }
 const nextTrack = () => { if (A.i + 1 < A.q.length) { A.i++; loadTrack(); } else stopAudio(true); };
 const prevTrack = () => { if (audio.currentTime > 4) audio.currentTime = 0; else if (A.i > 0) { A.i--; loadTrack(); } };
-function audioPing(stopped) { const t = A.q[A.i]; if (!t) return; fetch(`/api/media/${t.id}/ping`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, keepalive: true, body: JSON.stringify({ position: audio.currentTime || 0, duration: t.duration || audio.duration || 0, paused: audio.paused, stopped: !!stopped }) }).catch(() => { }); }
+function audioPing(stopped) { const t = A.q[A.i]; if (!t) return; if (leaving && navigator.sendBeacon) return navigator.sendBeacon(`/api/media/${t.id}/ping`, new Blob([JSON.stringify({ stopped: true })], { type: 'application/json' })); fetch(`/api/media/${t.id}/ping`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, keepalive: true, body: JSON.stringify({ position: audio.currentTime || 0, duration: t.duration || audio.duration || 0, paused: audio.paused, stopped: !!stopped }) }).catch(() => { }); }
 setInterval(() => { if (A.q[A.i] && !audio.paused) audioPing(); }, 15000);
 function stopAudio(hide) { audio.pause(); if (hide) { audioPing(true); if (A.hls) { A.hls.destroy(); A.hls = null; } audio.removeAttribute('src'); $('#audiobar').hidden = true; A.q = []; A.i = -1; } }
 $('#appp').onclick = () => audio.paused ? audio.play() : audio.pause(); $('#anext').onclick = nextTrack; $('#aprev').onclick = prevTrack; $('#aclose').onclick = () => stopAudio(true);
