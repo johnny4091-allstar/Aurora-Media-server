@@ -11,6 +11,8 @@ OutputDir=..\dist
 OutputBaseFilename=AuroraSetup
 Compression=lzma2
 DisableProgramGroupPage=yes
+SetupIconFile=aurora.ico
+UninstallDisplayIcon={app}\aurora.exe
 [Files]
 Source: "..\dist\aurora-windows-amd64.exe"; DestDir: "{app}"; DestName: "aurora.exe"; Flags: ignoreversion
 ; ffmpeg + ffprobe (and their DLLs): Aurora looks for them next to aurora.exe.

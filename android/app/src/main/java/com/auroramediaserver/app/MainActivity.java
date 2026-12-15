@@ -126,6 +126,9 @@ public class MainActivity extends Activity {
         // "Play this item" from a launcher shortcut or another app: am start ... --el play <id>
         final long play = intent == null ? 0 : intent.getLongExtra("play", 0);
         if (play > 0 && state == CONNECTED) web.evaluateJavascript("play(" + play + ")", null);
+        // "Watch this channel": am start ... --el live <channel id>
+        final long live = intent == null ? 0 : intent.getLongExtra("live", 0);
+        if (live > 0 && state == CONNECTED) web.evaluateJavascript("playLive(" + live + ")", null);
     }
 
     // ---- connect screen ----
@@ -327,6 +330,18 @@ public class MainActivity extends Activity {
                 try {
                     startActivity(new Intent(MainActivity.this, PlayerActivity.class)
                             .putExtra("base", base).putExtra("id", Long.parseLong(id)).putExtra("start", start));
+                } catch (NumberFormatException ignored) {
+                }
+            });
+        }
+
+        /** Live TV channels play in the built-in player too. query is the channel filter in use, for channel up/down. */
+        @JavascriptInterface
+        public void live(final String id, final String query) {
+            runOnUiThread(() -> {
+                try {
+                    startActivity(new Intent(MainActivity.this, LiveActivity.class)
+                            .putExtra("base", base).putExtra("id", Long.parseLong(id)).putExtra("query", query == null ? "" : query));
                 } catch (NumberFormatException ignored) {
                 }
             });

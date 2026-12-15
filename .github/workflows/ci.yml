@@ -160,6 +160,10 @@ jobs:
           curl -sf -b ck -H 'Content-Type: application/json' -d "{\"name\":\"Movies\",\"kind\":\"movie\",\"path\":\"$RUNNER_TEMP/movies\"}" http://localhost:2026/api/libraries
           for i in $(seq 1 30); do [ "$(curl -sf -b ck 'http://localhost:2026/api/media?limit=10' | grep -o '"id"' | wc -l)" -ge 2 ] && break; sleep 1; done
           curl -sf -b ck 'http://localhost:2026/api/media?limit=10' | grep -o '"title":"[^"]*"'
+          # Live TV: a stand-in provider with two channels, and one short recording to play back.
+          nohup python3 android/ci/live_provider.py 9922 > "$RUNNER_TEMP/provider.log" 2>&1 &
+          for i in $(seq 1 20); do curl -sf http://127.0.0.1:9922/list.m3u > /dev/null && break; sleep 1; done
+          python3 android/ci/live_setup.py http://localhost:2026 http://127.0.0.1:9922
       - name: Enable KVM for the emulator
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules

@@ -53,4 +53,29 @@ public class LogicTest {
     public void playerTellsTheServerWhatItCanPlay() {
         assertEquals("a,b", PlayerActivity.join(new java.util.LinkedHashSet<>(java.util.Arrays.asList("a", "b"))));
     }
+
+    @Test
+    public void channelUpAndDown() {
+        long[] ids = {7, 3, 9};
+        assertEquals(1, LiveActivity.stepIndex(ids, 7, 1));
+        assertEquals(0, LiveActivity.stepIndex(ids, 9, 1));    // wraps round at the end
+        assertEquals(2, LiveActivity.stepIndex(ids, 7, -1));   // and at the start
+        assertEquals(0, LiveActivity.stepIndex(ids, 42, 1));   // a channel opened from the guide, outside the list
+        assertEquals(2, LiveActivity.stepIndex(ids, 42, -1));
+        assertEquals(-1, LiveActivity.stepIndex(new long[]{7}, 7, 1));
+        assertEquals(-1, LiveActivity.stepIndex(new long[0], 7, 1));
+    }
+
+    @Test
+    public void recordChoices() {
+        java.util.List<String[]> withGuide = LiveActivity.recordChoices("Evening News", 2000, 1000, "8:00 PM");
+        assertEquals(5, withGuide.size());
+        assertEquals("prog", withGuide.get(0)[1]);
+        assertEquals("Evening News (until 8:00 PM)", withGuide.get(0)[0]);
+        assertEquals("30", withGuide.get(1)[1]);
+        // no guide, or a programme that is about to end: only lengths of time
+        assertEquals(4, LiveActivity.recordChoices("", 0, 1000, "").size());
+        assertEquals(4, LiveActivity.recordChoices("Evening News", 1010, 1000, "8:00 PM").size());
+        assertEquals("180", LiveActivity.recordChoices("", 0, 1000, "").get(3)[1]);
+    }
 }
