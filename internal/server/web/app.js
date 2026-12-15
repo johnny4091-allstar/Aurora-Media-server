@@ -185,6 +185,8 @@ async function route() {
     else if ((m = h.match(/^\/album\/(.*?)\/(.*)$/))) html = await pageAlbum(m[1], m[2]);
     else if (h === '/mylist') html = await pageMyList();
     else if (h === '/live') html = await pageLive();
+    else if (h === '/live/guide') html = await pageGuide();
+    else if (h === '/live/recordings') html = await pageRecordings();
     else if ((m = h.match(/^\/search\/(.+)$/))) html = await pageSearch(m[1]);
     else if ((m = h.match(/^\/admin(?:\/(\w+))?(?:\/\w+)?$/))) html = await pageAdmin(m[1] || (me.admin ? 'overview' : 'home'), id);
     else html = empty('🧭', 'Page not found');
@@ -194,7 +196,7 @@ async function route() {
   } catch (e) { if (id === navId) app.innerHTML = empty('⚠️', esc(e.message), '<p><button onclick="route()">Retry</button></p>'); }
 }
 let afterRender = () => { };
-window.addEventListener('hashchange', () => me && route());
+window.addEventListener('hashchange', () => { if (P.id && !P.casting) closePlayer(); closeLive(); if (me) route(); });   // Back closes the player
 
 /* ---------- pages ---------- */
 async function pageHome() {
@@ -557,11 +559,15 @@ video.onerror = () => { if (P.info?.direct && !P.tc && P.id) { toast('This brows
 ['playing', 'canplay', 'seeked'].forEach(ev => video.addEventListener(ev, () => $('#spin').hidden = true));
 video.addEventListener('pause', () => { if (!P.casting && !video.ended) saveNow(); });
 video.addEventListener('ended', onEnded);
-setInterval(() => { if (P.id && !$('#player').hidden && !cur().paused) saveNow(); }, 10000);
+setInterval(() => { if (P.id && !$('#player').hidden) saveNow(); }, 10000);   // also while paused, so the dashboard knows the player is still open
 document.addEventListener('visibilitychange', () => document.hidden && saveNow());
+window.addEventListener('pagehide', () => { leaving = true; saveNow(false, true); audioPing(true); leaving = false; });   // tab closed or page left: playback is over
 
+let leaving = false;
 function saveNow(done, stopped) {
-  if (!P.id || !P.m) return; const c = cur(), post = (what, body) => fetch(`/api/media/${P.id}/${what}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, keepalive: true, body: JSON.stringify(body) }).catch(() => { });
+  if (!P.id || !P.m) return; const c = cur(), url = what => `/api/media/${P.id}/${what}`;
+  // While the page is going away only a beacon is sure to be delivered.
+  const post = (what, body) => leaving && navigator.sendBeacon ? navigator.sendBeacon(url(what), new Blob([JSON.stringify(body)], { type: 'application/json' })) : fetch(url(what), { method: 'POST', headers: { 'Content-Type': 'application/json' }, keepalive: true, body: JSON.stringify(body) }).catch(() => { });
   if (!P.ready || (!done && c.t < 3)) { if (stopped) post('ping', { position: c.t, duration: c.d, stopped: true }); return; }   // too early to save a position, but tell the dashboard
   post('progress', { position: c.t, duration: c.d, watched: done || undefined, paused: c.paused || undefined, stopped: stopped || undefined });
 }
@@ -641,7 +647,7 @@ function loadTrack() {
 }
 const nextTrack = () => { if (A.i + 1 < A.q.length) { A.i++; loadTrack(); } else stopAudio(true); };
 const prevTrack = () => { if (audio.currentTime > 4) audio.currentTime = 0; else if (A.i > 0) { A.i--; loadTrack(); } };
-function audioPing(stopped) { const t = A.q[A.i]; if (!t) return; fetch(`/api/media/${t.id}/ping`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, keepalive: true, body: JSON.stringify({ position: audio.currentTime || 0, duration: t.duration || audio.duration || 0, paused: audio.paused, stopped: !!stopped }) }).catch(() => { }); }
+function audioPing(stopped) { const t = A.q[A.i]; if (!t) return; if (leaving && navigator.sendBeacon) return navigator.sendBeacon(`/api/media/${t.id}/ping`, new Blob([JSON.stringify({ stopped: true })], { type: 'application/json' })); fetch(`/api/media/${t.id}/ping`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, keepalive: true, body: JSON.stringify({ position: audio.currentTime || 0, duration: t.duration || audio.duration || 0, paused: audio.paused, stopped: !!stopped }) }).catch(() => { }); }
 setInterval(() => { if (A.q[A.i] && !audio.paused) audioPing(); }, 15000);
 function stopAudio(hide) { audio.pause(); if (hide) { audioPing(true); if (A.hls) { A.hls.destroy(); A.hls = null; } audio.removeAttribute('src'); $('#audiobar').hidden = true; A.q = []; A.i = -1; } }
 $('#appp').onclick = () => audio.paused ? audio.play() : audio.pause(); $('#anext').onclick = nextTrack; $('#aprev').onclick = prevTrack; $('#aclose').onclick = () => stopAudio(true);
@@ -696,12 +702,12 @@ function paintChannels() {
 async function pageLive() {
   document.title = 'Live TV · Aurora';
   const info = await api('/live/groups'); liveInfo = info;
-  if (!info.total) { afterRender = () => { }; return empty('📺', 'No live TV channels yet.', me.admin ? '<p class="mut">Add an M3U playlist, an Xtream account or an HDHomeRun tuner.</p><p><a href="#/admin/livetv"><button>Add a live TV source</button></a></p>' : '<p>Ask your admin to add a live TV source.</p>'); }
+  if (!info.total) { afterRender = () => { }; return noLive(); }
   if (LV.group !== null && !info.groups.some(g => g.name === LV.group)) LV.group = null;
   await loadChannels();
   afterRender = () => {
     paintChannels(); let t;
-    $('#lgroup').onchange = async e => { const v = e.target.value; LV.fav = v === '\u0001fav'; LV.group = v === '\u0001all' || LV.fav ? null : v; await loadChannels(); paintChannels(); };
+    $('#lgroup').onchange = async e => { pickGroup(e.target.value); await loadChannels(); paintChannels(); };
     $('#lq').oninput = e => { clearTimeout(t); t = setTimeout(async () => { LV.q = e.target.value.trim(); await loadChannels(); paintChannels(); }, 250); };
     $('#lmore').onclick = async () => { await loadChannels(true); paintChannels(); };
     $('#lgrid').onclick = async e => {
@@ -711,10 +717,7 @@ async function pageLive() {
     };
     clearInterval(LV.timer); LV.timer = setInterval(async () => { if (!$('#lgrid')) return clearInterval(LV.timer); if (document.hidden || LV.ch) return; const n = LV.list.length; try { const p = new URLSearchParams({ limit: Math.min(200, Math.max(60, n)), offset: 0 }); if (LV.fav) p.set('fav', '1'); else if (LV.group !== null) p.set('group', LV.group); if (LV.q) p.set('q', LV.q); const r = await api('/live/channels?' + p); if (n <= 200) { LV.list = r.channels; LV.total = r.total; paintChannels(); } } catch { } }, 60000);
   };
-  const sel = LV.fav ? '\u0001fav' : LV.group === null ? '\u0001all' : LV.group;
-  return `<div class="livehead"><h1>Live TV</h1><span class="mut" id="lcount"></span></div>
-    <div class="frow livebar"><select id="lgroup" aria-label="Channel group"><option value="\u0001all" ${sel === '\u0001all' ? 'selected' : ''}>All channels (${info.total.toLocaleString()})</option><option value="\u0001fav" ${sel === '\u0001fav' ? 'selected' : ''}>★ Favourites (${info.favourites})</option>
-    ${info.groups.length > 1 || info.groups[0]?.name ? `<optgroup label="Groups">${info.groups.map(g => `<option value="${esc(g.name)}" ${sel === g.name ? 'selected' : ''}>${esc(g.name || 'No group')} (${g.count})</option>`).join('')}</optgroup>` : ''}</select>
+  return liveTabs('') + `<div class="frow livebar">${groupSelect(info)}
     <input id="lq" type="text" placeholder="Find a channel" value="${esc(LV.q)}" aria-label="Find a channel"></div>
     <div class="changrid" id="lgrid"></div><p style="text-align:center"><button class="ghost" id="lmore" hidden>Show more channels</button></p>`;
 }
@@ -723,11 +726,12 @@ function liveEl() {
   el = document.createElement('div'); el.id = 'livep'; el.hidden = true;
   el.innerHTML = `<video id="lvideo" playsinline></video><div id="lspin"></div><div id="lmsg" hidden></div>
     <div id="lui"><div class="ptop"><button class="ib" id="lclose" title="Close (Esc)">${ic('back')}</button><div class="clogo sm" id="llogo"></div><div class="ltitle"><b id="lname"></b><span id="lnow"></span></div><span class="livebadge">LIVE</span></div>
-    <div class="lbot"><button class="ib" id="lprev" title="Previous channel (↑)">${ic('left')}</button><button class="ib" id="lnext" title="Next channel (↓)">${ic('right')}</button><span class="sp" style="flex:1"></span>
+    <div id="lrecmenu" hidden></div><div class="lbot"><button class="ib" id="lprev" title="Previous channel (↑)">${ic('left')}</button><button class="ib" id="lnext" title="Next channel (↓)">${ic('right')}</button><button class="ib" id="lrec" title="Record" aria-label="Record" hidden><i></i></button><span class="sp" style="flex:1"></span>
     <button class="ib" id="lmute" title="Mute (M)">${ic('vol')}</button><input id="lvol" type="range" min="0" max="1" step="0.05" aria-label="Volume"><button class="ib" id="lfs" title="Full screen (F)">${ic('fs')}</button></div></div>`;
   document.body.append(el);
-  const v = $('#lvideo'), wakeL = () => { el.classList.remove('idle'); clearTimeout(LV.idle); LV.idle = setTimeout(() => { if (!v.paused && $('#lmsg').hidden) el.classList.add('idle'); }, 3500); };
+  const v = $('#lvideo'), wakeL = () => { el.classList.remove('idle'); clearTimeout(LV.idle); LV.idle = setTimeout(() => { if (!v.paused && $('#lmsg').hidden && $('#lrecmenu').hidden) el.classList.add('idle'); }, 3500); };
   ['mousemove', 'touchstart', 'keydown', 'click'].forEach(ev => el.addEventListener(ev, wakeL));
+  $('#lrec').onclick = liveRecMenu; $('#lrecmenu').onclick = e => { const b = e.target.closest('[data-rs]'); if (b) liveRecPick(b.dataset.rs); };
   $('#lclose').onclick = closeLive; $('#lprev').onclick = () => stepLive(-1); $('#lnext').onclick = () => stepLive(1);
   $('#lfs').onclick = () => document.fullscreenElement ? document.exitFullscreen() : el.requestFullscreen?.();
   const vol = x => { v.volume = x; v.muted = x === 0; store.set('vol', x); $('#lvol').value = x; $('#lmute').innerHTML = ic(x ? 'vol' : 'mute'); };
@@ -751,7 +755,7 @@ async function playLive(id) {
   LV.ch = c; el.hidden = false; document.body.classList.add('noscroll'); $('#lmsg').hidden = true; $('#lspin').hidden = false;
   $('#lname').textContent = (c.number ? c.number + '  ' : '') + c.name; $('#lnow').textContent = c.now ? `${c.now.title} · until ${hhmm(c.now.stop)}` : (c.group || '');
   $('#llogo').innerHTML = chanLogo(c); $('#llogo').style.background = gradient(c.name);
-  document.title = '▶ ' + c.name; LV.vol(store.get('vol', 1));
+  document.title = '▶ ' + c.name; LV.vol(store.get('vol', 1)); LV.rec = null; $('#lrec').hidden = true; $('#lrecmenu').hidden = true; liveRecState();
   const url = `/api/live/channels/${id}/hls/index.m3u8`;
   if (window.Hls && Hls.isSupported()) {
     const h = LV.hls = new Hls({ manifestLoadingTimeOut: 50000, manifestLoadingMaxRetry: 0, levelLoadingTimeOut: 20000, liveSyncDurationCount: 3, maxBufferLength: 20 });
@@ -776,15 +780,159 @@ function closeLive() {
   if (document.fullscreenElement) document.exitFullscreen();
   $('#livep').hidden = true; document.body.classList.remove('noscroll'); document.title = 'Live TV · Aurora';
   document.querySelector(`.chan[data-ch]`)?.focus?.({ preventScroll: true });
+  if (location.hash === '#/live/guide' && $('#ggrid')) loadGuide(false, true).then(paintGuide).catch(() => { });
 }
-function stepLive(d) { if (!LV.ch || !LV.list.length) return; const i = LV.list.findIndex(x => x.id === LV.ch.id); const n = LV.list[(i + d + LV.list.length) % LV.list.length]; if (n && n.id !== LV.ch.id) playLive(n.id); }
+function stepLive(d) { if (!LV.ch || !LV.list.length) return; $('#lrecmenu').hidden = true; const i = LV.list.findIndex(x => x.id === LV.ch.id); const n = LV.list[(i + d + LV.list.length) % LV.list.length]; if (n && n.id !== LV.ch.id) playLive(n.id); }
 window.addEventListener('pagehide', leaveLive);
 document.addEventListener('keydown', e => {
   if (!LV.ch) return;
-  const k = e.key.toLowerCase(), acts = { escape: () => document.fullscreenElement ? document.exitFullscreen() : closeLive(), backspace: closeLive, browserback: closeLive, goback: closeLive, arrowup: () => stepLive(-1), arrowdown: () => stepLive(1), pageup: () => stepLive(-1), pagedown: () => stepLive(1), channelup: () => stepLive(1), channeldown: () => stepLive(-1), m: () => $('#lmute').click(), f: () => $('#lfs').click() };
+  const k = e.key.toLowerCase(), acts = { escape: () => !$('#lrecmenu').hidden ? ($('#lrecmenu').hidden = true) : document.fullscreenElement ? document.exitFullscreen() : closeLive(), backspace: closeLive, browserback: closeLive, goback: closeLive, arrowup: () => stepLive(-1), arrowdown: () => stepLive(1), pageup: () => stepLive(-1), pagedown: () => stepLive(1), channelup: () => stepLive(1), channeldown: () => stepLive(-1), m: () => $('#lmute').click(), f: () => $('#lfs').click() };
   if (/BUTTON|INPUT/.test(e.target.tagName) && (k === 'enter' || k === ' ')) return;
   if (acts[k]) { e.preventDefault(); e.stopImmediatePropagation(); acts[k](); }
 }, true);
+
+/* ---------- live TV: guide and recordings ---------- */
+const pill = (state, text) => `<span class="pill ${state}">${text}</span>`;
+const GD = { from: 0, hours: 6, rows: [], total: 0, start: 0, end: 0, can: false, lo: 0, hi: 0, timer: 0 };
+const liveTabs = cur => `<div class="livehead"><h1>Live TV</h1><div class="seg">${[['', 'Channels'], ['/guide', 'Guide'], ['/recordings', 'Recordings']].map(([p, t]) => `<a href="#/live${p}" class="${cur === p ? 'on' : ''}">${t}</a>`).join('')}</div><span class="mut" id="lcount"></span></div>`;
+const fsize = b => b >= 2 ** 30 ? (b / 2 ** 30).toFixed(1) + ' GB' : b >= 2 ** 20 ? Math.round(b / 2 ** 20) + ' MB' : Math.max(b ? 1 : 0, Math.round(b / 1024)) + ' KB';
+const dayName = t => { const d = new Date(t * 1000), n = new Date(), day = k => new Date(n.getFullYear(), n.getMonth(), n.getDate() + k).toDateString(); return d.toDateString() === day(0) ? 'Today' : d.toDateString() === day(1) ? 'Tomorrow' : d.toDateString() === day(-1) ? 'Yesterday' : d.toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' }); };
+const liveFilter = p => { if (LV.fav) p.set('fav', '1'); else if (LV.group !== null) p.set('group', LV.group); if (LV.q) p.set('q', LV.q); return p; };
+const groupSelect = info => { const sel = LV.fav ? '\u0001fav' : LV.group === null ? '\u0001all' : LV.group; return `<select id="lgroup" aria-label="Channel group"><option value="\u0001all" ${sel === '\u0001all' ? 'selected' : ''}>All channels (${info.total.toLocaleString()})</option><option value="\u0001fav" ${sel === '\u0001fav' ? 'selected' : ''}>★ Favourites (${info.favourites})</option>
+    ${info.groups.length > 1 || info.groups[0]?.name ? `<optgroup label="Groups">${info.groups.map(g => `<option value="${esc(g.name)}" ${sel === g.name ? 'selected' : ''}>${esc(g.name || 'No group')} (${g.count})</option>`).join('')}</optgroup>` : ''}</select>`; };
+const pickGroup = v => { LV.fav = v === '\u0001fav'; LV.group = v === '\u0001all' || LV.fav ? null : v; };
+const noLive = () => empty('📺', 'No live TV channels yet.', me.admin ? '<p class="mut">Add an M3U playlist, an Xtream account or an HDHomeRun tuner.</p><p><a href="#/admin/livetv"><button>Add a live TV source</button></a></p>' : '<p>Ask your admin to add a live TV source.</p>');
+
+async function loadGuide(more, keep) {
+  const p = liveFilter(new URLSearchParams({ limit: keep ? Math.min(200, Math.max(40, GD.rows.length)) : 40, offset: more ? GD.rows.length : 0, hours: GD.hours }));
+  if (GD.from) p.set('from', GD.from);
+  const r = await api('/live/guide?' + p);
+  GD.rows = more ? GD.rows.concat(r.channels) : r.channels;
+  Object.assign(GD, { total: r.total, start: r.from, end: r.to, can: r.canRecord, lo: r.guideFrom, hi: r.guideTo });
+}
+function paintGuide() {
+  const box = $('#ggrid'); if (!box) return;
+  const phone = innerWidth < 700, ppm = phone ? 4 : 6, chW = phone ? 92 : 216, W = (GD.end - GD.start) / 60 * ppm, now = Date.now() / 1000;
+  const x = t => Math.max(0, Math.min(W, (t - GD.start) / 60 * ppm));
+  let ticks = ''; for (let t = GD.start; t < GD.end; t += 1800) ticks += `<span style="width:${30 * ppm}px">${hhmm(t)}</span>`;
+  const rows = GD.rows.map((c, i) => {
+    const progs = c.programs.map((p, j) => {
+      const l = x(p.start), w = x(p.stop) - l; if (w < 4) return '';
+      const live = p.start <= now && p.stop > now, what = p.rec === 'recording' ? 'Recording now' : p.rec === 'scheduled' ? 'Will be recorded' : p.rec === 'done' ? 'Recorded' : '';
+      return `<button class="gp ${live ? 'live' : p.stop <= now ? 'past' : ''}" style="left:${l}px;width:${w - 3}px" data-gp="${i},${j}" title="${esc(p.title)} · ${hhmm(p.start)} – ${hhmm(p.stop)}${what ? ' · ' + what : ''}"><b>${p.rec ? `<i class="recdot ${p.rec}" aria-label="${what}"></i>` : ''}${esc(p.title)}</b><span>${hhmm(p.start)} – ${hhmm(p.stop)}</span></button>`;
+    }).join('');
+    return `<div class="grow"><button class="gch" data-gch="${c.id}" title="Watch ${esc(c.name)}"><div class="clogo sm" style="background:${gradient(c.name)}">${chanLogo(c)}</div><span>${c.number ? `<i>${esc(c.number)}</i>` : ''}${esc(c.name)}</span></button>
+      <div class="gline" style="width:${W}px">${progs || `<button class="gp none" style="left:0;width:${W - 3}px" data-gch="${c.id}"><b>No guide information</b><span>Press to watch this channel</span></button>`}</div></div>`;
+  }).join('');
+  box.style.setProperty('--chw', chW + 'px');
+  box.innerHTML = `<div class="grow ghead"><div class="gch gcorner">${dayName(GD.start)}</div><div class="gline gticks" style="width:${W}px">${ticks}</div></div>${rows || '<div class="quiet" style="padding:26px">No channels match.</div>'}${now >= GD.start && now < GD.end && rows ? `<i class="gnow" style="left:${chW + x(now)}px"></i>` : ''}`;
+  $('#gmore').hidden = GD.rows.length >= GD.total;
+  $('#lcount').textContent = `${dayName(GD.start)}, ${hhmm(GD.start)} – ${hhmm(GD.end)}`;
+  $('#gprev').disabled = !GD.lo || GD.start <= GD.lo; $('#gnext').disabled = !GD.hi || GD.end >= GD.hi;
+}
+async function recordProg(c, p, series) {
+  const r = await api('/live/recordings', 'POST', { channelId: c.id, start: p.start, stop: p.stop, title: p.title, desc: p.desc || '', series: !!series });
+  toast(series ? `Every episode of “${p.title}” on ${c.name} will be recorded` : p.start <= Date.now() / 1000 ? 'Recording started' : 'Recording scheduled');
+  return r;
+}
+function progModal(c, p) {
+  const now = Date.now() / 1000, live = p.start <= now && p.stop > now, over = p.stop <= now;
+  let acts = live ? `<button id="gwatch">Watch now</button>` : '';
+  if (p.rec === 'recording') acts += GD.can ? `<button class="danger" id="gstop">Stop recording</button>` : '';
+  else if (p.rec === 'scheduled') acts += GD.can ? `<button class="danger" id="gstop">Cancel recording</button>` : '';
+  else if (p.rec === 'done') acts += `<a href="#/live/recordings"><button class="ghost" data-close>See the recording</button></a>`;
+  else if (!over && GD.can) acts += `<button class="${live ? 'ghost' : ''}" id="grec">Record</button><button class="ghost" id="gser">Record every episode</button>`;
+  modal(`<h2>${esc(p.title)}</h2><p class="mut">${esc(c.name)} · ${dayName(p.start)}, ${hhmm(p.start)} – ${hhmm(p.stop)}${live ? ' · on now' : over ? ' · finished' : ''}</p>
+    ${p.rec ? `<p>${pill(p.rec === 'done' ? 'ok' : 'bad', p.rec === 'recording' ? 'Recording now' : p.rec === 'scheduled' ? 'Will be recorded' : 'Recorded')}</p>` : ''}${p.desc ? `<p>${esc(p.desc)}</p>` : ''}
+    <div class="frow">${acts}<button class="ghost" data-close>Close</button></div><p id="gmsg"></p>`);
+  const after = async () => { closeModal(); await loadGuide(false, true); paintGuide(); }, run = fn => async () => { try { await fn(); await after(); } catch (e) { const el = $('#gmsg'); el.className = 'err'; el.textContent = e.message; } };
+  if ($('#gwatch')) $('#gwatch').onclick = () => { closeModal(); playLive(c.id); };
+  if ($('#grec')) $('#grec').onclick = run(() => recordProg(c, p));
+  if ($('#gser')) $('#gser').onclick = run(() => recordProg(c, p, true));
+  if ($('#gstop')) $('#gstop').onclick = run(async () => { await api('/live/recordings/' + p.recId, 'DELETE'); toast(p.rec === 'recording' ? 'Recording stopped. What was recorded so far is kept.' : 'Recording cancelled'); });
+}
+async function pageGuide() {
+  document.title = 'TV Guide · Aurora';
+  const info = await api('/live/groups'); liveInfo = info;
+  if (!info.total) { afterRender = () => { }; return noLive(); }
+  if (LV.group !== null && !info.groups.some(g => g.name === LV.group)) LV.group = null;
+  await loadGuide();
+  afterRender = () => {
+    paintGuide(); let t;
+    const again = async () => { await loadGuide(); paintGuide(); $('#gwrap').scrollLeft = 0; };
+    $('#lgroup').onchange = e => { pickGroup(e.target.value); again(); };
+    $('#lq').oninput = e => { clearTimeout(t); t = setTimeout(() => { LV.q = e.target.value.trim(); again(); }, 250); };
+    $('#gmore').onclick = async () => { await loadGuide(true); paintGuide(); };
+    const half = GD.hours * 1800;
+    $('#gprev').onclick = () => { GD.from = Math.max(GD.start - half, Math.floor(GD.lo / 1800) * 1800); again(); };
+    $('#gnext').onclick = () => { GD.from = GD.start + half; again(); };
+    $('#gnowb').onclick = () => { GD.from = 0; again(); };
+    $('#ggrid').onclick = e => {
+      const g = e.target.closest('[data-gp]');
+      if (g) { const [i, j] = g.dataset.gp.split(',').map(Number), c = GD.rows[i]; return progModal(c, c.programs[j]); }
+      const ch = e.target.closest('[data-gch]'); if (ch) playLive(+ch.dataset.gch);
+    };
+    clearInterval(GD.timer); GD.timer = setInterval(async () => { if (!$('#ggrid')) return clearInterval(GD.timer); if (document.hidden || LV.ch || !$('#modal').hidden) return; try { const w = $('#gwrap'), l = w.scrollLeft, tp = w.scrollTop; await loadGuide(false, true); paintGuide(); w.scrollLeft = l; w.scrollTop = tp; } catch { } }, 60000);
+  };
+  return liveTabs('/guide') + `<div class="frow livebar">${groupSelect(info)}<input id="lq" type="text" placeholder="Find a channel" value="${esc(LV.q)}" aria-label="Find a channel">
+    <span class="sp"></span><button class="ghost sm" id="gprev">◀ Earlier</button><button class="ghost sm" id="gnowb">Now</button><button class="ghost sm" id="gnext">Later ▶</button></div>
+    <div class="gwrap" id="gwrap"><div class="ggrid" id="ggrid"></div></div><p style="text-align:center"><button class="ghost" id="gmore" hidden>Show more channels</button></p>
+    <p class="mut">Press a programme to watch or record it. <i class="recdot scheduled"></i> will be recorded &nbsp; <i class="recdot recording"></i> recording now &nbsp; <i class="recdot done"></i> recorded</p>`;
+}
+async function pageRecordings() {
+  document.title = 'Recordings · Aurora';
+  const nid = navId, r = await api('/live/recordings'), can = r.canRecord;
+  const of = (...s) => r.recordings.filter(x => s.includes(x.status));
+  const live = of('recording'), soon = of('scheduled').sort((a, b) => a.start - b.start), done = of('done', 'failed').sort((a, b) => b.start - a.start);
+  const row = x => {
+    const st = { recording: pill('bad', 'Recording now'), scheduled: '', done: x.watched ? pill('', 'Watched') : '', failed: pill('warn', 'Did not record') }[x.status];
+    let acts = '';
+    if (x.status === 'done' && x.mediaId) acts += `<button class="sm" data-rplay="${x.mediaId}">${x.position > 30 && !x.watched ? 'Resume' : 'Play'}</button>`;
+    if (can) acts += `<button class="${x.status === 'recording' ? 'danger' : 'ghost'} sm" data-rdel="${x.id}" data-st="${x.status}">${x.status === 'recording' ? 'Stop' : x.status === 'scheduled' ? 'Cancel' : 'Delete'}</button>`;
+    return `<div class="hrow"><div class="libic">${ic(x.status === 'scheduled' ? 'clock' : 'livetv', 24)}</div><div class="g"><b>${esc(x.title)} ${st}</b>
+      <span>${esc(x.channel)} · ${dayName(x.start)}, ${hhmm(x.start)} – ${hhmm(x.stop)}${x.size ? ' · ' + fsize(x.size) : ''}${x.series ? ' · part of a series' : ''}</span>
+      ${x.error ? `<span class="err">${esc(x.error)}</span>` : ''}</div><div class="libact">${acts}</div></div>`;
+  };
+  const sect = (title, list, none) => list.length || none ? `<h2 class="rech">${title}${list.length ? ` <span class="count">${list.length}</span>` : ''}</h2><div class="panel flush">${list.map(row).join('') || `<div class="quiet" style="padding:22px">${none}</div>`}</div>` : '';
+  afterRender = () => {
+    $$('[data-rplay]').forEach(b => b.onclick = () => play(+b.dataset.rplay));
+    $$('[data-rdel]').forEach(b => b.onclick = async () => {
+      const st = b.dataset.st;
+      if ((st === 'done' || st === 'failed') && !confirm(st === 'done' ? 'Delete this recording? The video file is removed from the disk.' : 'Remove this entry?')) return;
+      try { await api('/live/recordings/' + b.dataset.rdel, 'DELETE'); toast(st === 'recording' ? 'Recording stopped. What was recorded so far is kept.' : st === 'scheduled' ? 'Recording cancelled' : 'Deleted'); } catch (e) { toast(e.message, { type: 'error' }); }
+      route();
+    });
+    $$('[data-ruledel]').forEach(b => b.onclick = async () => { if (!confirm('Stop recording this series? Episodes already recorded are kept.')) return; try { await api('/live/rules/' + b.dataset.ruledel, 'DELETE'); toast('Series removed'); } catch (e) { toast(e.message, { type: 'error' }); } route(); });
+    if (live.length || soon.some(x => x.start - Date.now() / 1000 < 120)) setTimeout(() => { if (nid === navId && location.hash === '#/live/recordings' && !P.id && !LV.ch && $('#modal').hidden) route(); }, 10000);
+  };
+  const rules = r.rules.length ? `<h2 class="rech">Series</h2><div class="panel flush">${r.rules.map(x => `<div class="hrow"><div class="libic">${ic('tv', 24)}</div><div class="g"><b>${esc(x.title)}</b><span>Every episode on ${esc(x.channel)}</span></div>${can ? `<div class="libact"><button class="ghost sm" data-ruledel="${x.id}">Stop recording this series</button></div>` : ''}</div>`).join('')}</div>` : '';
+  const nothing = !r.recordings.length && !r.rules.length;
+  return liveTabs('/recordings') + (nothing ? empty('⏺', 'No recordings yet.', can ? '<p class="mut">Open the guide, choose a programme and press Record. You can also press the record button while watching a channel.</p><p><a href="#/live/guide"><button>Open the guide</button></a></p>' : '<p class="mut">Only an administrator can record on this server.</p>')
+    : sect('Recording now', live) + sect('Scheduled', soon) + rules + sect('Recorded', done, 'Nothing recorded yet.'));
+}
+async function liveRecState() {   // may this person record, and is this channel being recorded right now?
+  const b = $('#lrec'); if (!b || !LV.ch) return; const id = LV.ch.id;
+  try {
+    const r = await api('/live/recordings'), now = Date.now() / 1000; if (!LV.ch || LV.ch.id !== id) return;
+    LV.rec = r.recordings.find(x => x.channelId === id && x.id !== LV.stopped && (x.status === 'recording' || x.status === 'scheduled' && x.start <= now + 30)) || null;
+    b.hidden = !r.canRecord; b.classList.toggle('on', !!LV.rec); b.title = LV.rec ? 'Recording. Press to stop.' : 'Record';
+  } catch { b.hidden = true; }
+}
+function liveRecMenu() {
+  const m = $('#lrecmenu'), c = LV.ch, now = Date.now() / 1000; if (!m.hidden) return m.hidden = true;
+  const len = n => n < 60 ? n + ' minutes' : n === 60 ? '1 hour' : n / 60 + ' hours';
+  m.innerHTML = LV.rec ? `<b>Recording “${esc(LV.rec.title)}” until ${hhmm(LV.rec.stop)}</b><button class="danger" data-rs="stop">Stop recording</button>`
+    : `<b>Record this channel</b>${c.now && c.now.stop > now ? `<button data-rs="prog">${esc(c.now.title)} (until ${hhmm(c.now.stop)})</button>` : ''}${[30, 60, 120, 180].map(n => `<button class="ghost" data-rs="${n}">The next ${len(n)}</button>`).join('')}`;
+  m.hidden = false; m.querySelector('button').focus();
+}
+async function liveRecPick(k) {
+  const c = LV.ch; $('#lrecmenu').hidden = true; if (!c) return;
+  try {
+    if (k === 'stop') { await api('/live/recordings/' + LV.rec.id, 'DELETE'); LV.stopped = LV.rec.id; toast('Recording stopped. Find it under Recordings.'); }
+    else { await api('/live/recordings', 'POST', k === 'prog' ? { channelId: c.id, start: c.now.start, stop: c.now.stop, title: c.now.title, desc: c.now.desc || '' } : { channelId: c.id, minutes: +k, title: c.name }); toast('Recording started'); }
+  } catch (e) { toast(e.message, { type: 'error' }); }
+  await liveRecState();
+}
 
 /* ---------- admin ---------- */
 async function pageAdmin(tab, nid) {
@@ -825,7 +973,6 @@ async function pageAdmin(tab, nid) {
   const bytes = b => b >= 2 ** 30 ? (b / 2 ** 30).toFixed(1) + ' GB' : b >= 2 ** 20 ? (b / 2 ** 20).toFixed(1) + ' MB' : Math.max(b ? 1 : 0, Math.round(b / 1024)) + ' KB';
   const ini = n => n.trim().split(/\s+/).map(w => w[0]).join('').slice(0, 2).toUpperCase();
   const val = id => $(id).value, flash = (el, msg, cls = 'ok') => { el.className = cls; el.textContent = msg; };
-  const pill = (state, text) => `<span class="pill ${state}">${text}</span>`;
   const sw = (id, on, label) => `<label class="swrow"><input type="checkbox" class="sw" id="${id}" ${on ? 'checked' : ''}><span>${label}</span></label>`;
   const kindName = { movie: 'Movies', show: 'TV shows', music: 'Music' }, kindIcon = { movie: 'film', show: 'tv', music: 'music' };
 
@@ -894,11 +1041,19 @@ async function pageAdmin(tab, nid) {
       $('#addlib').onclick = async () => { try { await api('/libraries', 'POST', { name: val('#ln'), kind: val('#lk'), path: val('#lp') }); toast('Library added. Scanning…'); await boot(); location.hash = '/admin/libraries'; } catch (e) { flash($('#le'), e.message, 'err'); } };
       $$('[data-scan]').forEach(b => b.onclick = async () => { await api(`/libraries/${b.dataset.scan}/scan`, 'POST'); toast('Scan started'); setTimeout(route, 800); });
       $$('[data-rematch]').forEach(b => b.onclick = async () => { await api(`/libraries/${b.dataset.rematch}/scan?rematch=1`, 'POST'); toast('Looking up posters and descriptions again…'); setTimeout(route, 800); });
+      $$('[data-addpath]').forEach(b => b.onclick = () => {
+        modal(`<h2 style="margin-top:0">Add a folder to ${esc(b.dataset.name)}</h2><p class="mut">A library can hold several folders, for example one on each drive. Everything in them shows up together.</p>
+          <div class="frow"><input id="ap" type="text" placeholder="E:&#92;More Movies" style="flex:1"><button class="ghost" id="apbrowse">Browse…</button></div><div id="apbox"></div>
+          <div class="frow"><button id="apgo">Add folder</button><button class="ghost" data-close>Cancel</button><span id="apm" class="err"></span></div>`);
+        $('#apbrowse').onclick = () => browse(val('#ap'), '#ap', '#apbox'); $('#ap').focus();
+        $('#apgo').onclick = async () => { try { await api(`/libraries/${b.dataset.addpath}/paths`, 'POST', { path: val('#ap') }); closeModal(); toast('Folder added. Scanning…'); route(); } catch (e) { $('#apm').textContent = e.message; } };
+      });
+      $$('[data-delpath]').forEach(b => b.onclick = async () => { if (!confirm('Take this folder out of the library?  ' + b.dataset.path + '  Its titles leave Aurora, along with their watch history. The files stay on the disk.')) return; try { await api(`/libraries/${b.dataset.delpath}/paths?path=${enc(b.dataset.path)}`, 'DELETE'); toast('Folder taken out'); route(); } catch (e) { toast(e.message, { type: 'error' }); } });
       $$('[data-dellib]').forEach(b => b.onclick = async () => { if (confirm('Remove this library from Aurora? Your files stay on the disk.')) { await api('/libraries/' + b.dataset.dellib, 'DELETE'); boot(); } });
     };
-    return head + `<div class="libs">${ls.map(l => `<div class="panel lib"><div class="libic">${ic(kindIcon[l.kind] || 'folder', 26)}</div><div class="g"><b>${esc(l.name)}</b> ${l.scanning ? pill('warn', 'Scanning…') : pill('ok', 'Up to date')}<div class="mut">${kindName[l.kind] || esc(l.kind)} · ${l.items ?? 0} ${l.kind === 'music' ? 'songs' : l.kind === 'show' ? 'episodes' : 'films'}</div><code>${esc(l.path)}</code></div>
-      <div class="libact"><button class="ghost sm" data-scan="${l.id}" title="Look for new, changed and deleted files now">Scan for new files</button>${l.kind === 'music' ? '' : `<button class="ghost sm" data-rematch="${l.id}" title="Look up every poster and description again. Matches you fixed by hand are kept.">Refresh posters</button>`}<button class="danger sm" data-dellib="${l.id}">Remove</button></div></div>`).join('') || '<div class="panel"><p class="mut">No libraries yet. Add your first one below.</p></div>'}</div>
-    <div class="panel"><h2>Add a library</h2><p class="mut">Pick a folder on this PC. Aurora scans it now, and again whenever files change.</p>
+    return head + `<div class="libs">${ls.map(l => `<div class="panel lib"><div class="libic">${ic(kindIcon[l.kind] || 'folder', 26)}</div><div class="g"><b>${esc(l.name)}</b> ${l.scanning ? pill('warn', 'Scanning…') : pill('ok', 'Up to date')}<div class="mut">${kindName[l.kind] || esc(l.kind)} · ${l.items ?? 0} ${l.kind === 'music' ? 'songs' : l.kind === 'show' ? 'episodes' : 'films'}</div><div class="lpaths">${(l.paths?.length ? l.paths : [l.path]).map(f => `<span class="lpath"><code>${esc(f)}</code>${(l.paths || []).length > 1 ? `<button class="ib" data-delpath="${l.id}" data-path="${esc(f)}" title="Take this folder out of the library" aria-label="Take folder ${esc(f)} out of the library">${ic('close', 16)}</button>` : ''}</span>`).join('')}</div></div>
+      <div class="libact"><button class="ghost sm" data-addpath="${l.id}" data-name="${esc(l.name)}" title="Add another folder to this library, for example on a second drive">Add folder</button><button class="ghost sm" data-scan="${l.id}" title="Look for new, changed and deleted files now">Scan for new files</button>${l.kind === 'music' ? '' : `<button class="ghost sm" data-rematch="${l.id}" title="Look up every poster and description again. Matches you fixed by hand are kept.">Refresh posters</button>`}<button class="danger sm" data-dellib="${l.id}">Remove</button></div></div>`).join('') || '<div class="panel"><p class="mut">No libraries yet. Add your first one below.</p></div>'}</div>
+    <div class="panel"><h2>Add a library</h2><p class="mut">Pick a folder on this PC. Aurora scans it now, and again whenever files change. You can add more folders to the library afterwards.</p>
     <div class="frow"><label>What is in it?</label><select id="lk"><option value="movie">Movies</option><option value="show">TV shows</option><option value="music">Music</option></select></div>
     <div class="frow"><label>Folder</label><input id="lp" type="text" placeholder="D:\\Media\\Movies"><button class="ghost" id="browse">Browse…</button></div><div id="fsbox"></div>
     <div class="frow"><label>Name</label><input id="ln" type="text" placeholder="Movies"><span class="mut">Shown in the menu</span></div>
@@ -1182,7 +1337,7 @@ async function pageAdmin(tab, nid) {
   }
 
   if (tab === 'livetv') {
-    const list = await api('/live/sources');
+    const list = await api('/live/sources'), dv = await api('/live/dvr');
     const kinds = { m3u: 'M3U playlist', xtream: 'Xtream Codes account', hdhr: 'HDHomeRun tuner' }, kicon = { m3u: 'logs', xtream: 'key', hdhr: 'livetv' };
     if (list.some(x => x.busy)) setTimeout(() => { if (nid === navId && location.hash === '#/admin/livetv' && !val('#lu')) route(); }, 3000);
     afterRender = () => {
@@ -1198,6 +1353,8 @@ async function pageAdmin(tab, nid) {
         try { const t = await api('/live/discover'); if (!t.length) return flash($('#lfound'), 'No tuner answered. Type its address by hand: the HDHomeRun app shows it.', 'mut'); $('#lfound').className = ''; $('#lfound').innerHTML = t.map(x => `<button class="ghost sm" data-tuner="${esc(x.url)}" data-tn="${esc(x.name)}">Use ${esc(x.name)} (${esc(x.url.replace(/^https?:\/\//, ''))})</button>`).join(' '); $$('[data-tuner]').forEach(b => b.onclick = () => { $('#lu').value = b.dataset.tuner; if (!val('#lname2')) $('#lname2').value = b.dataset.tn; }); }
         catch (e) { flash($('#lfound'), e.message, 'err'); }
       };
+      $('#dvbrowse').onclick = () => browse(val('#dvf') || dv.folder, '#dvf', '#dvbox');
+      $('#dvsave').onclick = async () => { try { await api('/live/dvr', 'PUT', { folder: val('#dvf'), before: +val('#dvb'), after: +val('#dva'), allUsers: $('#dvall').checked }); toast('Saved'); flash($('#dvmsg'), '', ''); } catch (e) { flash($('#dvmsg'), e.message, 'err'); } };
       $$('[data-lref]').forEach(b => b.onclick = async () => { await api(`/live/sources/${b.dataset.lref}/refresh`, 'POST'); toast('Refreshing channels and guide…'); setTimeout(route, 600); });
       $$('[data-ldel]').forEach(b => b.onclick = async () => { if (confirm('Remove this source and all of its channels?')) { await api('/live/sources/' + b.dataset.ldel, 'DELETE'); boot(); } });
     };
@@ -1218,6 +1375,13 @@ async function pageAdmin(tab, nid) {
     <p class="mut" data-for="m3u">If the playlist names its own TV guide, Aurora uses it. Films and episodes inside a playlist are left out; this list is for live channels.</p>
     <p class="mut" data-for="xtream">The TV guide comes from the same account automatically.</p>
     <p class="mut" data-for="hdhr">HDHomeRun tuners do not publish a free TV guide. Channels work without one; add an XMLTV address above if you have one. Copy-protected channels are skipped.</p></div>
+    <div class="panel"><h2>Recordings</h2><p class="mut">Record programmes from the guide or while watching, then play them back from Live TV → Recordings. ${dv.count ? `${dv.count} recorded so far, using ${fsize(dv.size)}.` : ''}</p>
+    <div class="frow"><label>Save recordings in</label><input id="dvf" type="text" value="${esc(dv.custom ? dv.folder : '')}" placeholder="${esc(dv.folder)}" autocomplete="off" spellcheck="false"><button class="ghost" id="dvbrowse">Browse</button></div><div id="dvbox"></div>
+    <div class="frow"><label>Start early by</label><select id="dvb">${[...new Set([0, 1, 2, 3, 5, 10, dv.before])].sort((a, b) => a - b).map(n => `<option value="${n}" ${n === dv.before ? 'selected' : ''}>${n ? n + (n === 1 ? ' minute' : ' minutes') : 'Not at all'}</option>`).join('')}</select></div>
+    <div class="frow"><label>End late by</label><select id="dva">${[...new Set([0, 1, 2, 3, 5, 10, 15, 30, 60, dv.after])].sort((a, b) => a - b).map(n => `<option value="${n}" ${n === dv.after ? 'selected' : ''}>${n ? n + (n === 1 ? ' minute' : ' minutes') : 'Not at all'}</option>`).join('')}</select></div>
+    ${sw('dvall', dv.allUsers, 'Let everyone record, not only administrators')}
+    <div class="frow"><label></label><button id="dvsave">Save</button><span id="dvmsg"></span></div>
+    <p class="mut">A recording uses one connection to your provider or one tuner, the same as a person watching. Recordings are saved exactly as broadcast, about 1 to 4 GB per hour.</p></div>
     <p class="mut">Channel lists and guides refresh by themselves twice a day (see <a class="acc" href="#/admin/tasks">Scheduled tasks</a>). Everyone who can sign in can watch these channels.</p>` + foot;
   }
 
@@ -1246,11 +1410,11 @@ async function pageAdmin(tab, nid) {
   }
   return head + foot;
 }
-async function browse(p) {
-  const r = await api('/fs?path=' + enc(p || '')), box = $('#fsbox');
+async function browse(p, inp = '#lp', boxSel = '#fsbox') {
+  const r = await api('/fs?path=' + enc(p || '')), box = $(boxSel);
   box.innerHTML = `<div class="mut">${esc(r.path || 'Drives')}</div><div class="fs">${r.path ? `<div data-fs="${esc(r.parent)}">⬆ ..</div>` : ''}${r.dirs.map(d => `<div data-fs="${esc(d.path)}">📁 ${esc(d.name)}</div>`).join('')}</div><button class="ghost" id="pick">Use this folder</button>`;
-  $$('[data-fs]', box).forEach(d => d.onclick = () => browse(d.dataset.fs));
-  $('#pick').onclick = () => { $('#lp').value = r.path; box.innerHTML = ''; if (!$('#ln').value) $('#ln').value = r.path.split(/[\\/]/).filter(Boolean).pop() || ''; };
+  $$('[data-fs]', box).forEach(d => d.onclick = () => browse(d.dataset.fs, inp, boxSel));
+  $('#pick').onclick = () => { $(inp).value = r.path; box.innerHTML = ''; if (inp === '#lp' && !$('#ln').value) $('#ln').value = r.path.split(/[\\/]/).filter(Boolean).pop() || ''; };
 }
 boot();
 

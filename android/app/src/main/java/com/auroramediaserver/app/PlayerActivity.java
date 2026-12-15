@@ -162,7 +162,7 @@ public class PlayerActivity extends Activity {
         @Override
         public void run() {
             if (closed) return;
-            if (player.isPlaying()) save(false);
+            save(false);   // also while paused, so the server knows the player is still open
             ui.postDelayed(this, 10000);
         }
     };
@@ -380,8 +380,18 @@ public class PlayerActivity extends Activity {
     }
 
     @Override
+    protected void onPause() {
+        super.onPause();
+        if (isFinishing()) shutDown();   // Back was pressed: tell the server now, onStop can come seconds later
+    }
+
+    @Override
     protected void onStop() {
         super.onStop();
+        shutDown();
+    }
+
+    private void shutDown() {
         if (closed) return;
         save(false, true);
         closed = true;

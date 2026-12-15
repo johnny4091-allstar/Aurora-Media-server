@@ -169,6 +169,7 @@ type nowPlaying struct {
 type playing struct {
 	mu   sync.Mutex
 	list map[string]*nowPlaying
+	gone map[string]*nowPlaying // sessions dropped for going quiet; they come back if the player speaks again
 	once sync.Once
 }
 
@@ -249,9 +250,10 @@ func (s *Server) notePlay(r *http.Request, id int64, path, mode string, audioIdx
 	}
 	old := s.play.list[n.Key]
 	if old != nil && old.MediaID == id { // same item reopened (track change, seek): keep its progress
-		n.Position, n.Started, n.Paused = old.Position, old.Started, old.Paused
+		n.Position, n.Started = old.Position, old.Started
 	}
 	s.play.list[n.Key] = n
+	delete(s.play.gone, n.Key)
 	s.play.mu.Unlock()
 	if old == nil || old.MediaID != id {
 		s.logEvent("play", "info", u.Name, fmt.Sprintf("%s started playing %s on %s", u.Name, n.full, n.Device), n.App+" · "+n.IP)
@@ -264,6 +266,14 @@ func (s *Server) touchPlay(r *http.Request, id int64, pos, dur float64, paused, 
 	key := playKey(r)
 	s.play.mu.Lock()
 	n := s.play.list[key]
+	if n == nil && !ended {
+		// A player that was quiet for a while (a paused tab in the background) is watching again.
+		if g := s.play.gone[key]; g != nil && g.MediaID == id {
+			n = g
+			s.play.list[key] = g
+			delete(s.play.gone, key)
+		}
+	}
 	if n == nil || n.MediaID != id {
 		s.play.mu.Unlock()
 		return
@@ -289,25 +299,39 @@ func (s *Server) endEvent(n *nowPlaying) {
 	s.logEvent("stop", "info", n.User, fmt.Sprintf("%s has %s %s on %s", n.User, verb, n.full, n.Device), n.App+" · "+n.IP)
 }
 
-// reapPlaying drops sessions whose player went quiet (closed tab, lost connection).
+// reapPlaying drops sessions whose player went quiet (closed tab, lost connection, app swiped
+// away). Every player reports in at least once a minute, paused or not, so a short limit is safe.
 func (s *Server) reapPlaying() {
 	for range time.Tick(15 * time.Second) {
-		var gone []*nowPlaying
-		s.play.mu.Lock()
-		for k, n := range s.play.list {
-			limit := 75 * time.Second
-			if n.Paused {
-				limit = 20 * time.Minute
-			}
-			if time.Since(n.updated) > limit {
-				gone = append(gone, n)
-				delete(s.play.list, k)
-			}
+		s.reapOnce(time.Now())
+	}
+}
+
+func (s *Server) reapOnce(now time.Time) {
+	var gone []*nowPlaying
+	s.play.mu.Lock()
+	for k, n := range s.play.list {
+		limit := 75 * time.Second
+		if n.Paused {
+			limit = 150 * time.Second // background tabs may only report once a minute
 		}
-		s.play.mu.Unlock()
-		for _, n := range gone {
-			s.endEvent(n)
+		if now.Sub(n.updated) > limit {
+			gone = append(gone, n)
+			delete(s.play.list, k)
+			if s.play.gone == nil {
+				s.play.gone = map[string]*nowPlaying{}
+			}
+			s.play.gone[k] = n
 		}
+	}
+	for k, n := range s.play.gone {
+		if now.Sub(n.updated) > 12*time.Hour {
+			delete(s.play.gone, k)
+		}
+	}
+	s.play.mu.Unlock()
+	for _, n := range gone {
+		s.endEvent(n)
 	}
 }
 

@@ -313,3 +313,26 @@ label.hrow.pick{cursor:pointer}
 #lmsg{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);background:#12152aee;border:1px solid var(--line);border-radius:16px;padding:22px 26px;max-width:min(520px,90vw);display:flex;flex-direction:column;gap:10px;text-align:center;z-index:2}
 #lmsg span{color:#c5c9de;line-height:1.45;overflow-wrap:anywhere}#lmsg div{display:flex;gap:10px;justify-content:center;margin-top:6px;flex-wrap:wrap}
 @media(max-width:900px){.changrid{grid-template-columns:1fr}.livehead h1{font-size:24px}.livebar select,.livebar input{min-width:0;width:100%;max-width:none;flex:1 1 100%}.clogo{width:64px;height:48px}#lvol{display:none}}
+
+/* ---------- library folders ---------- */
+.lpaths{display:flex;flex-direction:column;gap:5px;margin-top:6px;align-items:flex-start}.lpath{display:inline-flex;align-items:center;gap:4px;max-width:100%}
+.lpath .ib{width:24px;height:24px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;color:var(--mut);flex:none}.lpath .ib:hover{background:#57202a;color:#ff8f9a}
+/* live TV: guide and recordings */
+.livehead{flex-wrap:wrap;align-items:center}.livehead .seg{margin:0}.livebar .sp{flex:1}
+.gwrap{overflow:auto;max-height:calc(100vh - 250px);min-height:260px;border:1px solid var(--line);border-radius:14px;background:var(--bg2);overscroll-behavior:contain}
+.ggrid{position:relative;width:max-content;min-width:100%;--chw:216px}
+.grow{display:flex;height:66px;border-bottom:1px solid #1d2238}
+.gch{position:sticky;left:0;z-index:2;width:var(--chw);flex:none;display:flex;align-items:center;gap:10px;padding:0 12px;background:var(--panel);border:0;border-right:1px solid var(--line);border-radius:0;text-align:left;font-weight:600;color:var(--fg);cursor:pointer}
+.gch:hover{background:var(--panel2)}.gch span{overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;font-size:14px;line-height:1.25}.gch span i{font-style:normal;color:var(--mut);margin-right:6px}
+.ghead{position:sticky;top:0;z-index:4;height:38px;background:var(--panel)}.ghead .gch{z-index:5;cursor:default;font-size:14px;color:var(--mut)}
+.gline{position:relative;flex:none;height:100%}.gticks{display:flex}.gticks span{flex:none;padding:9px 10px;font-size:13px;color:var(--mut);border-left:1px solid var(--line);font-variant-numeric:tabular-nums}
+.gp{position:absolute;top:4px;bottom:4px;display:flex;flex-direction:column;justify-content:center;align-items:flex-start;gap:2px;padding:0 10px;background:var(--panel);border:1px solid var(--line);border-radius:9px;text-align:left;overflow:hidden;color:var(--fg);cursor:pointer;font-weight:400}
+.gp:hover,.gp:focus-visible{background:var(--panel2);border-color:var(--acc)}.gp b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:14px;font-weight:600}.gp span{font-size:12px;color:var(--mut);white-space:nowrap;overflow:hidden}
+.gp.live{background:#7c3cff26;border-color:#7c3cff80}.gp.past{opacity:.55}.gp.none{background:transparent;border-style:dashed;color:var(--mut)}
+.gnow{position:absolute;top:38px;bottom:0;width:2px;background:#e5304a;z-index:1;pointer-events:none}
+.recdot{display:inline-block;width:9px;height:9px;border-radius:50%;background:#e5304a;margin-right:7px;vertical-align:middle;flex:none}.recdot.scheduled{background:transparent;box-shadow:inset 0 0 0 2px #e5304a}.recdot.done{background:var(--ok)}.recdot.recording{animation:recblink 1.4s infinite}@keyframes recblink{50%{opacity:.3}}
+.rech{margin:22px 0 10px;font-size:19px}
+#lrec i{display:block;width:16px;height:16px;border-radius:50%;background:#e5304a;margin:auto}#lrec.on i{animation:recblink 1.4s infinite;box-shadow:0 0 0 4px #e5304a55}
+#lrecmenu{position:absolute;left:18px;bottom:74px;background:#10131bf5;border:1px solid var(--line);border-radius:14px;padding:14px;display:flex;flex-direction:column;gap:8px;min-width:250px;max-width:calc(100vw - 36px);z-index:3}#lrecmenu[hidden]{display:none}#lrecmenu b{margin-bottom:4px}#lrecmenu button{text-align:left}
+@media(max-width:900px){.gwrap{max-height:calc(100vh - 330px)}.gch{padding:0 8px}.gch .clogo{display:none}.gch span{font-size:13px}.livebar .sp{display:none}}
+.gp b,.gp span{max-width:100%}.lib .g>.pill{align-self:flex-start;width:max-content}

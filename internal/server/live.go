@@ -358,7 +358,8 @@ func (s *Server) nowNext(c *liveChannel, now int64) {
 	}
 }
 
-func (s *Server) listLiveChannels(w http.ResponseWriter, r *http.Request) {
+// queryChannels reads one page of channels using the filters in the request.
+func (s *Server) queryChannels(r *http.Request, defLimit int) ([]liveChannel, int, error) {
 	s.live()
 	q, u := r.URL.Query(), userFrom(r)
 	where, args := []string{"1=1"}, []any{u.ID}
@@ -376,7 +377,7 @@ func (s *Server) listLiveChannels(w http.ResponseWriter, r *http.Request) {
 	}
 	limit, _ := strconv.Atoi(q.Get("limit"))
 	if limit <= 0 || limit > 200 {
-		limit = 60
+		limit = defLimit
 	}
 	offset, _ := strconv.Atoi(q.Get("offset"))
 	if offset < 0 {
@@ -388,16 +389,24 @@ func (s *Server) listLiveChannels(w http.ResponseWriter, r *http.Request) {
 	s.DB.QueryRow(`SELECT COUNT(*)`+from, args...).Scan(&total)
 	rows, err := s.DB.Query(`SELECT c.id,c.name,c.number,c.logo!='',c.grp,f.user_id IS NOT NULL,c.source_id,c.tvg_id`+from+` ORDER BY c.source_id,c.sort LIMIT ? OFFSET ?`, append(args, limit, offset)...)
 	if err != nil {
-		fail(w, 500, err.Error())
-		return
+		return nil, 0, err
 	}
+	defer rows.Close()
 	out := []liveChannel{}
 	for rows.Next() {
 		var c liveChannel
 		rows.Scan(&c.ID, &c.Name, &c.Number, &c.Logo, &c.Group, &c.Fav, &c.source, &c.tvg)
 		out = append(out, c)
 	}
-	rows.Close()
+	return out, total, nil
+}
+
+func (s *Server) listLiveChannels(w http.ResponseWriter, r *http.Request) {
+	out, total, err := s.queryChannels(r, 60)
+	if err != nil {
+		fail(w, 500, err.Error())
+		return
+	}
 	now, watching := time.Now().Unix(), s.live().Watching()
 	for i := range out {
 		s.nowNext(&out[i], now)

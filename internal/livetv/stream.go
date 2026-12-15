@@ -213,6 +213,10 @@ func (m *Streams) Wait(id int64, max time.Duration) error {
 		}
 		select {
 		case <-s.done:
+			// a very short stream can finish between two looks at the playlist
+			if b, err := os.ReadFile(filepath.Join(s.dir, "index.m3u8")); err == nil && bytes.Contains(b, []byte(".ts")) {
+				return nil
+			}
 			if msg := s.errTail.String(); msg != "" {
 				return errors.New("the channel could not be played: " + msg)
 			}
