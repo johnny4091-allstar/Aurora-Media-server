@@ -83,6 +83,10 @@ function renderLogin() {
   const go = async () => { try { await api(setup ? '/setup' : '/login', 'POST', { name: $('#u').value, password: $('#p').value }); boot(); } catch (e) { $('#e').textContent = e.message; } };
   $('#go').onclick = go; $('#p').onkeydown = e => e.key === 'Enter' && go(); $('#u').onkeydown = e => e.key === 'Enter' && $('#p').focus();
 }
+$('#msearch').innerHTML = ic('search', 22);
+$('#msearch').onclick = () => { $('#bar').classList.add('searching'); $('#search').focus(); };
+$('#search').addEventListener('blur', () => setTimeout(() => { if (!$('#search').value) $('#bar').classList.remove('searching'); }, 200));
+window.addEventListener('hashchange', () => { $('#bar').classList.remove('searching'); });
 $('#usermenu').onclick = e => { e.stopPropagation(); popup($('#usermenu'), [
   ...(me.admin ? [{ label: 'Admin dashboard', fn: () => location.hash = '/admin' }] : []),
   { label: 'Change password', fn: changePw }, ...(installEvt ? [{ label: 'Install Aurora as an app', fn: () => installEvt.prompt() }] : []), '-',
