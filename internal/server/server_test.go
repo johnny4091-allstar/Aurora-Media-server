@@ -833,3 +833,166 @@ func TestManagement(t *testing.T) {
 		t.Fatalf("the new password does not work: %d", lr.StatusCode)
 	}
 }
+
+func TestLiveTV(t *testing.T) {
+	e := setup(t)
+	e.do("POST", "/api/setup", map[string]string{"name": "admin", "password": "secret123"}, nil)
+	ff, _ := exec.LookPath("ffmpeg")
+	clip := filepath.Join(t.TempDir(), "clip.ts")
+	if ff != "" {
+		if out, err := exec.Command(ff, "-v", "error", "-f", "lavfi", "-i", "testsrc=size=320x180:rate=25", "-f", "lavfi", "-i", "sine=frequency=440", "-t", "12",
+			"-c:v", "libx264", "-preset", "ultrafast", "-g", "25", "-pix_fmt", "yuv420p", "-c:a", "mp2", "-f", "mpegts", clip).CombinedOutput(); err != nil {
+			t.Fatalf("making the test clip: %v %s", err, out)
+		}
+	}
+	now := time.Now().UTC()
+	stamp := func(d time.Duration) string { return now.Add(d).Format("20060102150405 -0700") }
+	var src *httptest.Server
+	src = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/list.m3u":
+			io.WriteString(w, "#EXTM3U url-tvg=\""+src.URL+"/guide.xml\"\n#EXTINF:-1 tvg-id=\"one\" tvg-logo=\""+src.URL+"/logo.png\" group-title=\"News\",Channel One\n"+src.URL+"/one.ts\n#EXTINF:-1 group-title=\"Kids\",Channel Two\n"+src.URL+"/two.ts\n")
+		case "/guide.xml":
+			io.WriteString(w, `<tv><channel id="one"><display-name>Channel One</display-name></channel><channel id="two-id"><display-name>Channel Two</display-name></channel>
+			<programme start="`+stamp(-time.Hour)+`" stop="`+stamp(time.Hour)+`" channel="one"><title>On Now</title></programme>
+			<programme start="`+stamp(time.Hour)+`" stop="`+stamp(2*time.Hour)+`" channel="one"><title>On Next</title></programme>
+			<programme start="`+stamp(-time.Hour)+`" stop="`+stamp(time.Hour)+`" channel="two-id"><title>Cartoons</title></programme></tv>`)
+		case "/logo.png":
+			w.Header().Set("Content-Type", "image/png")
+			w.Write([]byte("\x89PNG fake"))
+		case "/one.ts":
+			http.ServeFile(w, r, clip)
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer src.Close()
+
+	if c := e.do("POST", "/api/live/sources", map[string]string{"kind": "m3u", "url": src.URL + "/missing.m3u"}, nil); c != 400 {
+		t.Fatalf("a dead playlist address was accepted: %d", c)
+	}
+	var added struct{ Channels int }
+	if c := e.do("POST", "/api/live/sources", map[string]string{"kind": "m3u", "name": "My list", "url": src.URL + "/list.m3u"}, &added); c != 201 || added.Channels != 2 {
+		t.Fatalf("add source: %d %+v", c, added)
+	}
+	type prog struct{ Title string }
+	var list struct {
+		Total    int
+		Channels []struct {
+			ID        int64
+			Name      string
+			Group     string
+			Logo, Fav bool
+			Now, Next *prog
+		}
+	}
+	for i := 0; ; i++ { // the guide loads in the background
+		e.do("GET", "/api/live/channels", nil, &list)
+		if len(list.Channels) == 2 && list.Channels[0].Now != nil && list.Channels[1].Now != nil {
+			break
+		}
+		if i > 50 {
+			t.Fatalf("guide never arrived: %+v", list)
+		}
+		time.Sleep(100 * time.Millisecond)
+	}
+	one, two := list.Channels[0], list.Channels[1]
+	if one.Name != "Channel One" || one.Now.Title != "On Now" || one.Next == nil || one.Next.Title != "On Next" || !one.Logo {
+		t.Fatalf("channel one: %+v", one)
+	}
+	if two.Now.Title != "Cartoons" {
+		t.Fatalf("a channel without an id should be matched to the guide by name: %+v", two)
+	}
+
+	// favourites and filters
+	e.do("PUT", "/api/live/channels/"+itoa(two.ID)+"/fav", nil, nil)
+	e.do("GET", "/api/live/channels?fav=1", nil, &list)
+	if list.Total != 1 || list.Channels[0].ID != two.ID || !list.Channels[0].Fav {
+		t.Fatalf("favourites: %+v", list)
+	}
+	e.do("GET", "/api/live/channels?group=News&q=one", nil, &list)
+	if list.Total != 1 || list.Channels[0].ID != one.ID {
+		t.Fatalf("filter: %+v", list)
+	}
+	var groups struct {
+		Total, Favourites int
+		Groups            []struct{ Name string }
+	}
+	e.do("GET", "/api/live/groups", nil, &groups)
+	if groups.Total != 2 || groups.Favourites != 1 || len(groups.Groups) != 2 || groups.Groups[0].Name != "News" {
+		t.Fatalf("groups: %+v", groups)
+	}
+	if resp, _ := e.c.Get(e.ts.URL + "/api/live/channels/" + itoa(one.ID) + "/logo"); resp.StatusCode != 200 || resp.Header.Get("Content-Type") != "image/png" {
+		t.Fatalf("logo: %d", resp.StatusCode)
+	}
+
+	// a refresh keeps channel ids, so favourites survive
+	var sources []struct {
+		ID       int64
+		Channels int
+		HasGuide bool
+		URL      string
+	}
+	e.do("GET", "/api/live/sources", nil, &sources)
+	if len(sources) != 1 || sources[0].Channels != 2 || !sources[0].HasGuide {
+		t.Fatalf("sources: %+v", sources)
+	}
+	e.do("POST", "/api/live/sources/"+itoa(sources[0].ID)+"/refresh", nil, nil)
+	time.Sleep(700 * time.Millisecond)
+	e.do("GET", "/api/live/channels?fav=1", nil, &list)
+	if list.Total != 1 || list.Channels[0].ID != two.ID {
+		t.Fatalf("favourite lost after a refresh: %+v", list)
+	}
+
+	// viewers can watch but not manage
+	e.do("POST", "/api/users", map[string]any{"name": "kid", "password": "secret123"}, nil)
+	jar, _ := cookiejar.New(nil)
+	kid := &http.Client{Jar: jar}
+	lr, _ := kid.Post(e.ts.URL+"/api/login", "application/json", strings.NewReader(`{"name":"kid","password":"secret123"}`))
+	lr.Body.Close()
+	if r, _ := kid.Get(e.ts.URL + "/api/live/sources"); r.StatusCode != 403 {
+		t.Fatalf("a viewer could read the sources: %d", r.StatusCode)
+	}
+	if r, _ := kid.Get(e.ts.URL + "/api/live/channels"); r.StatusCode != 200 {
+		t.Fatalf("a viewer could not list channels: %d", r.StatusCode)
+	}
+
+	if ff != "" {
+		resp, err := e.c.Get(e.ts.URL + "/api/live/channels/" + itoa(one.ID) + "/hls/index.m3u8")
+		if err != nil {
+			t.Fatal(err)
+		}
+		body, _ := io.ReadAll(resp.Body)
+		resp.Body.Close()
+		if resp.StatusCode != 200 || !strings.Contains(string(body), ".ts") {
+			t.Fatalf("playlist: %d %s", resp.StatusCode, body)
+		}
+		var seg string
+		for _, l := range strings.Split(string(body), "\n") {
+			if strings.HasSuffix(strings.TrimSpace(l), ".ts") {
+				seg = strings.TrimSpace(l)
+			}
+		}
+		sr, _ := e.c.Get(e.ts.URL + "/api/live/channels/" + itoa(one.ID) + "/hls/" + seg)
+		head := make([]byte, 1)
+		io.ReadFull(sr.Body, head)
+		sr.Body.Close()
+		if sr.StatusCode != 200 || head[0] != 0x47 {
+			t.Fatalf("segment %s: %d", seg, sr.StatusCode)
+		}
+		if r, _ := e.c.Get(e.ts.URL + "/api/live/channels/" + itoa(one.ID) + "/hls/..%2f..%2faurora.db"); r.StatusCode != 404 {
+			t.Fatalf("path escape: %d", r.StatusCode)
+		}
+		e.do("POST", "/api/live/channels/"+itoa(one.ID)+"/stop", nil, nil)
+		// a channel that sends nothing is reported, not left hanging
+		if c := e.do("GET", "/api/live/channels/"+itoa(two.ID)+"/hls/index.m3u8", nil, nil); c != 502 {
+			t.Fatalf("a dead channel should fail clearly: %d", c)
+		}
+	}
+
+	e.do("DELETE", "/api/live/sources/"+itoa(sources[0].ID), nil, nil)
+	e.do("GET", "/api/live/channels", nil, &list)
+	if list.Total != 0 {
+		t.Fatalf("channels left after removing the source: %+v", list)
+	}
+}
