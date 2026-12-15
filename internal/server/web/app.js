@@ -14,6 +14,8 @@ const IC = {
   edit: 'M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04a1 1 0 0 0 0-1.41l-2.34-2.34a1 1 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z',
   person: 'M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z',
   castic: 'M21 3H3c-1.1 0-2 .9-2 2v3h2V5h18v14h-7v2h7c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zM1 18v3h3c0-1.66-1.34-3-3-3zm0-4v2c2.76 0 5 2.24 5 5h2c0-3.87-3.13-7-7-7zm0-4v2a9 9 0 0 1 9 9h2c0-6.08-4.93-11-11-11z',
+  livetv: 'M21 6h-7.59l3.29-3.29L16 2l-4 4-4-4-.71.71L10.59 6H3a2 2 0 0 0-2 2v12c0 1.1.9 2 2 2h18c1.1 0 2-.9 2-2V8a2 2 0 0 0-2-2zm0 14H3V8h18v12zM9 10v8l7-4z',
+  star: 'M12 17.27L18.18 21l-1.64-7.03L22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21z',
   chev: 'M10 6L8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z',
   power: 'M13 3h-2v10h2V3zm4.83 2.17l-1.42 1.42C17.99 7.86 19 9.81 19 12c0 3.87-3.13 7-7 7s-7-3.13-7-7c0-2.19 1.01-4.14 2.58-5.42L6.17 5.17C4.23 6.82 3 9.26 3 12c0 4.97 4.03 9 9 9s9-4.03 9-9c0-2.74-1.23-5.18-3.17-6.83z',
   dash: 'M3 13h8V3H3v10zm0 8h8v-6H3v6zm10 0h8V11h-8v10zm0-18v6h8V3h-8z',
@@ -41,7 +43,7 @@ const store = { get: (k, d) => { try { return JSON.parse(localStorage.getItem('a
 const hue = s => { let h = 0; for (const c of String(s)) h = (h * 31 + c.charCodeAt(0)) % 360; return h; };
 const gradient = s => `linear-gradient(135deg,hsl(${hue(s)} 55% 38%),hsl(${(hue(s) + 50) % 360} 60% 22%))`;
 
-let me = null, libs = [], status = {}, navId = 0, myList = new Set(), featTimer = 0, prefs = {};
+let me = null, libs = [], status = {}, navId = 0, myList = new Set(), featTimer = 0, prefs = {}, liveInfo = { total: 0 };
 
 /* ---------- personal preferences (kept on the server, so they follow the user) ---------- */
 const LANGS = [['eng', 'English', 'en'], ['spa', 'Spanish', 'es'], ['fre', 'French', 'fr', 'fra'], ['ger', 'German', 'de', 'deu'], ['ita', 'Italian', 'it'], ['por', 'Portuguese', 'pt'], ['jpn', 'Japanese', 'ja'], ['kor', 'Korean', 'ko'], ['chi', 'Chinese', 'zh', 'zho'], ['rus', 'Russian', 'ru'], ['hin', 'Hindi', 'hi'], ['ara', 'Arabic', 'ar'], ['dut', 'Dutch', 'nl', 'nld'], ['swe', 'Swedish', 'sv'], ['pol', 'Polish', 'pl'], ['tur', 'Turkish', 'tr']];
@@ -85,7 +87,7 @@ async function boot() {
   $('#bar').hidden = $('#side').hidden = !me;
   document.body.classList.toggle('in', !!me);
   if (!me) return renderLogin();
-  [libs, , prefs] = await Promise.all([api('/libraries'), loadMyList(), api('/prefs').catch(() => ({}))]); applyPrefs();
+  [libs, , prefs, liveInfo] = await Promise.all([api('/libraries'), loadMyList(), api('/prefs').catch(() => ({})), api('/live/groups').catch(() => ({ total: 0 }))]); applyPrefs();
   const initials = me.name.trim().split(/\s+/).map(w => w[0]).join('').slice(0, 2).toUpperCase();
   $('#usermenu').innerHTML = `<span class="av">${esc(initials)}</span><span class="un">${esc(me.name)}</span>${ic('down', 18)}`;
   $('#usermenu').setAttribute('aria-label', 'Account: ' + me.name);
@@ -93,7 +95,7 @@ async function boot() {
   const kindIcon = { movie: 'film', show: 'tv', music: 'music' };
   const link = (r, icon, label) => `<a href="#${r}" data-r="${r}">${ic(icon, 24)}<span>${esc(label)}</span></a>`;
   $('#nav').innerHTML = link('/', 'home', 'Home') + libs.map(l => link('/lib/' + l.id, kindIcon[l.kind] || 'film', l.name)).join('') +
-    link('/mylist', 'bookmark', 'My List') + `<a href="#/search" data-r="/search" id="navsearch">${ic('search', 24)}<span>Search</span></a>` +
+    (liveInfo.total ? link('/live', 'livetv', 'Live TV') : '') + link('/mylist', 'bookmark', 'My List') + `<a href="#/search" data-r="/search" id="navsearch">${ic('search', 24)}<span>Search</span></a>` +
     link('/admin', 'gear', 'Settings');
   $('#navsearch').onclick = e => { e.preventDefault(); $('#search').focus(); };
   initCast();
@@ -182,6 +184,7 @@ async function route() {
     else if ((m = h.match(/^\/show\/(.+)$/))) html = await pageShow(m[1]);
     else if ((m = h.match(/^\/album\/(.*?)\/(.*)$/))) html = await pageAlbum(m[1], m[2]);
     else if (h === '/mylist') html = await pageMyList();
+    else if (h === '/live') html = await pageLive();
     else if ((m = h.match(/^\/search\/(.+)$/))) html = await pageSearch(m[1]);
     else if ((m = h.match(/^\/admin(?:\/(\w+))?(?:\/\w+)?$/))) html = await pageAdmin(m[1] || (me.admin ? 'overview' : 'home'), id);
     else html = empty('🧭', 'Page not found');
@@ -502,7 +505,7 @@ function tick() {
 setInterval(tick, 250);
 
 async function play(id, o = {}) {
-  stopAudio();
+  stopAudio(); closeLive();
   if (inApp() && !castSession()) return AuroraApp.play(String(id), o.start ?? -1);
   if (P.id && P.id !== id) saveNow();
   let m, st, nx;
@@ -580,7 +583,7 @@ function closePlayer() {
   $('#player').hidden = true; document.body.classList.remove('noscroll'); P.id = null; P.casting = false;
   if (me) route();
 }
-function stopAll() { if (P.id) closePlayer(); stopAudio(true); }
+function stopAll() { if (P.id) closePlayer(); stopAudio(true); closeLive(); }
 
 // controls
 const seekTo = t => { if (P.casting) { CAST.rp.currentTime = t; CAST.rc.seek(); } else video.currentTime = t; };
@@ -666,6 +669,123 @@ document.addEventListener('keydown', e => {
   } else if (e.key === ' ' && !$('#audiobar').hidden) { e.preventDefault(); $('#appp').click(); }
 });
 
+/* ---------- live TV ---------- */
+const LV = { group: null, fav: false, q: '', list: [], total: 0, ch: null, hls: null, idle: 0, timer: 0 };
+const hhmm = t => new Date(t * 1000).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+const chanLogo = c => c.logo ? `<img loading="lazy" src="/api/live/channels/${c.id}/logo" alt="" onerror="this.replaceWith(Object.assign(document.createElement('span'),{textContent:this.dataset.i}))" data-i="${esc((c.name || '?').trim()[0].toUpperCase())}">` : `<span>${esc((c.name || '?').trim()[0].toUpperCase())}</span>`;
+function chanCard(c) {
+  const now = Date.now() / 1000, pct = c.now ? Math.max(0, Math.min(100, (now - c.now.start) / (c.now.stop - c.now.start) * 100)) : 0;
+  return `<div class="chan" data-ch="${c.id}" tabindex="0" role="button" aria-label="Watch ${esc(c.name)}"><div class="clogo" style="background:${gradient(c.name)}">${chanLogo(c)}</div>
+    <div class="g"><b>${c.number ? `<span class="cnum">${esc(c.number)}</span>` : ''}${esc(c.name)}</b>
+    ${c.now ? `<span class="cnow">${esc(c.now.title)}</span><div class="npbar"><i style="width:${pct}%"></i></div>` : `<span class="cnow mut">${esc(c.group || 'Live')}</span>`}
+    ${c.next ? `<span class="cnext">${hhmm(c.next.start)} · ${esc(c.next.title)}</span>` : ''}</div>
+    <button class="ib cfav ${c.fav ? 'on' : ''}" data-fav="${c.id}" title="${c.fav ? 'Remove from favourites' : 'Add to favourites'}" aria-label="${c.fav ? 'Remove from favourites' : 'Add to favourites'}">${ic('star', 22)}</button></div>`;
+}
+async function loadChannels(more) {
+  const p = new URLSearchParams({ limit: 60, offset: more ? LV.list.length : 0 });
+  if (LV.fav) p.set('fav', '1'); else if (LV.group !== null) p.set('group', LV.group);
+  if (LV.q) p.set('q', LV.q);
+  const r = await api('/live/channels?' + p);
+  LV.list = more ? LV.list.concat(r.channels) : r.channels; LV.total = r.total;
+}
+function paintChannels() {
+  const g = $('#lgrid'); if (!g) return;
+  g.innerHTML = LV.list.map(chanCard).join('') || `<div class="empty" style="grid-column:1/-1"><div>${LV.fav ? 'No favourites yet. Press the star on a channel to keep it here.' : 'No channels match.'}</div></div>`;
+  $('#lmore').hidden = LV.list.length >= LV.total; $('#lcount').textContent = LV.total.toLocaleString() + (LV.total === 1 ? ' channel' : ' channels');
+}
+async function pageLive() {
+  document.title = 'Live TV · Aurora';
+  const info = await api('/live/groups'); liveInfo = info;
+  if (!info.total) { afterRender = () => { }; return empty('📺', 'No live TV channels yet.', me.admin ? '<p class="mut">Add an M3U playlist, an Xtream account or an HDHomeRun tuner.</p><p><a href="#/admin/livetv"><button>Add a live TV source</button></a></p>' : '<p>Ask your admin to add a live TV source.</p>'); }
+  if (LV.group !== null && !info.groups.some(g => g.name === LV.group)) LV.group = null;
+  await loadChannels();
+  afterRender = () => {
+    paintChannels(); let t;
+    $('#lgroup').onchange = async e => { const v = e.target.value; LV.fav = v === '\u0001fav'; LV.group = v === '\u0001all' || LV.fav ? null : v; await loadChannels(); paintChannels(); };
+    $('#lq').oninput = e => { clearTimeout(t); t = setTimeout(async () => { LV.q = e.target.value.trim(); await loadChannels(); paintChannels(); }, 250); };
+    $('#lmore').onclick = async () => { await loadChannels(true); paintChannels(); };
+    $('#lgrid').onclick = async e => {
+      const f = e.target.closest('[data-fav]');
+      if (f) { e.stopPropagation(); const c = LV.list.find(x => x.id === +f.dataset.fav); if (!c) return; c.fav = !c.fav; await api(`/live/channels/${c.id}/fav`, c.fav ? 'PUT' : 'DELETE'); if (LV.fav && !c.fav) { await loadChannels(); } paintChannels(); return; }
+      const card = e.target.closest('[data-ch]'); if (card) playLive(+card.dataset.ch);
+    };
+    clearInterval(LV.timer); LV.timer = setInterval(async () => { if (!$('#lgrid')) return clearInterval(LV.timer); if (document.hidden || LV.ch) return; const n = LV.list.length; try { const p = new URLSearchParams({ limit: Math.min(200, Math.max(60, n)), offset: 0 }); if (LV.fav) p.set('fav', '1'); else if (LV.group !== null) p.set('group', LV.group); if (LV.q) p.set('q', LV.q); const r = await api('/live/channels?' + p); if (n <= 200) { LV.list = r.channels; LV.total = r.total; paintChannels(); } } catch { } }, 60000);
+  };
+  const sel = LV.fav ? '\u0001fav' : LV.group === null ? '\u0001all' : LV.group;
+  return `<div class="livehead"><h1>Live TV</h1><span class="mut" id="lcount"></span></div>
+    <div class="frow livebar"><select id="lgroup" aria-label="Channel group"><option value="\u0001all" ${sel === '\u0001all' ? 'selected' : ''}>All channels (${info.total.toLocaleString()})</option><option value="\u0001fav" ${sel === '\u0001fav' ? 'selected' : ''}>★ Favourites (${info.favourites})</option>
+    ${info.groups.length > 1 || info.groups[0]?.name ? `<optgroup label="Groups">${info.groups.map(g => `<option value="${esc(g.name)}" ${sel === g.name ? 'selected' : ''}>${esc(g.name || 'No group')} (${g.count})</option>`).join('')}</optgroup>` : ''}</select>
+    <input id="lq" type="text" placeholder="Find a channel" value="${esc(LV.q)}" aria-label="Find a channel"></div>
+    <div class="changrid" id="lgrid"></div><p style="text-align:center"><button class="ghost" id="lmore" hidden>Show more channels</button></p>`;
+}
+function liveEl() {
+  let el = $('#livep'); if (el) return el;
+  el = document.createElement('div'); el.id = 'livep'; el.hidden = true;
+  el.innerHTML = `<video id="lvideo" playsinline></video><div id="lspin"></div><div id="lmsg" hidden></div>
+    <div id="lui"><div class="ptop"><button class="ib" id="lclose" title="Close (Esc)">${ic('back')}</button><div class="clogo sm" id="llogo"></div><div class="ltitle"><b id="lname"></b><span id="lnow"></span></div><span class="livebadge">LIVE</span></div>
+    <div class="lbot"><button class="ib" id="lprev" title="Previous channel (↑)">${ic('left')}</button><button class="ib" id="lnext" title="Next channel (↓)">${ic('right')}</button><span class="sp" style="flex:1"></span>
+    <button class="ib" id="lmute" title="Mute (M)">${ic('vol')}</button><input id="lvol" type="range" min="0" max="1" step="0.05" aria-label="Volume"><button class="ib" id="lfs" title="Full screen (F)">${ic('fs')}</button></div></div>`;
+  document.body.append(el);
+  const v = $('#lvideo'), wakeL = () => { el.classList.remove('idle'); clearTimeout(LV.idle); LV.idle = setTimeout(() => { if (!v.paused && $('#lmsg').hidden) el.classList.add('idle'); }, 3500); };
+  ['mousemove', 'touchstart', 'keydown', 'click'].forEach(ev => el.addEventListener(ev, wakeL));
+  $('#lclose').onclick = closeLive; $('#lprev').onclick = () => stepLive(-1); $('#lnext').onclick = () => stepLive(1);
+  $('#lfs').onclick = () => document.fullscreenElement ? document.exitFullscreen() : el.requestFullscreen?.();
+  const vol = x => { v.volume = x; v.muted = x === 0; store.set('vol', x); $('#lvol').value = x; $('#lmute').innerHTML = ic(x ? 'vol' : 'mute'); };
+  $('#lvol').oninput = e => vol(+e.target.value); $('#lmute').onclick = () => vol(v.volume && !v.muted ? 0 : (store.get('lastvol', 1) || 1));
+  v.addEventListener('volumechange', () => { if (v.volume) store.set('lastvol', v.volume); });
+  ['waiting', 'loadstart'].forEach(ev => v.addEventListener(ev, () => { if ($('#lmsg').hidden) $('#lspin').hidden = false; }));
+  ['playing', 'canplay'].forEach(ev => v.addEventListener(ev, () => $('#lspin').hidden = true));
+  v.addEventListener('click', () => v.paused ? v.play() : null);
+  LV.vol = vol;
+  return el;
+}
+function liveFail(msg) { $('#lspin').hidden = true; const m = $('#lmsg'); m.hidden = false; m.innerHTML = `<b>This channel is not playing</b><span>${esc(msg)}</span><div><button id="lretry">Try again</button><button class="ghost" id="lback">Back to channels</button></div>`; $('#lretry').onclick = () => playLive(LV.ch.id); $('#lback').onclick = closeLive; $('#livep').classList.remove('idle'); }
+async function playLive(id) {
+  if (P.id) closePlayer(); stopAudio(true);
+  let c = LV.list.find(x => x.id === id);
+  if (!c) { try { c = (await api('/live/channels?id=' + id)).channels[0]; } catch { } }
+  if (!c) return toast('Channel not found', { type: 'error' });
+  const el = liveEl(), v = $('#lvideo');
+  if (LV.ch && LV.ch.id !== id) leaveLive();
+  if (LV.hls) { LV.hls.destroy(); LV.hls = null; }
+  LV.ch = c; el.hidden = false; document.body.classList.add('noscroll'); $('#lmsg').hidden = true; $('#lspin').hidden = false;
+  $('#lname').textContent = (c.number ? c.number + '  ' : '') + c.name; $('#lnow').textContent = c.now ? `${c.now.title} · until ${hhmm(c.now.stop)}` : (c.group || '');
+  $('#llogo').innerHTML = chanLogo(c); $('#llogo').style.background = gradient(c.name);
+  document.title = '▶ ' + c.name; LV.vol(store.get('vol', 1));
+  const url = `/api/live/channels/${id}/hls/index.m3u8`;
+  if (window.Hls && Hls.isSupported()) {
+    const h = LV.hls = new Hls({ manifestLoadingTimeOut: 50000, manifestLoadingMaxRetry: 0, levelLoadingTimeOut: 20000, liveSyncDurationCount: 3, maxBufferLength: 20 });
+    let recovered = 0;
+    h.on(Hls.Events.ERROR, (_, d) => {
+      if (!d.fatal || LV.hls !== h) return;
+      if (d.type === Hls.ErrorTypes.MEDIA_ERROR && recovered++ < 2) return h.recoverMediaError();
+      let msg = ''; try { msg = JSON.parse(d.networkDetails?.responseText || '{}').error || ''; } catch { }
+      h.destroy(); LV.hls = null; liveFail(msg || 'The channel stopped sending video. It may be off the air, or your provider may be busy.');
+    });
+    h.loadSource(url); h.attachMedia(v);
+  } else {
+    v.src = url; v.onerror = () => liveFail('The channel could not be played on this device.');
+  }
+  v.play().catch(() => { });
+}
+function leaveLive() { if (LV.ch) fetch(`/api/live/channels/${LV.ch.id}/stop`, { method: 'POST', keepalive: true }).catch(() => { }); }
+function closeLive() {
+  if (!LV.ch) return; leaveLive(); LV.ch = null;
+  if (LV.hls) { LV.hls.destroy(); LV.hls = null; }
+  const v = $('#lvideo'); v.onerror = null; v.pause(); v.removeAttribute('src'); v.load();
+  if (document.fullscreenElement) document.exitFullscreen();
+  $('#livep').hidden = true; document.body.classList.remove('noscroll'); document.title = 'Live TV · Aurora';
+  document.querySelector(`.chan[data-ch]`)?.focus?.({ preventScroll: true });
+}
+function stepLive(d) { if (!LV.ch || !LV.list.length) return; const i = LV.list.findIndex(x => x.id === LV.ch.id); const n = LV.list[(i + d + LV.list.length) % LV.list.length]; if (n && n.id !== LV.ch.id) playLive(n.id); }
+window.addEventListener('pagehide', leaveLive);
+document.addEventListener('keydown', e => {
+  if (!LV.ch) return;
+  const k = e.key.toLowerCase(), acts = { escape: () => document.fullscreenElement ? document.exitFullscreen() : closeLive(), backspace: closeLive, browserback: closeLive, goback: closeLive, arrowup: () => stepLive(-1), arrowdown: () => stepLive(1), pageup: () => stepLive(-1), pagedown: () => stepLive(1), channelup: () => stepLive(1), channeldown: () => stepLive(-1), m: () => $('#lmute').click(), f: () => $('#lfs').click() };
+  if (/BUTTON|INPUT/.test(e.target.tagName) && (k === 'enter' || k === ' ')) return;
+  if (acts[k]) { e.preventDefault(); e.stopImmediatePropagation(); acts[k](); }
+}, true);
+
 /* ---------- admin ---------- */
 async function pageAdmin(tab, nid) {
   if (tab === 'casting') tab = 'remote';
@@ -680,6 +800,7 @@ async function pageAdmin(tab, nid) {
     ['general', 'General', 'gear', 'The server\'s name, posters and how often Aurora looks for new files.'],
     ['users', 'Users', 'users', 'Who can sign in. Each person gets their own watch history and My List.'],
     ['libraries', 'Libraries', 'folder', 'The folders on this PC that Aurora shows as movies, TV shows and music.'],
+    ['livetv', 'Live TV', 'livetv', 'Add your own channels: an M3U playlist, an Xtream account or an HDHomeRun tuner.'],
     ['network', 'Network', 'net', 'The addresses and ports people use to reach this server.'],
     ['transcoding', 'Transcoding', 'tune', 'How Aurora converts sound and video for devices that cannot play a file as it is.'],
     ['database', 'Database', 'db', 'Where Aurora keeps its records, and how big they are.'],
@@ -1060,6 +1181,46 @@ async function pageAdmin(tab, nid) {
     <p class="mut">Many TVs and consoles can find Aurora by themselves, without the app.</p></div>` + foot;
   }
 
+  if (tab === 'livetv') {
+    const list = await api('/live/sources');
+    const kinds = { m3u: 'M3U playlist', xtream: 'Xtream Codes account', hdhr: 'HDHomeRun tuner' }, kicon = { m3u: 'logs', xtream: 'key', hdhr: 'livetv' };
+    if (list.some(x => x.busy)) setTimeout(() => { if (nid === navId && location.hash === '#/admin/livetv' && !val('#lu')) route(); }, 3000);
+    afterRender = () => {
+      const show = () => { const k = val('#lkind'); $$('[data-for]').forEach(r => r.hidden = !r.dataset.for.split(' ').includes(k)); $('#lu').placeholder = { m3u: 'http://provider.example/playlist.m3u  or  D:\\TV\\channels.m3u', xtream: 'http://provider.example:8080', hdhr: '192.168.1.50  or  hdhomerun.local' }[k]; $('#lulabel').textContent = { m3u: 'Playlist address or file', xtream: 'Server address', hdhr: 'Tuner address' }[k]; };
+      $('#lkind').onchange = show; show();
+      $('#ladd').onclick = async () => {
+        const b = $('#ladd'); b.disabled = true; flash($('#lmsg2'), 'Connecting and reading the channel list…', 'mut');
+        try { const r = await api('/live/sources', 'POST', { kind: val('#lkind'), name: val('#lname2'), url: val('#lu'), username: val('#luser'), password: val('#lpass'), epgUrl: val('#lepg') }); toast(`${r.channels.toLocaleString()} channels added`); await boot(); }
+        catch (e) { flash($('#lmsg2'), e.message, 'err'); b.disabled = false; }
+      };
+      $('#lfind').onclick = async () => {
+        flash($('#lfound'), 'Looking for tuners on your network…', 'mut');
+        try { const t = await api('/live/discover'); if (!t.length) return flash($('#lfound'), 'No tuner answered. Type its address by hand: the HDHomeRun app shows it.', 'mut'); $('#lfound').className = ''; $('#lfound').innerHTML = t.map(x => `<button class="ghost sm" data-tuner="${esc(x.url)}" data-tn="${esc(x.name)}">Use ${esc(x.name)} (${esc(x.url.replace(/^https?:\/\//, ''))})</button>`).join(' '); $$('[data-tuner]').forEach(b => b.onclick = () => { $('#lu').value = b.dataset.tuner; if (!val('#lname2')) $('#lname2').value = b.dataset.tn; }); }
+        catch (e) { flash($('#lfound'), e.message, 'err'); }
+      };
+      $$('[data-lref]').forEach(b => b.onclick = async () => { await api(`/live/sources/${b.dataset.lref}/refresh`, 'POST'); toast('Refreshing channels and guide…'); setTimeout(route, 600); });
+      $$('[data-ldel]').forEach(b => b.onclick = async () => { if (confirm('Remove this source and all of its channels?')) { await api('/live/sources/' + b.dataset.ldel, 'DELETE'); boot(); } });
+    };
+    return head + `<div class="panel flush">${list.map(x => `<div class="hrow"><div class="libic">${ic(kicon[x.kind] || 'livetv', 24)}</div><div class="g"><b>${esc(x.name)} ${x.busy ? pill('warn', 'Refreshing…') : x.lastError ? pill('bad', 'Problem') : pill('ok', 'Working')}</b>
+      <span>${kinds[x.kind]} · ${x.channels.toLocaleString()} channels · refreshed ${ago(x.lastAt)}</span>
+      <span>${x.hasGuide ? (x.guideError ? 'TV guide: ' + esc(x.guideError) : x.guideAt ? `TV guide: ${x.programs.toLocaleString()} programmes, updated ${ago(x.guideAt)}` : 'TV guide: loading…') : 'No TV guide for this source'}</span>
+      ${x.lastError ? `<span class="err">Last refresh failed: ${esc(x.lastError)}. The channels from before are still listed.</span>` : ''}<code>${esc(x.url)}</code></div>
+      <div class="libact"><button class="ghost sm" data-lref="${x.id}" ${x.busy ? 'disabled' : ''}>Refresh</button><button class="danger sm" data-ldel="${x.id}">Remove</button></div></div>`).join('') || '<div class="quiet" style="padding:22px">No live TV sources yet. Add your first one below.</div>'}</div>
+    <div class="panel"><h2>Add a source</h2><p class="mut">Bring your own channels. Aurora does not supply any: use a playlist or account from your TV provider, or a tuner connected to an antenna or cable.</p>
+    <div class="frow"><label>Kind</label><select id="lkind"><option value="m3u">M3U playlist (a web address or a file)</option><option value="xtream">Xtream Codes account (server, username, password)</option><option value="hdhr">HDHomeRun tuner (antenna or cable)</option></select></div>
+    <div class="frow" data-for="hdhr"><label></label><button class="ghost" id="lfind">Find tuners on my network</button><span id="lfound"></span></div>
+    <div class="frow"><label id="lulabel">Address</label><input id="lu" type="text" autocomplete="off" spellcheck="false"></div>
+    <div class="frow" data-for="xtream"><label>Username</label><input id="luser" type="text" autocomplete="off"></div>
+    <div class="frow" data-for="xtream"><label>Password</label><input id="lpass" type="password" autocomplete="new-password"></div>
+    <div class="frow" data-for="m3u hdhr"><label>TV guide address</label><input id="lepg" type="text" placeholder="Optional: an XMLTV guide (.xml or .xml.gz)" autocomplete="off" spellcheck="false"></div>
+    <div class="frow"><label>Name</label><input id="lname2" type="text" maxlength="60" placeholder="For example: Living room antenna"></div>
+    <div class="frow"><label></label><button id="ladd">Add source</button><span id="lmsg2"></span></div>
+    <p class="mut" data-for="m3u">If the playlist names its own TV guide, Aurora uses it. Films and episodes inside a playlist are left out; this list is for live channels.</p>
+    <p class="mut" data-for="xtream">The TV guide comes from the same account automatically.</p>
+    <p class="mut" data-for="hdhr">HDHomeRun tuners do not publish a free TV guide. Channels work without one; add an XMLTV address above if you have one. Copy-protected channels are skipped.</p></div>
+    <p class="mut">Channel lists and guides refresh by themselves twice a day (see <a class="acc" href="#/admin/tasks">Scheduled tasks</a>). Everyone who can sign in can watch these channels.</p>` + foot;
+  }
+
   if (tab === 'updates') {
     const s = await api('/settings');
     const check = async () => {
@@ -1120,16 +1281,16 @@ window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); instal
 if ('serviceWorker' in navigator && isSecureContext) navigator.serviceWorker.register('/sw.js').catch(() => { });
 
 /* ---------- remote-control / D-pad navigation (TV browsers, keyboards) ---------- */
-const FOCUSABLE = 'a.card, a[href], button:not([disabled]), input:not([type=hidden]), select, [data-play], [data-i], .chip[data-s], .mlist [data-pick], .tracks>div, .eplist>div';
+const FOCUSABLE = 'a.card, a[href], button:not([disabled]), input:not([type=hidden]), select, [data-play], [data-i], .chip[data-s], .mlist [data-pick], .tracks>div, .eplist>div, .chan';
 function visibleFocusables() {
-  return $$(FOCUSABLE).filter(el => { if (el.closest('[hidden]') || el.closest('#player') && $('#player').hidden) return false; const r = el.getBoundingClientRect(); return r.width > 4 && r.height > 4 && getComputedStyle(el).visibility !== 'hidden'; });
+  return $$(FOCUSABLE).filter(el => { if (el.closest('[hidden]') || el.closest('#player') && $('#player').hidden) return false; if (LV.ch && !el.closest('#livep')) return false; const r = el.getBoundingClientRect(); return r.width > 4 && r.height > 4 && getComputedStyle(el).visibility !== 'hidden'; });
 }
 const mark = () => $$('[data-play]:not(a):not(button), .tracks>div, .eplist>div, .chip[data-s]').forEach(el => { if (!el.hasAttribute('tabindex')) el.tabIndex = 0; });
 new MutationObserver(mark).observe($('#app'), { childList: true, subtree: true });
 document.addEventListener('keydown', e => {
   if (!$('#player').hidden || e.ctrlKey || e.metaKey || e.altKey) return;
   const t = e.target, typing = /INPUT|TEXTAREA|SELECT/.test(t.tagName) && t.type !== 'range' && t.type !== 'checkbox';
-  if (e.key === 'Enter' && t.matches?.('[data-play]:not(a):not(button), .tracks>div, .eplist>div, .chip[data-s], [data-pick]')) { e.preventDefault(); t.click(); return; }
+  if (e.key === 'Enter' && t.matches?.('[data-play]:not(a):not(button), .tracks>div, .eplist>div, .chip[data-s], [data-pick], .chan')) { e.preventDefault(); t.click(); return; }
   if (typing) { if (e.key === 'Escape') t.blur(); return; }
   if ((e.key === 'Backspace' || e.key === 'BrowserBack' || e.key === 'GoBack') && location.hash.length > 2) { e.preventDefault(); history.back(); return; }
   const d = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key]; if (!d || t.type === 'range') return;

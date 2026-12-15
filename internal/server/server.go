@@ -10,6 +10,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"github.com/johnny4091-allstar/aurora-media-server/internal/dlna"
+	"github.com/johnny4091-allstar/aurora-media-server/internal/livetv"
 	"github.com/johnny4091-allstar/aurora-media-server/internal/meta"
 	"github.com/johnny4091-allstar/aurora-media-server/internal/remote"
 	"io/fs"
@@ -47,6 +48,10 @@ type Server struct {
 	play     playing
 	seenAt   sync.Map // session token -> time of the last "last seen" write
 	tasks    taskState
+
+	liveOnce    sync.Once
+	liveStreams *livetv.Streams
+	liveBusy    sync.Map // source id -> being refreshed
 }
 
 type ctxKey int
@@ -123,6 +128,19 @@ func (s *Server) Handler() http.Handler {
 	adm("GET /api/metadata", s.listMetadata)
 	adm("PUT /api/media/{id}/meta", s.editMeta)
 	adm("POST /api/users/{id}/password", s.resetPassword)
+	usr("GET /api/live/channels", s.listLiveChannels)
+	usr("GET /api/live/groups", s.listLiveGroups)
+	usr("GET /api/live/channels/{id}/guide", s.liveGuide)
+	usr("GET /api/live/channels/{id}/logo", s.liveLogo)
+	usr("PUT /api/live/channels/{id}/fav", s.setLiveFav)
+	usr("DELETE /api/live/channels/{id}/fav", s.setLiveFav)
+	usr("GET /api/live/channels/{id}/hls/{file}", s.liveHLS)
+	usr("POST /api/live/channels/{id}/stop", s.liveStop)
+	adm("GET /api/live/sources", s.listLiveSources)
+	adm("POST /api/live/sources", s.addLiveSource)
+	adm("DELETE /api/live/sources/{id}", s.delLiveSource)
+	adm("POST /api/live/sources/{id}/refresh", s.refreshLiveSource)
+	adm("GET /api/live/discover", s.discoverTuners)
 	usr("GET /api/prefs", s.getPrefs)
 	usr("PUT /api/prefs", s.putPrefs)
 	adm("GET /api/activity", s.listActivity)
