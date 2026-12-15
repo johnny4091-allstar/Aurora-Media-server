@@ -3,12 +3,23 @@ package db
 
 import (
 	"database/sql"
+	"os"
 	"path/filepath"
 
 	_ "modernc.org/sqlite"
 )
 
 func Open(dataDir string) (*sql.DB, error) {
+	// A restore asked for in the admin panel: swap the restored database in before opening it.
+	live, restored := filepath.Join(dataDir, "aurora.db"), filepath.Join(dataDir, "aurora.db.restore")
+	if _, err := os.Stat(restored); err == nil {
+		os.Rename(live, live+".before-restore")
+		os.Remove(live + "-wal")
+		os.Remove(live + "-shm")
+		if err := os.Rename(restored, live); err != nil {
+			os.Rename(live+".before-restore", live)
+		}
+	}
 	d, err := sql.Open("sqlite", "file:"+filepath.ToSlash(filepath.Join(dataDir, "aurora.db"))+"?_pragma=busy_timeout(5000)&_pragma=journal_mode(WAL)&_pragma=foreign_keys(1)")
 	if err != nil {
 		return nil, err
@@ -23,6 +34,11 @@ func Open(dataDir string) (*sql.DB, error) {
 		"manual INTEGER NOT NULL DEFAULT 0",   // an admin picked the match by hand; never overwrite it
 	} {
 		d.Exec("ALTER TABLE media ADD COLUMN " + col)
+	}
+	// What each signed-in device is, for the Devices page.
+	for _, col := range []string{"app TEXT NOT NULL DEFAULT ''", "device TEXT NOT NULL DEFAULT ''", "ip TEXT NOT NULL DEFAULT ''",
+		"created_at INTEGER NOT NULL DEFAULT 0", "last_seen INTEGER NOT NULL DEFAULT 0"} {
+		d.Exec("ALTER TABLE sessions ADD COLUMN " + col)
 	}
 	// Wide artwork for the home screen. When the column is new, existing items are looked up
 	// once more so they get theirs.
@@ -52,6 +68,14 @@ CREATE TABLE IF NOT EXISTS progress(
   media_id INTEGER NOT NULL REFERENCES media(id) ON DELETE CASCADE,
   position REAL NOT NULL DEFAULT 0, watched INTEGER NOT NULL DEFAULT 0, updated_at INTEGER NOT NULL,
   PRIMARY KEY(user_id, media_id));
+CREATE TABLE IF NOT EXISTS activity(
+  id INTEGER PRIMARY KEY AUTOINCREMENT, at INTEGER NOT NULL, kind TEXT NOT NULL, level TEXT NOT NULL DEFAULT 'info',
+  user TEXT NOT NULL DEFAULT '', text TEXT NOT NULL, detail TEXT NOT NULL DEFAULT '');
+CREATE TABLE IF NOT EXISTS api_keys(
+  id INTEGER PRIMARY KEY, name TEXT NOT NULL, hash TEXT NOT NULL UNIQUE, hint TEXT NOT NULL, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  created_at INTEGER NOT NULL, last_used INTEGER NOT NULL DEFAULT 0);
+CREATE TABLE IF NOT EXISTS prefs(user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE, data TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS task_runs(id TEXT PRIMARY KEY, last_at INTEGER NOT NULL, last_ms INTEGER NOT NULL, ok INTEGER NOT NULL, result TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS mylist(
   user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   kind TEXT NOT NULL CHECK(kind IN('media','show')), ref TEXT NOT NULL, added_at INTEGER NOT NULL,

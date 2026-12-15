@@ -4,3 +4,4 @@
 *.exe.old
 /aurora
 *.db*
+.preview/

@@ -65,8 +65,10 @@ public class PlayerActivity extends Activity {
 
     private String base, cookie;
     private long id, nextId;
+    private volatile boolean autoNext = true;
     private double serverDuration;
     private boolean direct, converted, ready, closed;
+    private String clientName = "Aurora for Android";
 
     @Override
     protected void onCreate(Bundle saved) {
@@ -77,6 +79,10 @@ public class PlayerActivity extends Activity {
         id = getIntent().getLongExtra("id", 0);
         double start = getIntent().getDoubleExtra("start", -1);
         cookie = CookieManager.getInstance().getCookie(base);
+        try {
+            clientName = "Aurora for Android " + getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
+        } catch (Exception ignored) {
+        }
 
         FrameLayout root = new FrameLayout(this);
         root.setBackgroundColor(Color.BLACK);
@@ -222,6 +228,8 @@ public class PlayerActivity extends Activity {
         c.setReadTimeout(30000);
         c.setRequestMethod(method);
         if (cookie != null) c.setRequestProperty("Cookie", cookie);
+        c.setRequestProperty("X-Aurora-Client", clientName);
+        c.setRequestProperty("X-Aurora-Device", deviceName());
         if (body != null) {
             c.setDoOutput(true);
             c.setRequestProperty("Content-Type", "application/json");
@@ -250,7 +258,18 @@ public class PlayerActivity extends Activity {
                 JSONObject m = new JSONObject(request("GET", "/api/media/" + item, null));
                 JSONObject st = new JSONObject(request("GET", "/api/media/" + item + "/streams", null));
                 JSONObject nx = new JSONObject(request("GET", "/api/media/" + item + "/next", null));
-                JSONObject play = new JSONObject(request("GET", "/api/media/" + item + "/play?" + capsQuery() + (convert ? "&transcode=1" : ""), null));
+                // the viewer's own choices from Settings > Playback (older servers have none)
+                JSONObject prefs = new JSONObject();
+                try { prefs = new JSONObject(request("GET", "/api/prefs", null)); } catch (Exception ignored) { }
+                final String audioLang = prefs.optString("audioLang"), subLang = prefs.optString("subLang", "eng");
+                final boolean subsOn = "on".equals(prefs.optString("subMode"));
+                autoNext = prefs.optBoolean("autoNext", true);
+                String pick = "";
+                JSONArray tracks = st.optJSONArray("audio");
+                for (int i = 1; !audioLang.isEmpty() && tracks != null && i < tracks.length(); i++) {
+                    if (audioLang.equals(tracks.getJSONObject(i).optString("lang"))) { pick = "&a=" + i; break; }
+                }
+                JSONObject play = new JSONObject(request("GET", "/api/media/" + item + "/play?" + capsQuery() + pick + (convert ? "&transcode=1" : ""), null));
                 final boolean isDirect = play.optBoolean("direct");
                 String title = m.optString("title");
                 if ("show".equals(m.optString("kind"))) title = m.optString("show") + " — S" + m.optInt("season") + "E" + m.optInt("episode");
@@ -280,6 +299,9 @@ public class PlayerActivity extends Activity {
                     MediaItem.Builder b = new MediaItem.Builder().setUri(url).setSubtitleConfigurations(subs);
                     if (!isDirect) b.setMimeType(MimeTypes.APPLICATION_M3U8);
                     Log.i(TAG, "open id=" + item + " mode=" + play.optString("mode") + " at=" + (long) at);
+                    player.setTrackSelectionParameters(player.getTrackSelectionParameters().buildUpon()
+                            .setPreferredAudioLanguage(audioLang.isEmpty() ? null : audioLang)
+                            .setPreferredTextLanguage(subsOn ? subLang : null).build());
                     player.setMediaItem(b.build(), (long) (at * 1000));
                     player.prepare();
                     player.play();
@@ -312,17 +334,33 @@ public class PlayerActivity extends Activity {
     }
 
     private void save(final boolean watched) {
-        if (!ready || player == null) return;
+        save(watched, false);
+    }
+
+    /** Human-readable device name for the server's dashboard, e.g. "Amazon AFTSS". */
+    static String deviceName() {
+        String maker = android.os.Build.MANUFACTURER == null ? "" : android.os.Build.MANUFACTURER, model = android.os.Build.MODEL == null ? "" : android.os.Build.MODEL;
+        String name = model.toLowerCase().startsWith(maker.toLowerCase()) ? model : maker + " " + model;
+        name = name.trim().replaceAll("[^\\x20-\\x7E]", "");
+        return name.isEmpty() ? "Android device" : name;
+    }
+
+    private void save(final boolean watched, final boolean stopped) {
+        if (player == null || (!ready && !stopped)) return;
+        final boolean paused = !player.isPlaying();
         final double pos = player.getCurrentPosition() / 1000.0;
         long d = player.getDuration();
         final double dur = direct && d > 0 && d != C.TIME_UNSET ? d / 1000.0 : serverDuration;
-        if (!watched && pos < 3) return;
+        final boolean early = !ready || (!watched && pos < 3);   // too early to save a position; still tell the dashboard
+        if (early && !stopped) return;
         final long item = id;
         io.execute(() -> {
             try {
                 JSONObject b = new JSONObject().put("position", pos).put("duration", dur);
                 if (watched) b.put("watched", true);
-                request("POST", "/api/media/" + item + "/progress", b.toString());
+                if (paused) b.put("paused", true);
+                if (stopped) b.put("stopped", true);
+                request("POST", "/api/media/" + item + (early ? "/ping" : "/progress"), b.toString());
                 Log.i(TAG, "progress saved id=" + item + " position=" + (long) pos + (watched ? " watched" : ""));
             } catch (Exception e) {
                 Log.w(TAG, "progress not saved: " + e.getMessage());
@@ -332,7 +370,7 @@ public class PlayerActivity extends Activity {
 
     private void ended() {
         save(true);
-        if (nextId > 0) {
+        if (nextId > 0 && autoNext) {
             id = nextId;
             converted = false;
             open(0, false);
@@ -345,7 +383,7 @@ public class PlayerActivity extends Activity {
     protected void onStop() {
         super.onStop();
         if (closed) return;
-        save(false);
+        save(false, true);
         closed = true;
         ui.removeCallbacks(ticker);
         player.release();

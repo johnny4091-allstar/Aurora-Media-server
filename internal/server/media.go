@@ -245,6 +245,7 @@ func (s *Server) playInfo(w http.ResponseWriter, r *http.Request) {
 	id := pathID(r)
 	direct := !s.needsTranscode(r, p)
 	resp := map[string]any{"direct": direct, "mode": "direct"}
+	copyAudio := false
 	if !direct && s.ffmpeg() == "" {
 		direct = true // best effort: let the player try
 		resp["direct"] = true
@@ -280,7 +281,10 @@ func (s *Server) playInfo(w http.ResponseWriter, r *http.Request) {
 		if len(qs) > 0 {
 			resp["url"] = resp["url"].(string) + "?" + qs.Encode()
 		}
+		copyAudio = qs.Get("au") == "copy"
 	}
+	ai, _ := strconv.Atoi(r.URL.Query().Get("a"))
+	s.notePlay(r, id, p, resp["mode"].(string), max(ai, 0), copyAudio)
 	writeJSON(w, 200, resp)
 }
 
@@ -358,11 +362,14 @@ func (s *Server) saveProgress(w http.ResponseWriter, r *http.Request) {
 		Position float64 `json:"position"`
 		Duration float64 `json:"duration"`
 		Watched  *bool   `json:"watched"`
+		Paused   bool    `json:"paused"`
+		Stopped  bool    `json:"stopped"`
 	}
 	if !readJSON(r, &b) {
 		fail(w, 400, "bad request")
 		return
 	}
+	s.touchPlay(r, pathID(r), b.Position, b.Duration, b.Paused, b.Stopped || (b.Watched != nil && *b.Watched))
 	watched := 0
 	if b.Watched != nil && *b.Watched || (b.Duration > 0 && b.Position/b.Duration > 0.92) {
 		watched = 1

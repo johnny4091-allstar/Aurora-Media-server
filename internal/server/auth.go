@@ -2,6 +2,7 @@ package server
 
 import (
 	"context"
+	"fmt"
 	"net"
 	"net/http"
 	"strings"
@@ -14,6 +15,10 @@ import (
 
 func (s *Server) auth(admin bool, h http.HandlerFunc) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if u, ok := s.keyUser(r); ok { // scripts and other programs: an API key acts as its administrator
+			h(w, r.WithContext(context.WithValue(r.Context(), userKey, u)))
+			return
+		}
 		c, err := r.Cookie("aurora_session")
 		if err != nil {
 			fail(w, 401, "not signed in")
@@ -28,6 +33,7 @@ func (s *Server) auth(admin bool, h http.HandlerFunc) http.Handler {
 			return
 		}
 		u.Admin = admInt == 1
+		s.seen(c.Value, r)
 		if admin && !u.Admin {
 			fail(w, 403, "admin only")
 			return
@@ -100,6 +106,12 @@ func (s *Server) login(w http.ResponseWriter, r *http.Request) {
 	err := s.DB.QueryRow(`SELECT id,name,hash,admin FROM users WHERE name=?`, strings.TrimSpace(c.Name)).Scan(&u.ID, &u.Name, &hash, &adm)
 	if err != nil || bcrypt.CompareHashAndPassword([]byte(hash), []byte(c.Password)) != nil {
 		s.limiter.fail(ip)
+		app, device := clientOf(r)
+		who := strings.TrimSpace(c.Name)
+		if len(who) > 40 {
+			who = who[:40]
+		}
+		s.logEvent("signin_failed", "alert", who, "Failed sign-in attempt for "+who, fmt.Sprintf("From %s, %s on %s", ip, app, device))
 		fail(w, 401, "wrong name or password")
 		return
 	}
@@ -108,8 +120,11 @@ func (s *Server) login(w http.ResponseWriter, r *http.Request) {
 	tok := randToken()
 	exp := time.Now().Add(30 * 24 * time.Hour)
 	s.DB.Exec(`DELETE FROM sessions WHERE expires<?`, time.Now().Unix())
-	s.DB.Exec(`INSERT INTO sessions(token,user_id,expires) VALUES(?,?,?)`, tok, u.ID, exp.Unix())
+	app0, device0 := clientOf(r)
+	s.DB.Exec(`INSERT INTO sessions(token,user_id,expires,app,device,ip,created_at,last_seen) VALUES(?,?,?,?,?,?,?,?)`, tok, u.ID, exp.Unix(), app0, device0, ip, time.Now().Unix(), time.Now().Unix())
 	http.SetCookie(w, &http.Cookie{Name: "aurora_session", Value: tok, Path: "/", Expires: exp, HttpOnly: true, SameSite: http.SameSiteLaxMode})
+	app, device := clientOf(r)
+	s.logEvent("signin", "info", u.Name, fmt.Sprintf("%s signed in on %s", u.Name, device), app+" · "+ip)
 	writeJSON(w, 200, u)
 }
 

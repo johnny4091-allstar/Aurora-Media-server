@@ -69,11 +69,12 @@ type settings struct {
 	FFmpegFound bool   `json:"ffmpegFound"`
 	FFmpegState string `json:"ffmpegState"` // progress of the automatic converter download, if any
 	TMDBBuiltin bool   `json:"tmdbBuiltin"` // a key ships with this build; its value is never sent
+	ServerName  string `json:"serverName"`
 }
 
 func (s *Server) getSettings(w http.ResponseWriter, r *http.Request) {
 	c := s.Cfg
-	writeJSON(w, 200, settings{c.FFmpegPath, c.TMDBKey, c.UpdateRepo, c.AutoUpdate, c.ScanMinutes, c.HTTPSPort, c.HWEncoder, c.DLNAEnabled, c.DLNAName, c.TLSCert, c.TLSKey, s.ffmpeg() != "", updater.FFmpegStatus(), meta.BuiltinKey != ""})
+	writeJSON(w, 200, settings{c.FFmpegPath, c.TMDBKey, c.UpdateRepo, c.AutoUpdate, c.ScanMinutes, c.HTTPSPort, c.HWEncoder, c.DLNAEnabled, c.DLNAName, c.TLSCert, c.TLSKey, s.ffmpeg() != "", updater.FFmpegStatus(), meta.BuiltinKey != "", c.ServerName})
 }
 
 func (s *Server) putSettings(w http.ResponseWriter, r *http.Request) {
@@ -87,6 +88,9 @@ func (s *Server) putSettings(w http.ResponseWriter, r *http.Request) {
 	keyChanged := strings.TrimSpace(b.TMDBKey) != strings.TrimSpace(c.TMDBKey)
 	c.FFmpegPath, c.TMDBKey, c.UpdateRepo, c.AutoUpdate, c.ScanMinutes, c.HTTPSPort = b.FFmpegPath, b.TMDBKey, b.UpdateRepo, b.AutoUpdate, b.ScanMinutes, b.HTTPSPort
 	c.HWEncoder, c.DLNAEnabled, c.TLSCert, c.TLSKey = b.HWEncoder, b.DLNAEnabled, b.TLSCert, b.TLSKey
+	if n := strings.TrimSpace(b.ServerName); len(n) <= 40 {
+		c.ServerName = n
+	}
 	if strings.TrimSpace(b.DLNAName) != "" {
 		c.DLNAName = strings.TrimSpace(b.DLNAName)
 	}
@@ -123,6 +127,7 @@ func (s *Server) updateApply(w http.ResponseWriter, r *http.Request) {
 		fail(w, 500, err.Error())
 		return
 	}
+	s.logEvent("update", "info", userFrom(r).Name, "Aurora was updated to "+rel.Tag, "")
 	writeJSON(w, 200, map[string]any{"updated": rel.Tag, "restarting": s.Restart != nil})
 	if s.Restart != nil {
 		go func() { time.Sleep(500 * time.Millisecond); s.Restart() }()

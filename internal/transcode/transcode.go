@@ -63,6 +63,32 @@ func (m *Manager) Dir(key, input string, o Options) (string, error) {
 	return dir, nil
 }
 
+// Active is the number of conversions running right now.
+func (m *Manager) Active() int {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return len(m.subs)
+}
+
+// Clean deletes leftover conversion folders that no running conversion owns.
+func (m *Manager) Clean() (removed int) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	live := map[string]bool{}
+	for _, s := range m.subs {
+		live[filepath.Base(s.dir)] = true
+	}
+	entries, _ := os.ReadDir(m.TempDir)
+	for _, e := range entries {
+		if !live[e.Name()] {
+			if os.RemoveAll(filepath.Join(m.TempDir, e.Name())) == nil {
+				removed++
+			}
+		}
+	}
+	return removed
+}
+
 // Touch marks a session active (called per segment request).
 func (m *Manager) Touch(key string) {
 	m.mu.Lock()
