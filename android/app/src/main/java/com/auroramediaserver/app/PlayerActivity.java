@@ -65,6 +65,7 @@ public class PlayerActivity extends Activity {
 
     private String base, cookie;
     private long id, nextId;
+    private volatile boolean autoNext = true;
     private double serverDuration;
     private boolean direct, converted, ready, closed;
     private String clientName = "Aurora for Android";
@@ -257,7 +258,18 @@ public class PlayerActivity extends Activity {
                 JSONObject m = new JSONObject(request("GET", "/api/media/" + item, null));
                 JSONObject st = new JSONObject(request("GET", "/api/media/" + item + "/streams", null));
                 JSONObject nx = new JSONObject(request("GET", "/api/media/" + item + "/next", null));
-                JSONObject play = new JSONObject(request("GET", "/api/media/" + item + "/play?" + capsQuery() + (convert ? "&transcode=1" : ""), null));
+                // the viewer's own choices from Settings > Playback (older servers have none)
+                JSONObject prefs = new JSONObject();
+                try { prefs = new JSONObject(request("GET", "/api/prefs", null)); } catch (Exception ignored) { }
+                final String audioLang = prefs.optString("audioLang"), subLang = prefs.optString("subLang", "eng");
+                final boolean subsOn = "on".equals(prefs.optString("subMode"));
+                autoNext = prefs.optBoolean("autoNext", true);
+                String pick = "";
+                JSONArray tracks = st.optJSONArray("audio");
+                for (int i = 1; !audioLang.isEmpty() && tracks != null && i < tracks.length(); i++) {
+                    if (audioLang.equals(tracks.getJSONObject(i).optString("lang"))) { pick = "&a=" + i; break; }
+                }
+                JSONObject play = new JSONObject(request("GET", "/api/media/" + item + "/play?" + capsQuery() + pick + (convert ? "&transcode=1" : ""), null));
                 final boolean isDirect = play.optBoolean("direct");
                 String title = m.optString("title");
                 if ("show".equals(m.optString("kind"))) title = m.optString("show") + " — S" + m.optInt("season") + "E" + m.optInt("episode");
@@ -287,6 +299,9 @@ public class PlayerActivity extends Activity {
                     MediaItem.Builder b = new MediaItem.Builder().setUri(url).setSubtitleConfigurations(subs);
                     if (!isDirect) b.setMimeType(MimeTypes.APPLICATION_M3U8);
                     Log.i(TAG, "open id=" + item + " mode=" + play.optString("mode") + " at=" + (long) at);
+                    player.setTrackSelectionParameters(player.getTrackSelectionParameters().buildUpon()
+                            .setPreferredAudioLanguage(audioLang.isEmpty() ? null : audioLang)
+                            .setPreferredTextLanguage(subsOn ? subLang : null).build());
                     player.setMediaItem(b.build(), (long) (at * 1000));
                     player.prepare();
                     player.play();
@@ -355,7 +370,7 @@ public class PlayerActivity extends Activity {
 
     private void ended() {
         save(true);
-        if (nextId > 0) {
+        if (nextId > 0 && autoNext) {
             id = nextId;
             converted = false;
             open(0, false);

@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"net"
 	"net/http"
-	"os"
 	"regexp"
 	"sort"
 	"strconv"
@@ -331,10 +330,7 @@ func (s *Server) ping(w http.ResponseWriter, r *http.Request) {
 // ---- dashboard ----
 
 func (s *Server) dashboard(w http.ResponseWriter, r *http.Request) {
-	name, _ := os.Hostname()
-	if name == "" {
-		name = "Aurora"
-	}
+	name := s.serverName()
 	s.play.mu.Lock()
 	now := make([]nowPlaying, 0, len(s.play.list))
 	for _, n := range s.play.list {
@@ -358,7 +354,7 @@ func (s *Server) dashboard(w http.ResponseWriter, r *http.Request) {
 		lan = []string{}
 	}
 	writeJSON(w, 200, map[string]any{
-		"name": strings.ToUpper(name), "version": version.Current, "httpPort": s.Cfg.Port, "httpsPort": s.Cfg.HTTPSPort,
+		"name": name, "version": version.Current, "httpPort": s.Cfg.Port, "httpsPort": s.Cfg.HTTPSPort,
 		"lan": lan, "remote": remote, "canRestart": s.Restart != nil,
 		"alerts": alerts, "nowPlaying": now, "activity": s.events("info", 12),
 	})

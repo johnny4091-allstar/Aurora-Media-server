@@ -4,6 +4,16 @@ const $ = (s, e = document) => e.querySelector(s), $$ = (s, e = document) => [..
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const enc = encodeURIComponent;
 const IC = {
+  key: 'M12.65 10A5.99 5.99 0 0 0 7 6c-3.31 0-6 2.69-6 6s2.69 6 6 6a5.99 5.99 0 0 0 5.65-4H17v4h4v-4h2v-4H12.65zM7 14c-1.1 0-2-.9-2-2s.9-2 2-2 2 .9 2 2-.9 2-2 2z',
+  clock: 'M11.99 2C6.47 2 2 6.48 2 12s4.47 10 9.99 10C17.52 22 22 17.52 22 12S17.52 2 11.99 2zM12 20c-4.42 0-8-3.58-8-8s3.58-8 8-8 8 3.58 8 8-3.58 8-8 8zm.5-13H11v6l5.25 3.15.75-1.23-4.5-2.67z',
+  db: 'M2 20h20v-4H2v4zm2-3h2v2H4v-2zM2 4v4h20V4H2zm4 3H4V5h2v2zm-4 7h20v-4H2v4zm2-3h2v2H4v-2z',
+  logs: 'M14 17H4v2h10v-2zm6-8H4v2h16V9zM4 15h16v-2H4v2zM4 5v2h16V5H4z',
+  backup: 'M13 3a9 9 0 0 0-9 9H1l3.89 3.89.07.14L9 12H6c0-3.87 3.13-7 7-7s7 3.13 7 7-3.13 7-7 7c-1.93 0-3.68-.79-4.94-2.06l-1.42 1.42A8.954 8.954 0 0 0 13 21a9 9 0 0 0 0-18zm-1 5v5l4.28 2.54.72-1.21-3.5-2.08V8H12z',
+  net: 'M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-1 17.93c-3.95-.49-7-3.85-7-7.93 0-.62.08-1.21.21-1.79L9 15v1c0 1.1.9 2 2 2v1.93zm6.9-2.54c-.26-.81-1-1.39-1.9-1.39h-1v-3c0-.55-.45-1-1-1H8v-2h2c.55 0 1-.45 1-1V7h2c1.1 0 2-.9 2-2v-.41c2.93 1.19 5 4.06 5 7.41 0 2.08-.8 3.97-2.1 5.39z',
+  tune: 'M3 17v2h6v-2H3zM3 5v2h10V5H3zm10 16v-2h8v-2h-8v-2h-2v6h2zM7 9v2H3v2h4v2h2V9H7zm14 4v-2H11v2h10zm-6-4h2V7h4V5h-4V3h-2v6z',
+  edit: 'M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04a1 1 0 0 0 0-1.41l-2.34-2.34a1 1 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z',
+  person: 'M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z',
+  castic: 'M21 3H3c-1.1 0-2 .9-2 2v3h2V5h18v14h-7v2h7c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zM1 18v3h3c0-1.66-1.34-3-3-3zm0-4v2c2.76 0 5 2.24 5 5h2c0-3.87-3.13-7-7-7zm0-4v2a9 9 0 0 1 9 9h2c0-6.08-4.93-11-11-11z',
   chev: 'M10 6L8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z',
   power: 'M13 3h-2v10h2V3zm4.83 2.17l-1.42 1.42C17.99 7.86 19 9.81 19 12c0 3.87-3.13 7-7 7s-7-3.13-7-7c0-2.19 1.01-4.14 2.58-5.42L6.17 5.17C4.23 6.82 3 9.26 3 12c0 4.97 4.03 9 9 9s9-4.03 9-9c0-2.74-1.23-5.18-3.17-6.83z',
   dash: 'M3 13h8V3H3v10zm0 8h8v-6H3v6zm10 0h8V11h-8v10zm0-18v6h8V3h-8z',
@@ -31,7 +41,18 @@ const store = { get: (k, d) => { try { return JSON.parse(localStorage.getItem('a
 const hue = s => { let h = 0; for (const c of String(s)) h = (h * 31 + c.charCodeAt(0)) % 360; return h; };
 const gradient = s => `linear-gradient(135deg,hsl(${hue(s)} 55% 38%),hsl(${(hue(s) + 50) % 360} 60% 22%))`;
 
-let me = null, libs = [], status = {}, navId = 0, myList = new Set(), featTimer = 0;
+let me = null, libs = [], status = {}, navId = 0, myList = new Set(), featTimer = 0, prefs = {};
+
+/* ---------- personal preferences (kept on the server, so they follow the user) ---------- */
+const LANGS = [['eng', 'English', 'en'], ['spa', 'Spanish', 'es'], ['fre', 'French', 'fr', 'fra'], ['ger', 'German', 'de', 'deu'], ['ita', 'Italian', 'it'], ['por', 'Portuguese', 'pt'], ['jpn', 'Japanese', 'ja'], ['kor', 'Korean', 'ko'], ['chi', 'Chinese', 'zh', 'zho'], ['rus', 'Russian', 'ru'], ['hin', 'Hindi', 'hi'], ['ara', 'Arabic', 'ar'], ['dut', 'Dutch', 'nl', 'nld'], ['swe', 'Swedish', 'sv'], ['pol', 'Polish', 'pl'], ['tur', 'Turkish', 'tr']];
+const langIs = (have, want) => { have = (have || '').toLowerCase().slice(0, 3); if (!have || !want) return false; const l = LANGS.find(x => x[0] === want); return l ? l.some((c, i) => i !== 1 && c === have) : have === want; };
+const cueStyle = () => ({ size: { small: 80, large: 135, huge: 175 }[prefs.subSize] || 100, color: prefs.subColor === 'yellow' ? '#ffe45c' : '#fff', bg: prefs.subBack === 'shadow' ? 'transparent' : '#000b', shadow: prefs.subBack === 'shadow' ? '0 0 4px #000,0 0 4px #000,1px 1px 3px #000' : 'none' });
+function applyPrefs() {
+  let st = $('#cuecss'); if (!st) { st = document.createElement('style'); st.id = 'cuecss'; document.head.append(st); }
+  const c = cueStyle(); st.textContent = `#video::cue{font-size:${c.size * 1.3 / 100}em;color:${c.color};background:${c.bg};text-shadow:${c.shadow}}`;
+}
+async function savePrefs(patch) { Object.assign(prefs, patch); applyPrefs(); try { await api('/prefs', 'PUT', prefs); toast('Saved'); } catch (e) { toast(e.message, { type: 'error' }); } }
+document.addEventListener('change', e => { if (e.target.id === 'admjump') location.hash = '/admin/' + e.target.value; });
 
 async function api(path, method = 'GET', body) {
   const r = await fetch('/api' + path, { method, headers: body ? { 'Content-Type': 'application/json' } : {}, body: body ? JSON.stringify(body) : undefined });
@@ -64,7 +85,7 @@ async function boot() {
   $('#bar').hidden = $('#side').hidden = !me;
   document.body.classList.toggle('in', !!me);
   if (!me) return renderLogin();
-  [libs] = await Promise.all([api('/libraries'), loadMyList()]);
+  [libs, , prefs] = await Promise.all([api('/libraries'), loadMyList(), api('/prefs').catch(() => ({}))]); applyPrefs();
   const initials = me.name.trim().split(/\s+/).map(w => w[0]).join('').slice(0, 2).toUpperCase();
   $('#usermenu').innerHTML = `<span class="av">${esc(initials)}</span><span class="un">${esc(me.name)}</span>${ic('down', 18)}`;
   $('#usermenu').setAttribute('aria-label', 'Account: ' + me.name);
@@ -73,7 +94,7 @@ async function boot() {
   const link = (r, icon, label) => `<a href="#${r}" data-r="${r}">${ic(icon, 24)}<span>${esc(label)}</span></a>`;
   $('#nav').innerHTML = link('/', 'home', 'Home') + libs.map(l => link('/lib/' + l.id, kindIcon[l.kind] || 'film', l.name)).join('') +
     link('/mylist', 'bookmark', 'My List') + `<a href="#/search" data-r="/search" id="navsearch">${ic('search', 24)}<span>Search</span></a>` +
-    (me.admin ? link('/admin', 'gear', 'Settings') : '');
+    link('/admin', 'gear', 'Settings');
   $('#navsearch').onclick = e => { e.preventDefault(); $('#search').focus(); };
   initCast();
   route();
@@ -96,12 +117,8 @@ $('#search').addEventListener('blur', () => setTimeout(() => { if (!$('#search')
 window.addEventListener('hashchange', () => { $('#bar').classList.remove('searching'); });
 $('#usermenu').onclick = e => { e.stopPropagation(); popup($('#usermenu'), [
   ...(me.admin ? [{ label: 'Admin dashboard', fn: () => location.hash = '/admin' }] : []),
-  { label: 'Change password', fn: changePw }, ...(installEvt ? [{ label: 'Install Aurora as an app', fn: () => installEvt.prompt() }] : []), '-',
+  { label: 'My preferences', fn: () => location.hash = '/admin/playback' }, { label: 'Change password', fn: () => location.hash = '/admin/profile' }, ...(installEvt ? [{ label: 'Install Aurora as an app', fn: () => installEvt.prompt() }] : []), '-',
   { label: 'Sign out', fn: async () => { await api('/logout', 'POST'); stopAll(); me = null; boot(); } }], $('#usermenu').parentElement); $('.popup').style.cssText = 'right:24px;top:60px;position:fixed'; };
-async function changePw() {
-  const o = prompt('Current password:'); if (o == null) return; const n = prompt('New password (min 6 characters):'); if (n == null) return;
-  try { await api('/me/password', 'POST', { old: o, new: n }); toast('Password changed'); } catch (e) { toast(e.message, { type: 'error' }); }
-}
 
 /* ---------- cards ---------- */
 const thumbOf = m => m.kind === 'music' ? '' : `/api/media/${m.id}/thumb`;
@@ -166,7 +183,7 @@ async function route() {
     else if ((m = h.match(/^\/album\/(.*?)\/(.*)$/))) html = await pageAlbum(m[1], m[2]);
     else if (h === '/mylist') html = await pageMyList();
     else if ((m = h.match(/^\/search\/(.+)$/))) html = await pageSearch(m[1]);
-    else if ((m = h.match(/^\/admin(?:\/(\w+))?(?:\/\w+)?$/))) { if (!me.admin) return location.hash = '/'; html = await pageAdmin(m[1] || 'overview', id); }
+    else if ((m = h.match(/^\/admin(?:\/(\w+))?(?:\/\w+)?$/))) html = await pageAdmin(m[1] || (me.admin ? 'overview' : 'home'), id);
     else html = empty('🧭', 'Page not found');
     if (id !== navId) return; // a newer navigation superseded this one
     if (html != null) app.innerHTML = html;
@@ -187,18 +204,20 @@ async function pageHome() {
   const fs = best(shows.map(s => ({ key: 'show:' + s.name, title: s.name, art: showArt(s), real: !!s.backdrop, overview: s.overview, href: '#/show/' + enc(s.name), show: s.name, tags: [s.year, `${s.seasons} Season${s.seasons === 1 ? '' : 's'}`, `${s.episodes} Episodes`].filter(Boolean) })));
   const feats = [];
   for (let i = 0; feats.length < 5 && (i < fm.length || i < fs.length); i++) { if (fm[i]) feats.push(fm[i]); if (fs[i] && feats.length < 5) feats.push(fs[i]); }
-  let out = '';
+  let out = ''; const hid = new Set(prefs.hideRows || []);
+  if (hid.has('featured')) feats.length = 0;
   if (feats.length) out += `<section class="feat" id="feat"><div class="fbg"></div><div class="fbg"></div><div class="fshade"></div><div class="fin" id="fin"></div>
     <div class="fdots">${feats.map((_, i) => `<button data-feat="${i}" aria-label="Featured ${i + 1}"></button>`).join('')}</div></section>`;
-  if (cont.length) out += row('Continue Watching', cont.map(m => cardItem(m, { ratio: 'w', play: true })).join(''));
-  if (next.length) out += row('Next Up', next.map(m => cardItem(m, { ratio: 'w' })).join(''));
-  if (movies.length) out += row('Recently Added Movies', movies.map(m => cardItem(m, { ratio: 'w' })).join(''), href('movie'));
-  if (shows.length) out += row('TV Shows', shows.map(s => cardShow(s, true)).join(''), href('show'));
-  if (eps.length) out += row('Recently Added Episodes', eps.map(m => cardItem(m, { ratio: 'w' })).join(''), href('show'));
-  if (libs.length) {
+  if (cont.length && !hid.has('continue')) out += row('Continue Watching', cont.map(m => cardItem(m, { ratio: 'w', play: true })).join(''));
+  if (next.length && !hid.has('nextup')) out += row('Next Up', next.map(m => cardItem(m, { ratio: 'w' })).join(''));
+  if (movies.length && !hid.has('movies')) out += row('Recently Added Movies', movies.map(m => cardItem(m, { ratio: 'w' })).join(''), href('movie'));
+  if (shows.length && !hid.has('shows')) out += row('TV Shows', shows.map(s => cardShow(s, true)).join(''), href('show'));
+  if (eps.length && !hid.has('episodes')) out += row('Recently Added Episodes', eps.map(m => cardItem(m, { ratio: 'w' })).join(''), href('show'));
+  if (libs.length && !hid.has('browse')) {
     const kindIcon = { movie: 'film', show: 'tv', music: 'music' };
     out += `<div class="rowhead"><h2>Browse</h2></div><div class="tiles">${libs.map(l => `<a class="tile" href="#/lib/${l.id}">${ic(kindIcon[l.kind] || 'film', 34)}<span>${esc(l.name)}</span></a>`).join('')}<a class="tile" href="#/mylist">${ic('bookmark', 34)}<span>My List</span></a></div>`;
   }
+  if (!out && hid.size) return empty('🏠', 'Every home screen row is turned off.', '<p><a href="#/admin/home"><button>Choose rows</button></a></p>');
   if (!out) return empty('🎬', 'Nothing here yet.', me.admin ? '<p><a href="#/admin/libraries"><button>Add your first library</button></a></p>' : '<p>Ask your admin to add a library.</p>');
   afterRender = () => {
     if (!feats.length) return;
@@ -489,8 +508,8 @@ async function play(id, o = {}) {
   let m, st, nx;
   try { [m, st, nx] = await Promise.all([api('/media/' + id), api(`/media/${id}/streams`), api(`/media/${id}/next`)]); }
   catch (e) { return toast(e.message, { type: 'error' }); }
-  // audio track: explicit choice > remembered language > file default
-  let a = o.a; if (a === undefined) { const pl = store.get('alang', ''); const i = st.audio.findIndex(t => pl && t.lang === pl); a = i > 0 ? i : 0; }
+  // audio track: explicit choice > language picked in this player > preferred language > file default
+  let a = o.a; if (a === undefined) { const pl = store.get('alang', ''); let i = st.audio.findIndex(t => pl && t.lang === pl); if (i < 0) i = st.audio.findIndex(t => langIs(t.lang, prefs.audioLang)); a = i > 0 ? i : 0; }
   const qs = new URLSearchParams(CAPS); if (o.tc) qs.set('transcode', '1'); if (a > 0) qs.set('a', a); if (o.s !== undefined && o.s >= 0) qs.set('s', o.s);
   let info; try { info = await api(`/media/${id}/play?${qs}`); } catch (e) { return toast(e.message, { type: 'error' }); }
   if (info.warning) toast(info.warning, { type: 'error', ms: 12000 });
@@ -524,8 +543,9 @@ function localLoad(start) {
     if (start > 0) video.currentTime = start;
     P.ready = true;
     if (P.burn >= 0) return;
-    const want = store.get('subsOn', false) && P.textSubs.length ? Math.max(0, P.subs.findIndex(x => x.url && /^(en|eng)/i.test(x.lang || ''))) : -1;
-    setSub(want >= 0 && P.subs[want]?.url ? want : (store.get('subsOn', false) ? P.subs.findIndex(x => x.url) : -1), true);
+    const mode = prefs.subMode || 'remember', on = mode === 'on' || (mode === 'remember' && store.get('subsOn', false));
+    const want = on ? P.subs.findIndex(x => x.url && langIs(x.lang, prefs.subLang || 'eng')) : -1;
+    setSub(want >= 0 ? want : (on ? P.subs.findIndex(x => x.url) : -1), true);
   }, { once: true });
   video.play().catch(() => { });
 }
@@ -544,7 +564,7 @@ function saveNow(done, stopped) {
 }
 function onEnded() {
   if (P.ended) return; P.ended = true; saveNow(true);
-  if (!P.nextId) return closePlayer();
+  if (!P.nextId || prefs.autoNext === false) return closePlayer();
   api('/media/' + P.nextId).then(n => {
     $('#untitle').textContent = n.show ? `${n.show} — S${n.season}E${n.episode}` : n.title; $('#upnext').hidden = false; let c = 8; $('#uncount').textContent = c;
     clearInterval(P.unTimer); P.unTimer = setInterval(() => { $('#uncount').textContent = --c; if (c <= 0) { clearInterval(P.unTimer); play(P.nextId); } }, 1000);
@@ -649,16 +669,40 @@ document.addEventListener('keydown', e => {
 /* ---------- admin ---------- */
 async function pageAdmin(tab, nid) {
   if (tab === 'casting') tab = 'remote';
-  const tabs = [['overview', 'Dashboard', 'dash', ''],
-    ['libraries', 'Libraries', 'folder', 'The folders on this PC that Aurora shows as movies, TV shows and music.'],
+  if (tab === 'settings') tab = 'general';
+  const mine = ['My preferences', [
+    ['home', 'Home screen', 'home', 'Choose what your home screen shows. These choices are yours, and they follow you to every device.'],
+    ['playback', 'Playback', 'play', 'Your language and next-episode choices. They follow you to every device.'],
+    ['subtitles', 'Subtitles', 'cc', 'How subtitles look when you watch in a web browser.'],
+    ['profile', 'Profile', 'person', 'Your account and password.']]];
+  const groups = !me.admin ? [mine] : [mine, ['Server', [
+    ['overview', 'Dashboard', 'dash', ''],
+    ['general', 'General', 'gear', 'The server\'s name, posters and how often Aurora looks for new files.'],
     ['users', 'Users', 'users', 'Who can sign in. Each person gets their own watch history and My List.'],
-    ['remote', 'Phones & TVs', 'devices', 'How to watch on phones, tablets and TVs, at home and away.'],
-    ['settings', 'Settings', 'gear', 'Playback, posters and scanning. The defaults suit most people.'],
-    ['activity', 'Activity', 'info', 'Sign-ins, playback and other things that happened on this server.'],
-    ['updates', 'Updates', 'update', 'Keep Aurora up to date.']];
-  const cur = tabs.find(t => t[0] === tab) || tabs[0]; tab = cur[0];
-  document.title = cur[1] + ' · Admin · Aurora';
-  const head = `<div class="adm"><div class="tabs2 admnav"><div class="admcap">Administration</div>${tabs.map(([k, n, i]) => `<a href="#/admin/${k}" class="${k === tab ? 'on' : ''}">${ic(i, 20)}<span>${n}</span></a>`).join('')}</div><div class="admbody"><div class="admhead"><h1>${cur[1]}</h1><p class="mut">${cur[3]}</p></div>`, foot = '</div></div>';
+    ['libraries', 'Libraries', 'folder', 'The folders on this PC that Aurora shows as movies, TV shows and music.'],
+    ['network', 'Network', 'net', 'The addresses and ports people use to reach this server.'],
+    ['transcoding', 'Transcoding', 'tune', 'How Aurora converts sound and video for devices that cannot play a file as it is.'],
+    ['database', 'Database', 'db', 'Where Aurora keeps its records, and how big they are.'],
+    ['tasks', 'Scheduled tasks', 'clock', 'Jobs Aurora does by itself in the background. You can start any of them now.'],
+    ['logs', 'Logs', 'logs', 'A running record of what the server is doing. Useful when something goes wrong.'],
+    ['backup', 'Backup & restore', 'backup', 'Save a copy of your users, watch history and settings, and bring it back later.'],
+    ['updates', 'Updates', 'update', 'Keep Aurora up to date.'],
+    ['activity', 'Activity', 'info', 'Sign-ins, playback and other things that happened on this server.']]],
+  ['Devices', [
+    ['devices', 'Devices', 'devices', 'Browsers, phones and TVs that are signed in right now.'],
+    ['remote', 'Phones & TVs', 'tv', 'How to watch on phones, tablets and TVs, at home and away.'],
+    ['dlna', 'DLNA', 'castic', 'Let smart TVs, consoles and VLC find Aurora without the app.']]],
+  ['Advanced', [
+    ['apikeys', 'API keys', 'key', 'Let scripts and other programs talk to Aurora.'],
+    ['metadata', 'Metadata manager', 'edit', 'Check and correct titles, posters and descriptions in one place.']]]];
+  const tabs = groups.flatMap(g => g[1]);
+  const cur = tabs.find(t => t[0] === tab) || tabs.find(t => t[0] === (me.admin ? 'overview' : 'home')); tab = cur[0];
+  document.title = cur[1] + ' · Settings · Aurora';
+  const jump = `<select id="admjump" aria-label="Settings page">${groups.map(([cap, list]) => `<optgroup label="${cap}">${list.map(([k, n]) => `<option value="${k}" ${k === tab ? 'selected' : ''}>${n}</option>`).join('')}</optgroup>`).join('')}</select>`;
+  const head = `<div class="adm"><div class="tabs2 admnav">${groups.map(([cap, list]) => `<div class="admcap">${cap}</div>` + list.map(([k, n, i]) => `<a href="#/admin/${k}" class="${k === tab ? 'on' : ''}">${ic(i, 20)}<span>${n}</span></a>`).join('')).join('')}</div><div class="admbody">${jump}<div class="admhead"><h1>${cur[1]}</h1><p class="mut">${cur[3]}</p></div>`, foot = '</div></div>';
+  const ago = t => { if (!t) return 'never'; const d = Date.now() / 1000 - t; return d < 90 ? 'just now' : d < 5400 ? Math.round(d / 60) + ' minutes ago' : d < 86400 * 2 ? Math.round(d / 3600) + ' hours ago' : Math.round(d / 86400) + ' days ago'; };
+  const bytes = b => b >= 2 ** 30 ? (b / 2 ** 30).toFixed(1) + ' GB' : b >= 2 ** 20 ? (b / 2 ** 20).toFixed(1) + ' MB' : Math.max(b ? 1 : 0, Math.round(b / 1024)) + ' KB';
+  const ini = n => n.trim().split(/\s+/).map(w => w[0]).join('').slice(0, 2).toUpperCase();
   const val = id => $(id).value, flash = (el, msg, cls = 'ok') => { el.className = cls; el.textContent = msg; };
   const pill = (state, text) => `<span class="pill ${state}">${text}</span>`;
   const sw = (id, on, label) => `<label class="swrow"><input type="checkbox" class="sw" id="${id}" ${on ? 'checked' : ''}><span>${label}</span></label>`;
@@ -668,9 +712,9 @@ async function pageAdmin(tab, nid) {
     const [d, ls, s] = await Promise.all([api('/dashboard'), api('/libraries'), api('/settings')]); libs = ls;
     const dl = (s.ffmpegState || '').startsWith('downloading');
     const notices = [];
-    if (!s.ffmpegFound) notices.push([dl ? 'warn' : 'bad', dl ? 'The sound and video converter is downloading. Until it finishes, some films play without sound.' : 'The sound and video converter is missing, so some films play without sound. Aurora retries the download by itself.', 'settings', 'Settings']);
+    if (!s.ffmpegFound) notices.push([dl ? 'warn' : 'bad', dl ? 'The sound and video converter is downloading. Until it finishes, some films play without sound.' : 'The sound and video converter is missing, so some films play without sound. Aurora retries the download by itself.', 'transcoding', 'Transcoding']);
     if (!ls.length) notices.push(['warn', 'No libraries yet. Add a folder of movies, shows or music to get started.', 'libraries', 'Add a library']);
-    if (!(s.tmdbKey || s.tmdbBuiltin)) notices.push(['warn', 'Posters and descriptions are off, because no artwork key is set.', 'settings', 'Settings']);
+    if (!(s.tmdbKey || s.tmdbBuiltin)) notices.push(['warn', 'Posters and descriptions are off, because no artwork key is set.', 'general', 'General']);
     if (d.remote.enabled && d.remote.state === 'error') notices.push(['bad', 'Watching away from home is not working: ' + esc(d.remote.message || ''), 'remote', 'Fix']);
     const when = t => new Date(t * 1000).toLocaleString([], { month: 'numeric', day: 'numeric', year: '2-digit', hour: 'numeric', minute: '2-digit' });
     const evIcon = { signin: 'users', signin_failed: 'lock', play: 'play', stop: 'pause', library: 'folder', update: 'update', server: 'gear' };
@@ -744,10 +788,13 @@ async function pageAdmin(tab, nid) {
     const users = await api('/users');
     afterRender = () => {
       $('#adduser').onclick = async () => { try { await api('/users', 'POST', { name: val('#nu'), password: val('#np'), admin: $('#na').checked }); toast('User added'); route(); } catch (e) { flash($('#ue'), e.message, 'err'); } };
+      $$('[data-resetpw]').forEach(b => b.onclick = () => {
+        modal(`<h2 style="margin-top:0">New password for ${esc(b.dataset.name)}</h2><p class="mut">Their devices are signed out and must sign in with the new password.</p><div class="frow"><input id="rp" type="password" placeholder="At least 6 characters" autocomplete="new-password" style="flex:1"></div><div class="frow"><button id="rpgo">Set password</button><button class="ghost" data-close>Cancel</button><span id="rpm" class="err"></span></div>`);
+        $('#rp').focus(); $('#rpgo').onclick = async () => { try { await api(`/users/${b.dataset.resetpw}/password`, 'POST', { password: val('#rp') }); closeModal(); toast('Password changed'); } catch (e) { $('#rpm').textContent = e.message; } };
+      });
       $$('[data-deluser]').forEach(b => b.onclick = async () => { if (confirm('Delete this user and their watch history?')) { await api('/users/' + b.dataset.deluser, 'DELETE'); route(); } });
     };
-    const ini = n => n.trim().split(/\s+/).map(w => w[0]).join('').slice(0, 2).toUpperCase();
-    return head + `<div class="panel flush"><div class="health">${users.map(u => `<div class="hrow"><span class="av">${esc(ini(u.name))}</span><div class="g"><b>${esc(u.name)}</b><span>${u.admin ? 'Administrator: can change settings and manage users' : 'Viewer: can watch and listen'}</span></div>${u.id === me.id ? pill('off', 'You') : `<button class="danger sm" data-deluser="${u.id}">Delete</button>`}</div>`).join('')}</div></div>
+    return head + `<div class="panel flush"><div class="health">${users.map(u => `<div class="hrow"><span class="av">${esc(ini(u.name))}</span><div class="g"><b>${esc(u.name)}</b><span>${u.admin ? 'Administrator: can change settings and manage users' : 'Viewer: can watch and listen'}</span></div>${u.id === me.id ? pill('off', 'You') + '<a href="#/admin/profile"><button class="ghost sm">Change password</button></a>' : `<div class="libact"><button class="ghost sm" data-resetpw="${u.id}" data-name="${esc(u.name)}">Reset password</button><button class="danger sm" data-deluser="${u.id}">Delete</button></div>`}</div>`).join('')}</div></div>
     <div class="panel"><h2>Add a user</h2>
     <div class="frow"><label>Username</label><input id="nu" type="text" placeholder="For example: Sam" autocomplete="off"></div>
     <div class="frow"><label>Password</label><input id="np" type="password" placeholder="At least 6 characters" autocomplete="new-password"></div>
@@ -755,32 +802,227 @@ async function pageAdmin(tab, nid) {
     <div class="frow"><label></label><button id="adduser">Add user</button><span id="ue"></span></div></div>` + foot;
   }
 
-  if (tab === 'settings') {
-    const [s, encs] = await Promise.all([api('/settings'), api('/encoders').catch(() => [])]);
+  /* ----- my preferences ----- */
+  if (tab === 'home') {
+    const rows = [['featured', 'Featured banner', 'The large rotating picture at the top.'], ['continue', 'Continue Watching', 'Things you started and did not finish.'], ['nextup', 'Next Up', 'The next episode of shows you are watching.'],
+      ['movies', 'Recently Added Movies', ''], ['shows', 'TV Shows', ''], ['episodes', 'Recently Added Episodes', ''], ['browse', 'Browse', 'Shortcuts to each library and My List.']];
+    const hid = new Set(prefs.hideRows || []);
+    afterRender = () => $$('[data-row]').forEach(c => c.onchange = () => { c.checked ? hid.delete(c.dataset.row) : hid.add(c.dataset.row); savePrefs({ hideRows: [...hid] }); });
+    return head + `<div class="panel flush">${rows.map(([k, n, d]) => `<label class="hrow pick"><div class="g"><b>${n}</b>${d ? `<span>${d}</span>` : ''}</div><input type="checkbox" class="sw" data-row="${k}" ${hid.has(k) ? '' : 'checked'} aria-label="${n}"></label>`).join('')}</div>
+    <p class="mut">A row only appears when it has something in it.</p>` + foot;
+  }
+
+  if (tab === 'playback') {
+    const langs = sel => LANGS.map(l => `<option value="${l[0]}" ${sel === l[0] ? 'selected' : ''}>${l[1]}</option>`).join('');
+    const mode = prefs.subMode || 'remember';
     afterRender = () => {
-      $('#save').onclick = async () => {
-        try { await api('/settings', 'PUT', { ...s, ffmpegPath: val('#ff'), tmdbKey: val('#tm'), scanMinutes: +val('#sm') || 0, httpsPort: +val('#hp') || 0, hwEncoder: val('#hw'), tlsCert: val('#tc'), tlsKey: val('#tk') }); flash($('#sv'), 'Saved. Changes to the secure port or certificate apply after a restart.'); } catch (e) { flash($('#sv'), e.message, 'err'); } };
-      $('#hwtest').onclick = async () => { const enc = val('#hw'); if (!enc) return flash($('#hwr'), 'The processor is selected. That always works.', 'mut'); flash($('#hwr'), 'Testing…', 'mut'); const r = await api('/encoders/test', 'POST', { encoder: enc }).catch(e => ({ ok: false, error: e.message })); r.ok ? flash($('#hwr'), '✓ Works on this PC') : flash($('#hwr'), '✗ Does not work on this PC: ' + (r.error || 'failed').slice(0, 200), 'err'); };
+      $('#pa').onchange = () => { store.set('alang', ''); savePrefs({ audioLang: val('#pa') }); };
+      $('#pm').onchange = () => savePrefs({ subMode: val('#pm') });
+      $('#pl').onchange = () => savePrefs({ subLang: val('#pl') });
+      $('#pn').onchange = () => savePrefs({ autoNext: $('#pn').checked });
     };
-    const encName = e => ({ h264_nvenc: 'NVIDIA graphics card', h264_qsv: 'Intel graphics', h264_amf: 'AMD graphics card' })[e] ? `${({ h264_nvenc: 'NVIDIA graphics card', h264_qsv: 'Intel graphics', h264_amf: 'AMD graphics card' })[e]} (${e})` : e;
-    const dl = (s.ffmpegState || '').startsWith('downloading');
-    return head + `<div class="panel"><h2>Sound and video conversion</h2>
-    <p class="mut">When a device cannot play a file as it is, Aurora converts it while you watch. This needs a helper program called ffmpeg, which Aurora installs for you.</p>
-    <div class="frow"><label>Converter</label>${s.ffmpegFound ? pill('ok', 'Installed') : dl ? pill('warn', 'Downloading…') : pill('bad', 'Missing')}<span class="mut">${s.ffmpegFound ? '' : dl ? 'Until it finishes, some films play without sound.' : 'Some films play without sound. Aurora retries the download by itself' + (s.ffmpegState ? ' (last attempt: ' + esc(s.ffmpegState) + ')' : '') + '.'}</span></div>
-    <div class="frow"><label>Convert video using</label><select id="hw"><option value="">The processor (works on every PC)</option>${encs.map(e => `<option value="${esc(e)}" ${s.hwEncoder === e ? 'selected' : ''}>${esc(encName(e))}</option>`).join('')}${s.hwEncoder && !encs.includes(s.hwEncoder) ? `<option selected>${esc(s.hwEncoder)}</option>` : ''}</select><button class="ghost" id="hwtest">Test</button></div>
-    <div class="frow"><label></label><span id="hwr" class="mut">${encs.length ? 'A graphics card converts faster and keeps the PC quieter. Press Test before saving.' : 'No graphics card option is available on this PC.'}</span></div></div>
+    return head + `<div class="panel"><h2>Sound</h2>
+    <div class="frow"><label>Preferred language</label><select id="pa"><option value="">The file's own default</option>${langs(prefs.audioLang || '')}</select></div>
+    <p class="mut">When a film has more than one soundtrack, Aurora starts with this language if the film has it.</p></div>
+    <div class="panel"><h2>Subtitles</h2>
+    <div class="frow"><label>Show subtitles</label><select id="pm"><option value="remember" ${mode === 'remember' ? 'selected' : ''}>The way I left them last time</option><option value="on" ${mode === 'on' ? 'selected' : ''}>Always, when the film has them</option><option value="off" ${mode === 'off' ? 'selected' : ''}>Never, unless I turn them on</option></select></div>
+    <div class="frow"><label>Preferred language</label><select id="pl">${langs(prefs.subLang || 'eng')}</select></div></div>
+    <div class="panel"><h2>TV shows</h2>${sw('pn', prefs.autoNext !== false, 'Play the next episode automatically')}
+    <p class="mut">When an episode ends, the next one starts after a short countdown.</p></div>` + foot;
+  }
+
+  if (tab === 'subtitles') {
+    const opt = (v, n, c) => `<option value="${v}" ${c === v ? 'selected' : ''}>${n}</option>`;
+    const show = () => { const b = $('#subdemo span'); if (!b) return; const c = cueStyle(); b.style.cssText = `font-size:${c.size * .22}px;color:${c.color};background:${c.bg};text-shadow:${c.shadow};padding:2px 8px;border-radius:4px`; };
+    afterRender = () => { show(); ['ss', 'sc', 'sb'].forEach(id => $('#' + id).onchange = async () => { await savePrefs({ subSize: val('#ss'), subColor: val('#sc'), subBack: val('#sb') }); show(); }); };
+    return head + `<div class="panel"><div id="subdemo"><span>This is how subtitles will look.</span></div>
+    <div class="frow"><label>Text size</label><select id="ss">${opt('small', 'Small', prefs.subSize)}${opt('normal', 'Normal', prefs.subSize || 'normal')}${opt('large', 'Large', prefs.subSize)}${opt('huge', 'Extra large', prefs.subSize)}</select></div>
+    <div class="frow"><label>Text colour</label><select id="sc">${opt('white', 'White', prefs.subColor || 'white')}${opt('yellow', 'Yellow', prefs.subColor)}</select></div>
+    <div class="frow"><label>Behind the text</label><select id="sb">${opt('box', 'A dark box', prefs.subBack || 'box')}${opt('shadow', 'A soft shadow only', prefs.subBack)}</select></div>
+    <p class="mut">These choices apply in web browsers. The Android app uses the phone's or TV's own caption style. Subtitles that are pictures (from discs) cannot be restyled.</p></div>` + foot;
+  }
+
+  if (tab === 'profile') {
+    afterRender = () => {
+      $('#pwgo').onclick = async () => { if (val('#pw2') !== val('#pw3')) return flash($('#pwm'), 'The two new passwords do not match.', 'err'); try { await api('/me/password', 'POST', { old: val('#pw1'), new: val('#pw2') }); flash($('#pwm'), 'Password changed.'); ['pw1', 'pw2', 'pw3'].forEach(i => $('#' + i).value = ''); } catch (e) { flash($('#pwm'), e.message, 'err'); } };
+      $('#out').onclick = async () => { await api('/logout', 'POST'); stopAll(); me = null; boot(); };
+    };
+    return head + `<div class="panel flush"><div class="hrow"><span class="av">${esc(ini(me.name))}</span><div class="g"><b>${esc(me.name)}</b><span>${me.admin ? 'Administrator: can change settings and manage users' : 'Viewer: can watch and listen'}</span></div><button class="ghost sm" id="out">Sign out</button></div></div>
+    <div class="panel"><h2>Change password</h2>
+    <div class="frow"><label>Current password</label><input id="pw1" type="password" autocomplete="current-password"></div>
+    <div class="frow"><label>New password</label><input id="pw2" type="password" placeholder="At least 6 characters" autocomplete="new-password"></div>
+    <div class="frow"><label>New password again</label><input id="pw3" type="password" autocomplete="new-password"></div>
+    <div class="frow"><label></label><button id="pwgo">Change password</button><span id="pwm"></span></div></div>` + foot;
+  }
+
+  /* ----- server ----- */
+  if (tab === 'general') {
+    const s = await api('/settings');
+    afterRender = () => { $('#save').onclick = async () => { try { await api('/settings', 'PUT', { ...s, serverName: val('#sn').trim(), tmdbKey: val('#tm'), scanMinutes: +val('#sm') || 0 }); flash($('#sv'), 'Saved.'); } catch (e) { flash($('#sv'), e.message, 'err'); } }; };
+    return head + `<div class="panel"><h2>Server name</h2>
+    <div class="frow"><label>Name</label><input id="sn" type="text" maxlength="40" value="${esc(s.serverName)}" placeholder="This PC's name"></div>
+    <p class="mut">Shown at the top of the dashboard. Leave it empty to use this PC's name.</p></div>
     <div class="panel"><h2>Posters and descriptions</h2>
     <p class="mut">Aurora looks up artwork and descriptions for your movies and shows from The Movie Database (TMDb).</p>
     <div class="frow"><label>Status</label>${s.tmdbKey ? pill('ok', 'Working, with your own key') : s.tmdbBuiltin ? pill('ok', 'Working') : pill('warn', 'Off: no key')}</div>
     <div class="frow"><label>Your own TMDb key</label><input id="tm" type="text" value="${esc(s.tmdbKey)}" placeholder="${s.tmdbBuiltin ? 'Not needed. Leave empty.' : 'Paste a TMDb API key to turn posters on'}"></div></div>
     <div class="panel"><h2>Finding new files</h2>
     <div class="frow"><label>Scan every</label><input id="sm" type="text" value="${s.scanMinutes}" style="max-width:90px;flex:none"><span class="mut">minutes. Use 0 to scan only when you press “Scan for new files”.</span></div></div>
-    <details class="panel adv"><summary><h2>Advanced</h2><span class="mut">Most people never need these.</span></summary>
-    <div class="frow"><label>ffmpeg location</label><input id="ff" type="text" value="${esc(s.ffmpegPath)}" placeholder="Found automatically"></div>
-    <div class="frow"><label>Secure (https) port</label><input id="hp" type="text" value="${s.httpsPort}" style="max-width:90px;flex:none"><span class="mut">Used by the phone app away from home and by Chromecast. 0 turns it off.</span></div>
+    <div class="savebar"><button id="save">Save</button><span id="sv"></span></div>` + foot;
+  }
+
+  if (tab === 'network') {
+    const [s, d] = await Promise.all([api('/settings'), api('/dashboard')]);
+    const ra = d.remote;
+    afterRender = () => { $('#save').onclick = async () => { try { await api('/settings', 'PUT', { ...s, httpsPort: +val('#hp') || 0, tlsCert: val('#tc'), tlsKey: val('#tk') }); flash($('#sv'), 'Saved. Restart the server (the power button on the Dashboard) to apply.'); } catch (e) { flash($('#sv'), e.message, 'err'); } }; };
+    return head + `<div class="panel"><h2>Addresses</h2>
+    <div class="frow"><label>At home (Wi-Fi)</label><div class="addr">${d.lan.map(t => `<code>${esc(t)}</code>`).join('') || '<span class="err">No home-network address found on this PC.</span>'}</div></div>
+    <div class="frow"><label>Away from home</label>${!ra.enabled ? pill('off', 'Off') : ra.state === 'ok' ? pill('ok', 'Working') + `<code>${esc(ra.url)}</code>` : ra.state === 'error' ? pill('bad', 'Not working') : pill('warn', 'Setting up…')}<a href="#/admin/remote"><button class="ghost sm">${ra.enabled ? 'Details' : 'Turn on'}</button></a></div>
+    <div class="frow"><label>Web port</label><b>${d.httpPort}</b><span class="mut">Chosen when Aurora was installed.</span></div></div>
+    <div class="panel"><h2>Secure connection (https)</h2>
+    <div class="frow"><label>Secure port</label><input id="hp" type="text" value="${s.httpsPort}" style="max-width:90px;flex:none"><span class="mut">Used by the phone app away from home and by Chromecast. 0 turns it off.</span></div>
     <div class="frow"><label>Certificate file</label><input id="tc" type="text" value="${esc(s.tlsCert)}" placeholder="Optional: your own certificate (.pem)"></div>
-    <div class="frow"><label>Certificate key file</label><input id="tk" type="text" value="${esc(s.tlsKey)}" placeholder="Optional: its private key (.pem)"></div></details>
-    <div class="savebar"><button id="save">Save settings</button><span id="sv"></span></div>` + foot;
+    <div class="frow"><label>Certificate key file</label><input id="tk" type="text" value="${esc(s.tlsKey)}" placeholder="Optional: its private key (.pem)"></div>
+    <p class="mut">Without your own certificate, Aurora makes one itself. The connection is still encrypted, but browsers show a warning on the first visit.</p></div>
+    <div class="savebar"><button id="save">Save</button><span id="sv"></span></div>` + foot;
+  }
+
+  if (tab === 'transcoding') {
+    const [s, encs, d] = await Promise.all([api('/settings'), api('/encoders').catch(() => []), api('/dashboard')]);
+    const busy = d.nowPlaying.filter(n => /^Convert/.test(n.streamHow || '') || /^Convert/.test(n.videoHow || '') || /^Convert/.test(n.audioHow || '')).length;
+    afterRender = () => {
+      $('#save').onclick = async () => { try { await api('/settings', 'PUT', { ...s, ffmpegPath: val('#ff'), hwEncoder: val('#hw') }); flash($('#sv'), 'Saved.'); } catch (e) { flash($('#sv'), e.message, 'err'); } };
+      $('#hwtest').onclick = async () => { const enc = val('#hw'); if (!enc) return flash($('#hwr'), 'The processor is selected. That always works.', 'mut'); flash($('#hwr'), 'Testing…', 'mut'); const r = await api('/encoders/test', 'POST', { encoder: enc }).catch(e => ({ ok: false, error: e.message })); r.ok ? flash($('#hwr'), '✓ Works on this PC') : flash($('#hwr'), '✗ Does not work on this PC: ' + (r.error || 'failed').slice(0, 200), 'err'); };
+      $('#clean').onclick = async () => { try { await api('/tasks/cleanup/run', 'POST'); toast('Clearing temporary files…'); } catch (e) { toast(e.message, { type: 'error' }); } };
+    };
+    const names = { h264_nvenc: 'NVIDIA graphics card', h264_qsv: 'Intel graphics', h264_amf: 'AMD graphics card' }, encName = e => names[e] ? `${names[e]} (${e})` : e;
+    const dl = (s.ffmpegState || '').startsWith('downloading');
+    return head + `<div class="panel"><h2>Converter</h2>
+    <p class="mut">When a device cannot play a file as it is, Aurora converts it while you watch. This needs a helper program called ffmpeg, which Aurora installs for you.</p>
+    <div class="frow"><label>Converter</label>${s.ffmpegFound ? pill('ok', 'Installed') : dl ? pill('warn', 'Downloading…') : pill('bad', 'Missing')}<span class="mut">${s.ffmpegFound ? '' : dl ? 'Until it finishes, some films play without sound.' : 'Some films play without sound. Aurora retries the download by itself' + (s.ffmpegState ? ' (last attempt: ' + esc(s.ffmpegState) + ')' : '') + '.'}</span></div>
+    <div class="frow"><label>Converting right now</label><b>${busy}</b><span class="mut">${busy === 1 ? 'stream' : 'streams'}. See the <a class="acc" href="#/admin">Dashboard</a> for details.</span></div>
+    <div class="frow"><label>ffmpeg location</label><input id="ff" type="text" value="${esc(s.ffmpegPath)}" placeholder="Found automatically"></div></div>
+    <div class="panel"><h2>Speed</h2>
+    <div class="frow"><label>Convert video using</label><select id="hw"><option value="">The processor (works on every PC)</option>${encs.map(e => `<option value="${esc(e)}" ${s.hwEncoder === e ? 'selected' : ''}>${esc(encName(e))}</option>`).join('')}${s.hwEncoder && !encs.includes(s.hwEncoder) ? `<option selected>${esc(s.hwEncoder)}</option>` : ''}</select><button class="ghost" id="hwtest">Test</button></div>
+    <div class="frow"><label></label><span id="hwr" class="mut">${encs.length ? 'A graphics card converts faster and keeps the PC quieter. Press Test before saving.' : 'No graphics card option is available on this PC.'}</span></div></div>
+    <div class="savebar"><button id="save">Save</button><span id="sv"></span></div>
+    <div class="panel"><h2>Temporary files</h2><p class="mut">Converted video is kept for a short while so that skipping back is instant. Aurora clears it every day by itself.</p><button class="ghost" id="clean">Clear now</button></div>` + foot;
+  }
+
+  if (tab === 'database') {
+    const d = await api('/database');
+    afterRender = () => { $('#opt').onclick = async () => { try { await api('/tasks/optimize/run', 'POST'); toast('Tidying the database…'); setTimeout(() => { if (nid === navId) route(); }, 2500); } catch (e) { toast(e.message, { type: 'error' }); } }; };
+    return head + `<div class="panel"><h2>Where Aurora keeps its records</h2>
+    <p class="mut">The database holds your library list, users, watch history and settings. It does not hold your films; those stay where they are.</p>
+    <div class="frow"><label>File</label><code>${esc(d.path)}</code></div>
+    <div class="frow"><label>Size</label><b>${bytes(d.size)}</b></div>
+    <div class="frow"><label>Type</label><span>${esc(d.engine)}</span></div>
+    <div class="frow"><label>Data folder</label><code>${esc(d.dataFolder)}</code></div></div>
+    <div class="panel"><h2>What is in it</h2><div class="stats">${Object.entries(d.counts).map(([k, v]) => `<div class="stat"><b>${v.toLocaleString()}</b><span>${esc(k)}</span></div>`).join('')}</div></div>
+    <div class="panel"><h2>Care</h2><p class="mut">Aurora tidies the database once a week and backs it up every day. You can do either now.</p>
+    <div class="frow"><button class="ghost" id="opt">Tidy up now</button><a href="#/admin/backup"><button class="ghost">Backup &amp; restore</button></a></div></div>` + foot;
+  }
+
+  if (tab === 'tasks') {
+    const draw = list => list.map(t => `<div class="hrow"><div class="libic">${ic('clock', 24)}</div><div class="g"><b>${esc(t.name)} ${t.running ? pill('warn', 'Running…') : !t.lastAt ? pill('off', 'Not run yet') : t.ok ? pill('ok', 'OK') : pill('bad', 'Failed')}</b><span>${esc(t.desc)}</span>
+      <span>${t.everyHours ? `Runs every ${t.everyHours >= 48 ? t.everyHours / 24 + ' days' : t.everyHours + ' hours'}` : 'Runs on its own schedule'}${t.lastAt ? ` · Last run ${ago(t.lastAt)}${t.lastMs >= 1000 ? `, took ${dur(t.lastMs / 1000)}` : ''}${t.result ? ' · ' + esc(t.result) : ''}` : ''}</span></div>
+      <button class="ghost sm" data-run="${t.id}" ${t.running ? 'disabled' : ''}>Run now</button></div>`).join('');
+    const wire = () => $$('[data-run]').forEach(b => b.onclick = async () => { b.disabled = true; try { await api(`/tasks/${b.dataset.run}/run`, 'POST'); } catch (e) { toast(e.message, { type: 'error' }); } refresh(); });
+    const refresh = async () => { const el = $('#tasklist'); if (!el || nid !== navId) return false; try { el.innerHTML = draw(await api('/tasks')); wire(); } catch { } return true; };
+    const list = await api('/tasks');
+    afterRender = () => { wire(); const t = setInterval(async () => { if (document.hidden) return; if (!await refresh()) clearInterval(t); }, 3000); };
+    return head + `<div class="panel flush" id="tasklist">${draw(list)}</div>` + foot;
+  }
+
+  if (tab === 'logs') {
+    const l = await api('/logs?lines=500');
+    afterRender = () => {
+      const box = $('#logbox'), paint = () => { const q = val('#lq').toLowerCase(); const rows = l.lines.filter(x => !q || x.toLowerCase().includes(q)); box.textContent = rows.join('\n') || (l.lines.length ? 'No lines match.' : 'The log is empty.'); box.scrollTop = box.scrollHeight; };
+      paint(); $('#lq').oninput = paint; $('#lref').onclick = () => route();
+    };
+    return head + `<div class="frow"><input id="lq" type="text" placeholder="Filter, for example: error" style="max-width:320px"><button class="ghost" id="lref">Refresh</button><a href="/api/logs?download=1" download="aurora.log"><button class="ghost">Download the whole log</button></a></div>
+    <pre id="logbox" class="logbox" tabindex="0"></pre>
+    <p class="mut">Showing the newest ${l.lines.length} lines of <code>${esc(l.path)}</code> (${bytes(l.size)}). If you ask for help, this file explains what the server was doing.</p>` + foot;
+  }
+
+  if (tab === 'backup') {
+    const b = await api('/backups');
+    afterRender = () => {
+      $('#bknow').onclick = async () => { flash($('#bkm'), 'Backing up…', 'mut'); try { await api('/backups', 'POST'); toast('Backup made'); route(); } catch (e) { flash($('#bkm'), e.message, 'err'); } };
+      $$('[data-delbk]').forEach(x => x.onclick = async () => { if (confirm('Delete this backup?')) { await api('/backups/' + x.dataset.delbk, 'DELETE'); route(); } });
+      $$('[data-restore]').forEach(x => x.onclick = async () => {
+        if (!confirm('Restore this backup?\n\nUsers, watch history, libraries and settings go back to how they were when it was made. Aurora restarts, and everyone has to sign in again. Your films are not touched.')) return;
+        try { const r = await api(`/backups/${x.dataset.restore}/restore`, 'POST'); if (r.restarting) { toast('Restoring. Aurora is restarting…', { ms: 9000 }); setTimeout(() => location.reload(), 8000); } else flash($('#bkm'), 'Ready. Restart Aurora to finish restoring.'); } catch (e) { toast(e.message, { type: 'error' }); }
+      });
+      $('#bkfile').onchange = async e => { const f = e.target.files[0]; if (!f) return; flash($('#bkum'), 'Uploading…', 'mut'); const r = await fetch('/api/backups/upload', { method: 'POST', body: f }); const j = await r.json().catch(() => ({})); if (!r.ok) return flash($('#bkum'), j.error || 'Upload failed', 'err'); toast('Backup added to the list'); route(); };
+    };
+    return head + `<div class="panel"><h2>Back up now</h2><p class="mut">A backup is one zip file with your users, watch history, libraries and settings. It does not include your films. Aurora also makes one by itself every day and keeps the newest seven.</p>
+    <div class="frow"><button id="bknow">Back up now</button><span id="bkm"></span></div><p class="mut">Backups are kept in <code>${esc(b.folder)}</code></p></div>
+    <div class="panel flush">${b.backups.map(x => `<div class="hrow"><div class="libic">${ic('backup', 24)}</div><div class="g"><b>${new Date(x.at * 1000).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })} ${x.auto ? pill('off', 'Automatic') : ''}</b><span>${esc(x.name)} · ${bytes(x.size)}</span></div>
+      <div class="libact"><a href="/api/backups/${esc(x.name)}" download><button class="ghost sm">Download</button></a><button class="ghost sm" data-restore="${esc(x.name)}">Restore</button><button class="danger sm" data-delbk="${esc(x.name)}">Delete</button></div></div>`).join('') || '<div class="quiet" style="padding:22px">No backups yet.</div>'}</div>
+    <div class="panel"><h2>Restore from a file</h2><p class="mut">Moving to a new PC? Choose a backup zip you downloaded earlier. It is added to the list above, where you can restore it.</p>
+    <div class="frow"><input type="file" id="bkfile" accept=".zip"><span id="bkum"></span></div></div>` + foot;
+  }
+
+  /* ----- devices ----- */
+  if (tab === 'devices') {
+    const list = await api('/devices');
+    afterRender = () => $$('[data-deldev]').forEach(b => b.onclick = async () => { if (confirm('Sign this device out? It has to sign in again to keep watching.')) { await api('/devices/' + b.dataset.deldev, 'DELETE'); route(); } });
+    return head + `<div class="panel flush">${list.map(d => `<div class="hrow"><div class="libic">${ic(/TV/i.test(d.app + d.device) ? 'tv' : 'devices', 24)}</div><div class="g"><b>${esc(d.device || 'Unknown device')}</b><span>${esc(d.app || 'Unknown app')} · signed in as ${esc(d.user)}</span><span>Last used ${ago(d.lastSeen)}${d.ip ? ' · ' + esc(d.ip) : ''}</span></div>
+      ${d.current ? pill('off', 'This device') : `<button class="danger sm" data-deldev="${d.id}">Sign out</button>`}</div>`).join('')}</div>
+    <p class="mut">Every browser, phone and TV that is signed in. Signing a device out does not change the password; to keep someone out for good, also change the user's password on the Users page.</p>` + foot;
+  }
+
+  if (tab === 'dlna') {
+    const s = await api('/settings');
+    afterRender = () => { const save = async () => { try { await api('/settings', 'PUT', { ...s, dlnaEnabled: $('#dlna').checked, dlnaName: val('#dn') || s.dlnaName }); toast('Saved'); route(); } catch (e) { toast(e.message, { type: 'error' }); } }; $('#dlna').onchange = save; $('#dn').onchange = save; };
+    return head + `<div class="panel"><h2>Smart TVs, consoles and VLC ${s.dlnaEnabled ? pill('ok', 'On') : pill('off', 'Off')}</h2>
+    ${sw('dlna', s.dlnaEnabled, 'Show Aurora in the source list of TVs and players on my network')}
+    <div class="frow"><label>Name shown on the TV</label><input id="dn" type="text" value="${esc(s.dlnaName)}"></div>
+    <p class="mut">DLNA is an older way of connecting that many TVs and consoles have built in. It has no sign-in: while it is on, anyone on your home network can browse and play the library. It is never reachable from the internet.</p></div>` + foot;
+  }
+
+  /* ----- advanced ----- */
+  if (tab === 'apikeys') {
+    const keys = await api('/apikeys');
+    afterRender = () => {
+      $('#kadd').onclick = async () => {
+        try {
+          const r = await api('/apikeys', 'POST', { name: val('#kn') });
+          modal(`<h2 style="margin-top:0">Your new key</h2><p>Copy it now. For safety, Aurora never shows it again.</p><div class="addr"><code id="knew">${esc(r.key)}</code></div><div class="frow"><button id="kcopy">Copy</button><button class="ghost" data-close>Done</button></div>`);
+          $('#kcopy').onclick = () => navigator.clipboard?.writeText(r.key).then(() => toast('Copied'), () => toast('Select the key and copy it by hand', { type: 'error' }));
+          $('#modal').addEventListener('click', function f() { if ($('#modal').hidden) { $('#modal').removeEventListener('click', f); route(); } });
+        } catch (e) { flash($('#km'), e.message, 'err'); }
+      };
+      $$('[data-delkey]').forEach(b => b.onclick = async () => { if (confirm('Delete this key? Anything that uses it stops working.')) { await api('/apikeys/' + b.dataset.delkey, 'DELETE'); route(); } });
+    };
+    return head + `<div class="panel flush">${keys.map(k => `<div class="hrow"><div class="libic">${ic('key', 24)}</div><div class="g"><b>${esc(k.name)}</b><span><code>${esc(k.hint)}</code> · made ${ago(k.created)} by ${esc(k.user)}</span><span>${k.lastUsed ? 'Last used ' + ago(k.lastUsed) : 'Never used'}</span></div><button class="danger sm" data-delkey="${k.id}">Delete</button></div>`).join('') || '<div class="quiet" style="padding:22px">No keys yet.</div>'}</div>
+    <div class="panel"><h2>Make a key</h2><p class="mut">A key lets a script or another program talk to Aurora without a password. It has full administrator access, so keep it secret.</p>
+    <div class="frow"><label>What is it for?</label><input id="kn" type="text" maxlength="60" placeholder="For example: Home Assistant"><button id="kadd">Make key</button><span id="km"></span></div></div>
+    <details class="panel adv"><summary><h2>How to use a key</h2></summary><p class="mut">Send it in a header named <code>X-Aurora-Key</code> with any request to this server's API. For example:</p>
+    <pre class="logbox" style="height:auto">curl -H "X-Aurora-Key: aur_your_key" ${esc(location.origin)}/api/stats</pre></details>` + foot;
+  }
+
+  if (tab === 'metadata') {
+    const kind = location.hash.endsWith('/show') ? 'show' : 'movie';
+    const draw = list => list.map(x => `<div class="hrow">${x.poster ? `<img class="mdp" src="${esc(x.poster)}" alt="" loading="lazy">` : '<span class="mdp"></span>'}<div class="g"><b>${esc(x.title)}${x.year ? ` <span class="mut">(${x.year})</span>` : ''} ${x.manual ? pill('off', 'Set by hand') : x.matched ? pill('ok', 'Matched') : pill('warn', 'No poster')}</b>
+      <span>${kind === 'show' ? x.episodes + ' episodes' : esc(x.path)}</span></div><div class="libact"><button class="ghost sm" data-fix="${x.id}" data-name="${esc(x.title)}">Find match…</button>${kind === 'movie' ? `<button class="ghost sm" data-edit="${x.id}">Edit…</button>` : ''}</div></div>`).join('') || '<div class="quiet" style="padding:22px">Nothing to show.</div>';
+    let list = await api('/metadata?kind=' + kind);
+    const wire = () => {
+      $$('[data-fix]').forEach(b => b.onclick = () => fixMatch(+b.dataset.fix, kind, b.dataset.name));
+      $$('[data-edit]').forEach(b => b.onclick = () => {
+        const x = list.find(i => i.id === +b.dataset.edit);
+        modal(`<h2 style="margin-top:0">Edit details</h2><div class="frow"><label>Title</label><input id="et" type="text" value="${esc(x.title)}"></div><div class="frow"><label>Year</label><input id="ey" type="text" value="${x.year || ''}" style="max-width:100px;flex:none"></div>
+          <div class="frow"><label>Description</label><textarea id="eo" rows="5" style="flex:1;min-width:200px">${esc(x.overview)}</textarea></div><div class="frow"><button id="esave">Save</button><button class="ghost" data-close>Cancel</button><span id="em" class="err"></span></div>`);
+        $('#esave').onclick = async () => { try { await api(`/media/${x.id}/meta`, 'PUT', { title: val('#et'), year: +val('#ey') || 0, overview: val('#eo') }); closeModal(); toast('Saved'); load(); } catch (e) { $('#em').textContent = e.message; } };
+      });
+    };
+    const load = async () => { if (!$('#mdlist')) return; list = await api(`/metadata?kind=${kind}&q=${enc(val('#mdq'))}${$('#mdun').checked ? '&unmatched=1' : ''}`); $('#mdlist').innerHTML = draw(list); $('#mdn').textContent = list.length + (kind === 'show' ? ' shows' : ' films'); wire(); };
+    let timer; afterRender = () => { wire(); $('#mdq').oninput = () => { clearTimeout(timer); timer = setTimeout(load, 250); }; $('#mdun').onchange = load; };
+    return head + `<div class="seg"><a href="#/admin/metadata" class="${kind === 'movie' ? 'on' : ''}">Movies</a><a href="#/admin/metadata/show" class="${kind === 'show' ? 'on' : ''}">TV shows</a></div>
+    <div class="frow"><input id="mdq" type="text" placeholder="Search by title" style="max-width:320px">${sw('mdun', false, 'Only those without a poster')}<span class="mut" id="mdn">${list.length} ${kind === 'show' ? 'shows' : 'films'}</span></div>
+    <div class="panel flush" id="mdlist">${draw(list)}</div>
+    <p class="mut">“Find match” looks the title up again and takes the poster and description you pick. Anything set by hand is kept when Aurora refreshes posters.</p>` + foot;
   }
 
   if (tab === 'remote') {
@@ -790,8 +1032,6 @@ async function pageAdmin(tab, nid) {
     afterRender = () => {
       $('#ra').onchange = async () => { await api('/remote', 'POST', { enabled: $('#ra').checked }).catch(e => alert(e.message)); route(); };
       const again = $('#raretry'); if (again) again.onclick = async () => { await api('/remote', 'POST', { enabled: true }); route(); };
-      const saveDlna = async () => { try { await api('/settings', 'PUT', { ...s, dlnaEnabled: $('#dlna').checked, dlnaName: val('#dn') || s.dlnaName }); toast('Saved'); route(); } catch (e) { toast(e.message, { type: 'error' }); } };
-      $('#dlna').onchange = saveDlna; $('#dn').onchange = saveDlna;
       if (st.state === 'working' && location.hash === '#/admin/remote') setTimeout(() => { if (location.hash === '#/admin/remote') route(); }, 2500);
     };
     const box = st.state === 'ok' ? `<div class="note ok"><b>It works.</b> ${esc(st.message)}</div><p>Address to use when you are away from home:</p><div class="addr"><a href="${esc(st.url)}"><code>${esc(st.url)}</code></a></div>
@@ -816,9 +1056,8 @@ async function pageAdmin(tab, nid) {
     <div class="frow"><label>This page</label>${isSecureContext ? pill('ok', 'Ready to cast') : pill('warn', 'Open the secure address to cast')}${isSecureContext ? '' : `<a href="${esc(sec)}"><code>${esc(sec)}</code></a>`}</div>
     <p class="mut">Chrome only allows casting from a secure (https) page. The Chromecast and this PC must be on the same network.</p></div>
     <div class="panel"><h2>Smart TVs, consoles and VLC</h2>
-    ${sw('dlna', s.dlnaEnabled, 'Show Aurora in the source list of TVs and players on my network (DLNA)')}
-    <div class="frow"><label>Name shown on the TV</label><input id="dn" type="text" value="${esc(s.dlnaName)}"></div>
-    <p class="mut">This way of connecting has no sign-in: while it is on, anyone on your home network can browse and play the library. It is never reachable from the internet.</p></div>` + foot;
+    <div class="frow"><label>DLNA</label>${s.dlnaEnabled ? pill('ok', 'On') : pill('off', 'Off')}<a href="#/admin/dlna"><button class="ghost sm">Set up</button></a></div>
+    <p class="mut">Many TVs and consoles can find Aurora by themselves, without the app.</p></div>` + foot;
   }
 
   if (tab === 'updates') {

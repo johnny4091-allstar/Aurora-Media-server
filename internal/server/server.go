@@ -45,6 +45,8 @@ type Server struct {
 	scanMu   sync.Mutex
 	scanning map[int64]bool
 	play     playing
+	seenAt   sync.Map // session token -> time of the last "last seen" write
+	tasks    taskState
 }
 
 type ctxKey int
@@ -103,6 +105,26 @@ func (s *Server) Handler() http.Handler {
 	usr("GET /api/media/{id}/next", s.nextEpisode)
 	adm("GET /api/stats", s.stats)
 	adm("GET /api/dashboard", s.dashboard)
+	adm("GET /api/devices", s.listDevices)
+	adm("DELETE /api/devices/{id}", s.delDevice)
+	adm("GET /api/apikeys", s.listKeys)
+	adm("POST /api/apikeys", s.addKey)
+	adm("DELETE /api/apikeys/{id}", s.delKey)
+	adm("GET /api/tasks", s.listTasks)
+	adm("POST /api/tasks/{id}/run", s.runTaskNow)
+	adm("GET /api/backups", s.listBackups)
+	adm("POST /api/backups", s.makeBackup)
+	adm("POST /api/backups/upload", s.uploadBackup)
+	adm("GET /api/backups/{name}", s.getBackup)
+	adm("DELETE /api/backups/{name}", s.delBackup)
+	adm("POST /api/backups/{name}/restore", s.restoreBackup)
+	adm("GET /api/database", s.databaseInfo)
+	adm("GET /api/logs", s.getLogs)
+	adm("GET /api/metadata", s.listMetadata)
+	adm("PUT /api/media/{id}/meta", s.editMeta)
+	adm("POST /api/users/{id}/password", s.resetPassword)
+	usr("GET /api/prefs", s.getPrefs)
+	usr("PUT /api/prefs", s.putPrefs)
 	adm("GET /api/activity", s.listActivity)
 	adm("POST /api/restart", s.restartServer)
 	usr("POST /api/media/{id}/ping", s.ping)
@@ -138,6 +160,7 @@ func (s *Server) Handler() http.Handler {
 
 // StartBackground launches the periodic rescan and (optional) auto-update loops.
 func (s *Server) StartBackground(ctx context.Context) {
+	go s.runTasks(ctx)
 	go func() {
 		// Shortly after every start (including right after an update): pick up new files and
 		// fill in any missing posters without waiting for the first timed rescan.

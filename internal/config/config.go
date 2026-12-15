@@ -24,6 +24,7 @@ type Config struct {
 	HWEncoder    string `json:"hwEncoder"`
 	DLNAEnabled  bool   `json:"dlnaEnabled"`
 	DLNAName     string `json:"dlnaName"`
+	ServerName   string `json:"serverName"` // shown on the dashboard; empty = the PC's name
 	DLNAUUID     string `json:"dlnaUuid"`
 	TLSCert      string `json:"tlsCert"`
 	TLSKey       string `json:"tlsKey"`

@@ -16,6 +16,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/johnny4091-allstar/aurora-media-server/internal/config"
 	"github.com/johnny4091-allstar/aurora-media-server/internal/db"
@@ -657,5 +658,178 @@ func TestDashboard(t *testing.T) {
 	anon.Body.Close()
 	if anon.StatusCode != 401 {
 		t.Fatalf("dashboard without sign-in: %d", anon.StatusCode)
+	}
+}
+
+func TestManagement(t *testing.T) {
+	e := setup(t)
+	e.do("POST", "/api/setup", map[string]string{"name": "admin", "password": "secret123"}, nil)
+	os.WriteFile(filepath.Join(e.lib, "One (2001).mkv"), []byte("x"), 0o644)
+	e.do("POST", "/api/libraries", map[string]string{"name": "M", "kind": "movie", "path": e.lib}, nil)
+	items := waitItems(e, 1)
+
+	// devices: this browser is listed and marked as the current one
+	var devs []struct {
+		ID      int64
+		User    string
+		Current bool
+	}
+	e.do("GET", "/api/devices", nil, &devs)
+	if len(devs) != 1 || !devs[0].Current || devs[0].User != "admin" {
+		t.Fatalf("devices: %+v", devs)
+	}
+
+	// API keys: shown once, work without a cookie, stop working when deleted
+	var made struct{ Key string }
+	if c := e.do("POST", "/api/apikeys", map[string]string{"name": "script"}, &made); c != 201 || !strings.HasPrefix(made.Key, "aur_") {
+		t.Fatalf("create key: %d %q", c, made.Key)
+	}
+	withKey := func(k string) int {
+		r, _ := http.NewRequest("GET", e.ts.URL+"/api/stats", nil)
+		r.Header.Set("X-Aurora-Key", k)
+		resp, err := http.DefaultClient.Do(r)
+		if err != nil {
+			t.Fatal(err)
+		}
+		resp.Body.Close()
+		return resp.StatusCode
+	}
+	if c := withKey(made.Key); c != 200 {
+		t.Fatalf("a valid key was refused: %d", c)
+	}
+	if c := withKey("aur_wrong"); c != 401 {
+		t.Fatalf("a wrong key was accepted: %d", c)
+	}
+	var keys []struct {
+		ID   int64
+		Hint string
+	}
+	e.do("GET", "/api/apikeys", nil, &keys)
+	if len(keys) != 1 || strings.Contains(keys[0].Hint, made.Key[10:30]) {
+		t.Fatalf("the key list must not reveal keys: %+v", keys)
+	}
+	e.do("DELETE", "/api/apikeys/"+itoa(keys[0].ID), nil, nil)
+	if c := withKey(made.Key); c != 401 {
+		t.Fatalf("a deleted key still works: %d", c)
+	}
+
+	// preferences are per user
+	e.do("PUT", "/api/prefs", map[string]any{"audioLang": "spa", "autoNext": false}, nil)
+	var prefs map[string]any
+	e.do("GET", "/api/prefs", nil, &prefs)
+	if prefs["audioLang"] != "spa" || prefs["autoNext"] != false {
+		t.Fatalf("prefs: %+v", prefs)
+	}
+
+	// metadata: edit a film by hand
+	id := itoa(items[0].ID)
+	if c := e.do("PUT", "/api/media/"+id+"/meta", map[string]any{"title": "Uno", "year": 1999, "overview": "x"}, nil); c != 200 {
+		t.Fatalf("edit: %d", c)
+	}
+	var meta []struct {
+		Title  string
+		Year   int
+		Manual bool
+	}
+	e.do("GET", "/api/metadata?kind=movie&unmatched=1", nil, &meta)
+	if len(meta) != 1 || meta[0].Title != "Uno" || meta[0].Year != 1999 || !meta[0].Manual {
+		t.Fatalf("metadata: %+v", meta)
+	}
+
+	// scheduled tasks: run one and see its result
+	var tasks []struct {
+		ID, Result string
+		LastAt     int64
+		OK         bool
+	}
+	if c := e.do("POST", "/api/tasks/cleanup/run", nil, nil); c != 202 {
+		t.Fatalf("run task: %d", c)
+	}
+	for i := 0; i < 50; i++ {
+		e.do("GET", "/api/tasks", nil, &tasks)
+		done := false
+		for _, x := range tasks {
+			done = done || (x.ID == "cleanup" && x.LastAt > 0 && x.OK)
+		}
+		if done {
+			break
+		}
+		if i == 49 {
+			t.Fatalf("the task never finished: %+v", tasks)
+		}
+		time.Sleep(100 * time.Millisecond)
+	}
+	if c := e.do("POST", "/api/tasks/nope/run", nil, nil); c != 404 {
+		t.Fatalf("unknown task: %d", c)
+	}
+
+	// backup: create, list, download, refuse odd names, restore stages the database
+	var b struct{ Name string }
+	if c := e.do("POST", "/api/backups", nil, &b); c != 201 || b.Name == "" {
+		t.Fatalf("backup: %d", c)
+	}
+	var bl struct {
+		Backups []struct {
+			Name string
+			Size int64
+		}
+	}
+	e.do("GET", "/api/backups", nil, &bl)
+	if len(bl.Backups) != 1 || bl.Backups[0].Size < 1000 {
+		t.Fatalf("backups: %+v", bl)
+	}
+	resp, _ := e.c.Get(e.ts.URL + "/api/backups/" + b.Name)
+	head := make([]byte, 2)
+	io.ReadFull(resp.Body, head)
+	resp.Body.Close()
+	if string(head) != "PK" {
+		t.Fatal("the backup download is not a zip")
+	}
+	if c := e.do("GET", "/api/backups/..%2f..%2fconfig.json", nil, nil); c != 404 {
+		t.Fatalf("path escape: %d", c)
+	}
+	junk, _ := http.NewRequest("POST", e.ts.URL+"/api/backups/upload", strings.NewReader("not a zip"))
+	jr, _ := e.c.Do(junk)
+	jr.Body.Close()
+	if jr.StatusCode != 400 {
+		t.Fatalf("a junk upload was accepted: %d", jr.StatusCode)
+	}
+	if c := e.do("POST", "/api/backups/"+b.Name+"/restore", nil, nil); c != 200 {
+		t.Fatalf("restore: %d", c)
+	}
+
+	// logs, database info, password reset
+	var lg struct{ Lines []string }
+	if c := e.do("GET", "/api/logs", nil, &lg); c != 200 {
+		t.Fatalf("logs: %d", c)
+	}
+	var dbi struct {
+		Size   int64
+		Counts map[string]int
+	}
+	e.do("GET", "/api/database", nil, &dbi)
+	if dbi.Size == 0 || dbi.Counts["Users"] != 1 {
+		t.Fatalf("database: %+v", dbi)
+	}
+	e.do("POST", "/api/users", map[string]any{"name": "kid", "password": "secret123"}, nil)
+	var users []struct {
+		ID   int64
+		Name string
+	}
+	e.do("GET", "/api/users", nil, &users)
+	var kid int64
+	for _, u := range users {
+		if u.Name == "kid" {
+			kid = u.ID
+		}
+	}
+	if c := e.do("POST", "/api/users/"+itoa(kid)+"/password", map[string]string{"password": "newpass99"}, nil); c != 200 {
+		t.Fatalf("reset: %d", c)
+	}
+	other := &http.Client{}
+	lr, _ := other.Post(e.ts.URL+"/api/login", "application/json", strings.NewReader(`{"name":"kid","password":"newpass99"}`))
+	lr.Body.Close()
+	if lr.StatusCode != 200 {
+		t.Fatalf("the new password does not work: %d", lr.StatusCode)
 	}
 }
