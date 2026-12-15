@@ -582,3 +582,80 @@ func TestMyList(t *testing.T) {
 		t.Fatalf("kid sees admin's list: %+v", list)
 	}
 }
+
+func TestDashboard(t *testing.T) {
+	e := setup(t)
+	e.do("POST", "/api/setup", map[string]string{"name": "admin", "password": "secret123"}, nil)
+	os.WriteFile(filepath.Join(e.lib, "One (2001).mkv"), []byte("x"), 0o644)
+	e.do("POST", "/api/libraries", map[string]string{"name": "M", "kind": "movie", "path": e.lib}, nil)
+	items := waitItems(e, 1)
+	// a failed sign-in becomes an alert
+	bad, _ := http.Post(e.ts.URL+"/api/login", "application/json", strings.NewReader(`{"name":"intruder","password":"nope-nope"}`))
+	bad.Body.Close()
+	var d struct {
+		Name       string
+		HTTPPort   int `json:"httpPort"`
+		Alerts     []struct{ Text, Detail, Level string }
+		Activity   []struct{ Text, Kind string }
+		NowPlaying []struct {
+			User, Title, StreamHow, App, Device string
+			MediaID                             int64 `json:"mediaId"`
+			Position                            float64
+			Paused                              bool
+		} `json:"nowPlaying"`
+	}
+	d.NowPlaying, d.Activity, d.Alerts = nil, nil, nil
+	e.do("GET", "/api/dashboard", nil, &d)
+	if d.Name == "" || d.HTTPPort == 0 {
+		t.Fatalf("server details missing: %+v", d)
+	}
+	if len(d.Alerts) != 1 || !strings.Contains(d.Alerts[0].Text, "intruder") || !strings.Contains(d.Alerts[0].Detail, "127.0.0.1") {
+		t.Fatalf("alerts: %+v", d.Alerts)
+	}
+	if len(d.NowPlaying) != 0 {
+		t.Fatalf("nothing should be playing yet: %+v", d.NowPlaying)
+	}
+	id := itoa(items[0].ID)
+	req := func(method, path, body string) {
+		r, _ := http.NewRequest(method, e.ts.URL+path, strings.NewReader(body))
+		r.Header.Set("Content-Type", "application/json")
+		r.Header.Set("X-Aurora-Client", "Aurora for Android 9.9")
+		r.Header.Set("X-Aurora-Device", "Test TV")
+		resp, err := e.c.Do(r)
+		if err != nil {
+			t.Fatal(err)
+		}
+		resp.Body.Close()
+	}
+	req("GET", "/api/media/"+id+"/play?vc=h264&ac=aac&ct=mp4,mkv", "")
+	req("POST", "/api/media/"+id+"/progress", `{"position":42,"duration":100,"paused":true}`)
+	d.NowPlaying, d.Activity, d.Alerts = nil, nil, nil
+	e.do("GET", "/api/dashboard", nil, &d)
+	if len(d.NowPlaying) != 1 {
+		t.Fatalf("now playing: %+v", d.NowPlaying)
+	}
+	n := d.NowPlaying[0]
+	if n.MediaID != items[0].ID || n.Position != 42 || !n.Paused || n.App != "Aurora for Android 9.9" || n.Device != "Test TV" || n.User == "" || n.StreamHow == "" {
+		t.Fatalf("session: %+v", n)
+	}
+	req("POST", "/api/media/"+id+"/progress", `{"position":95,"duration":100,"stopped":true}`)
+	d.NowPlaying, d.Activity, d.Alerts = nil, nil, nil
+	e.do("GET", "/api/dashboard", nil, &d)
+	if len(d.NowPlaying) != 0 {
+		t.Fatalf("a stopped session must leave the dashboard: %+v", d.NowPlaying)
+	}
+	var started, finished bool
+	for _, a := range d.Activity {
+		started = started || strings.Contains(a.Text, "started playing")
+		finished = finished || strings.Contains(a.Text, "finished playing")
+	}
+	if !started || !finished {
+		t.Fatalf("activity should record the start and the finish: %+v", d.Activity)
+	}
+	// viewers may not read the dashboard
+	anon, _ := http.Get(e.ts.URL + "/api/dashboard")
+	anon.Body.Close()
+	if anon.StatusCode != 401 {
+		t.Fatalf("dashboard without sign-in: %d", anon.StatusCode)
+	}
+}

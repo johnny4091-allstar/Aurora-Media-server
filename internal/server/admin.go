@@ -123,6 +123,7 @@ func (s *Server) updateApply(w http.ResponseWriter, r *http.Request) {
 		fail(w, 500, err.Error())
 		return
 	}
+	s.logEvent("update", "info", userFrom(r).Name, "Aurora was updated to "+rel.Tag, "")
 	writeJSON(w, 200, map[string]any{"updated": rel.Tag, "restarting": s.Restart != nil})
 	if s.Restart != nil {
 		go func() { time.Sleep(500 * time.Millisecond); s.Restart() }()

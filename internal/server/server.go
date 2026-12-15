@@ -8,6 +8,7 @@ import (
 	"embed"
 	"encoding/hex"
 	"encoding/json"
+	"fmt"
 	"github.com/johnny4091-allstar/aurora-media-server/internal/dlna"
 	"github.com/johnny4091-allstar/aurora-media-server/internal/meta"
 	"github.com/johnny4091-allstar/aurora-media-server/internal/remote"
@@ -43,6 +44,7 @@ type Server struct {
 	limiter  limiter
 	scanMu   sync.Mutex
 	scanning map[int64]bool
+	play     playing
 }
 
 type ctxKey int
@@ -100,6 +102,10 @@ func (s *Server) Handler() http.Handler {
 	usr("GET /api/media/{id}/cast", s.castInfo)
 	usr("GET /api/media/{id}/next", s.nextEpisode)
 	adm("GET /api/stats", s.stats)
+	adm("GET /api/dashboard", s.dashboard)
+	adm("GET /api/activity", s.listActivity)
+	adm("POST /api/restart", s.restartServer)
+	usr("POST /api/media/{id}/ping", s.ping)
 	usr("POST /api/media/{id}/progress", s.saveProgress)
 
 	adm("GET /api/users", s.listUsers)
@@ -207,6 +213,13 @@ func (s *Server) runScan(id int64) {
 	defer func() { s.scanMu.Lock(); delete(s.scanning, id); s.scanMu.Unlock() }()
 	a, r, err := s.Scan.Scan(context.Background(), id)
 	log.Printf("scan library %d: +%d -%d err=%v", id, a, r, err)
+	var lib string
+	s.DB.QueryRow(`SELECT name FROM libraries WHERE id=?`, id).Scan(&lib)
+	if err != nil {
+		s.logEvent("library", "alert", "", "Scanning the library “"+lib+"” failed", err.Error())
+	} else if a > 0 || r > 0 {
+		s.logEvent("library", "info", "", fmt.Sprintf("Library “%s” scanned: %d new, %d removed", lib, a, r), "")
+	}
 }
 
 // ---- helpers ----

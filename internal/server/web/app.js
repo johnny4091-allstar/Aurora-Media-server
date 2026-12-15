@@ -4,6 +4,8 @@ const $ = (s, e = document) => e.querySelector(s), $$ = (s, e = document) => [..
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const enc = encodeURIComponent;
 const IC = {
+  chev: 'M10 6L8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z',
+  power: 'M13 3h-2v10h2V3zm4.83 2.17l-1.42 1.42C17.99 7.86 19 9.81 19 12c0 3.87-3.13 7-7 7s-7-3.13-7-7c0-2.19 1.01-4.14 2.58-5.42L6.17 5.17C4.23 6.82 3 9.26 3 12c0 4.97 4.03 9 9 9s9-4.03 9-9c0-2.74-1.23-5.18-3.17-6.83z',
   dash: 'M3 13h8V3H3v10zm0 8h8v-6H3v6zm10 0h8V11h-8v10zm0-18v6h8V3h-8z',
   folder: 'M10 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2h-8l-2-2z',
   users: 'M16 11c1.66 0 2.99-1.34 2.99-3S17.66 5 16 5c-1.66 0-3 1.34-3 3s1.34 3 3 3zm-8 0c1.66 0 2.99-1.34 2.99-3S9.66 5 8 5C6.34 5 5 6.34 5 8s1.34 3 3 3zm0 2c-2.33 0-7 1.17-7 3.5V19h14v-2.5c0-2.33-4.67-3.5-7-3.5zm8 0c-.29 0-.62.02-.97.05 1.16.84 1.97 1.97 1.97 3.45V19h6v-2.5c0-2.33-4.67-3.5-7-3.5z',
@@ -164,7 +166,7 @@ async function route() {
     else if ((m = h.match(/^\/album\/(.*?)\/(.*)$/))) html = await pageAlbum(m[1], m[2]);
     else if (h === '/mylist') html = await pageMyList();
     else if ((m = h.match(/^\/search\/(.+)$/))) html = await pageSearch(m[1]);
-    else if ((m = h.match(/^\/admin(?:\/(\w+))?$/))) { if (!me.admin) return location.hash = '/'; html = await pageAdmin(m[1] || 'overview', id); }
+    else if ((m = h.match(/^\/admin(?:\/(\w+))?(?:\/\w+)?$/))) { if (!me.admin) return location.hash = '/'; html = await pageAdmin(m[1] || 'overview', id); }
     else html = empty('🧭', 'Page not found');
     if (id !== navId) return; // a newer navigation superseded this one
     if (html != null) app.innerHTML = html;
@@ -535,9 +537,10 @@ video.addEventListener('ended', onEnded);
 setInterval(() => { if (P.id && !$('#player').hidden && !cur().paused) saveNow(); }, 10000);
 document.addEventListener('visibilitychange', () => document.hidden && saveNow());
 
-function saveNow(done) {
-  if (!P.id || !P.m || !P.ready) return; const c = cur(); if (!done && c.t < 3) return;
-  fetch(`/api/media/${P.id}/progress`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, keepalive: true, body: JSON.stringify({ position: c.t, duration: c.d, watched: done || undefined }) }).catch(() => { });
+function saveNow(done, stopped) {
+  if (!P.id || !P.m) return; const c = cur(), post = (what, body) => fetch(`/api/media/${P.id}/${what}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, keepalive: true, body: JSON.stringify(body) }).catch(() => { });
+  if (!P.ready || (!done && c.t < 3)) { if (stopped) post('ping', { position: c.t, duration: c.d, stopped: true }); return; }   // too early to save a position, but tell the dashboard
+  post('progress', { position: c.t, duration: c.d, watched: done || undefined, paused: c.paused || undefined, stopped: stopped || undefined });
 }
 function onEnded() {
   if (P.ended) return; P.ended = true; saveNow(true);
@@ -550,7 +553,7 @@ function onEnded() {
 $('#unplay').onclick = () => { clearInterval(P.unTimer); play(P.nextId); };
 $('#uncancel').onclick = () => { clearInterval(P.unTimer); $('#upnext').hidden = true; };
 function closePlayer() {
-  saveNow(); clearInterval(P.unTimer);
+  saveNow(false, true); clearInterval(P.unTimer);
   if (P.casting && CAST.rc) try { CAST.rc.stop(); } catch { }
   video.pause(); video.removeAttribute('src'); video.load(); if (P.hls) { P.hls.destroy(); P.hls = null; }
   if (document.fullscreenElement) document.exitFullscreen();
@@ -615,11 +618,13 @@ function loadTrack() {
 }
 const nextTrack = () => { if (A.i + 1 < A.q.length) { A.i++; loadTrack(); } else stopAudio(true); };
 const prevTrack = () => { if (audio.currentTime > 4) audio.currentTime = 0; else if (A.i > 0) { A.i--; loadTrack(); } };
-function stopAudio(hide) { audio.pause(); if (hide) { if (A.hls) { A.hls.destroy(); A.hls = null; } audio.removeAttribute('src'); $('#audiobar').hidden = true; A.q = []; A.i = -1; } }
+function audioPing(stopped) { const t = A.q[A.i]; if (!t) return; fetch(`/api/media/${t.id}/ping`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, keepalive: true, body: JSON.stringify({ position: audio.currentTime || 0, duration: t.duration || audio.duration || 0, paused: audio.paused, stopped: !!stopped }) }).catch(() => { }); }
+setInterval(() => { if (A.q[A.i] && !audio.paused) audioPing(); }, 15000);
+function stopAudio(hide) { audio.pause(); if (hide) { audioPing(true); if (A.hls) { A.hls.destroy(); A.hls = null; } audio.removeAttribute('src'); $('#audiobar').hidden = true; A.q = []; A.i = -1; } }
 $('#appp').onclick = () => audio.paused ? audio.play() : audio.pause(); $('#anext').onclick = nextTrack; $('#aprev').onclick = prevTrack; $('#aclose').onclick = () => stopAudio(true);
 audio.onended = nextTrack; audio.onerror = () => { toast('Cannot play “' + (A.q[A.i]?.title || 'track') + '” — skipping', { type: 'error' }); nextTrack(); };
 audio.ontimeupdate = () => { $('#atime').textContent = clock(audio.currentTime); const ad = A.hls ? (A.q[A.i]?.duration || audio.duration) : audio.duration; $('#adur').textContent = clock(ad || A.q[A.i]?.duration); if (ad) $('#aseek').value = audio.currentTime / ad * 1000; };
-audio.onplay = audio.onpause = () => $('#appp').innerHTML = ic(audio.paused ? 'play' : 'pause');
+audio.onplay = audio.onpause = () => { audioPing(); $('#appp').innerHTML = ic(audio.paused ? 'play' : 'pause'); };
 $('#aseek').oninput = e => { const ad = A.hls ? (A.q[A.i]?.duration || audio.duration) : audio.duration; if (ad) audio.currentTime = e.target.value / 1000 * ad; };
 $('#avol').oninput = e => { audio.volume = +e.target.value; store.set('avol', +e.target.value); };
 
@@ -644,11 +649,12 @@ document.addEventListener('keydown', e => {
 /* ---------- admin ---------- */
 async function pageAdmin(tab, nid) {
   if (tab === 'casting') tab = 'remote';
-  const tabs = [['overview', 'Overview', 'dash', 'Is everything working? A quick health check of your server.'],
+  const tabs = [['overview', 'Dashboard', 'dash', ''],
     ['libraries', 'Libraries', 'folder', 'The folders on this PC that Aurora shows as movies, TV shows and music.'],
     ['users', 'Users', 'users', 'Who can sign in. Each person gets their own watch history and My List.'],
     ['remote', 'Phones & TVs', 'devices', 'How to watch on phones, tablets and TVs, at home and away.'],
     ['settings', 'Settings', 'gear', 'Playback, posters and scanning. The defaults suit most people.'],
+    ['activity', 'Activity', 'info', 'Sign-ins, playback and other things that happened on this server.'],
     ['updates', 'Updates', 'update', 'Keep Aurora up to date.']];
   const cur = tabs.find(t => t[0] === tab) || tabs[0]; tab = cur[0];
   document.title = cur[1] + ' · Admin · Aurora';
@@ -659,32 +665,60 @@ async function pageAdmin(tab, nid) {
   const kindName = { movie: 'Movies', show: 'TV shows', music: 'Music' }, kindIcon = { movie: 'film', show: 'tv', music: 'music' };
 
   if (tab === 'overview') {
-    const [ls, st, s, ra] = await Promise.all([api('/libraries'), api('/stats'), api('/settings'), api('/remote').catch(() => ({}))]); libs = ls;
-    const scanning = ls.some(l => l.scanning), dl = (s.ffmpegState || '').startsWith('downloading');
-    if (scanning || dl) setTimeout(() => { if (nid === navId) route(); }, 4000);
-    const rows = [
-      ['ok', 'Server', `Running, version ${esc(status.version)}.`, 'updates', 'Updates'],
-      s.ffmpegFound ? ['ok', 'Sound and video converter', 'Installed. Films with Dolby or DTS sound and unusual formats will play.', 'settings', 'Settings']
-        : dl ? ['warn', 'Sound and video converter', 'Downloading now. Until it finishes, some films play without sound.', 'settings', 'Settings']
-        : ['bad', 'Sound and video converter', 'Missing, so some films play without sound or not at all. Aurora retries the download by itself' + (s.ffmpegState ? ' (last attempt: ' + esc(s.ffmpegState) + ')' : '') + '.', 'settings', 'Settings'],
-      !ls.length ? ['warn', 'Libraries', 'None yet. Add a folder of movies, shows or music to get started.', 'libraries', 'Add a library']
-        : scanning ? ['warn', 'Libraries', 'Looking through your folders for new files…', 'libraries', 'Libraries']
-        : ['ok', 'Libraries', `${ls.length} ${ls.length === 1 ? 'library' : 'libraries'}, all scanned.`, 'libraries', 'Libraries'],
-      s.tmdbKey || s.tmdbBuiltin ? ['ok', 'Posters and descriptions', 'Working. New titles get artwork automatically.', 'settings', 'Settings']
-        : ['warn', 'Posters and descriptions', 'Off, because no artwork key is set.', 'settings', 'Settings'],
-      !ra.enabled ? ['off', 'Watching away from home', 'Off. Aurora can only be reached on your home network.', 'remote', 'Set up']
-        : ra.state === 'ok' ? ['ok', 'Watching away from home', 'On. Address: ' + esc(ra.url), 'remote', 'Details']
-        : ra.state === 'error' ? ['bad', 'Watching away from home', esc(ra.message || 'Not working.'), 'remote', 'Fix']
-        : ['warn', 'Watching away from home', esc(ra.message || 'Setting up…'), 'remote', 'Details'],
-      s.autoUpdate ? ['ok', 'Automatic updates', 'On. Aurora installs new versions by itself.', 'updates', 'Updates']
-        : ['warn', 'Automatic updates', 'Off. You need to install new versions yourself.', 'updates', 'Turn on']];
-    const bad = rows.filter(r => r[0] === 'bad').length, warn = rows.filter(r => r[0] === 'warn').length;
-    const lan = status.castTargets || [];
+    const [d, ls, s] = await Promise.all([api('/dashboard'), api('/libraries'), api('/settings')]); libs = ls;
+    const dl = (s.ffmpegState || '').startsWith('downloading');
+    const notices = [];
+    if (!s.ffmpegFound) notices.push([dl ? 'warn' : 'bad', dl ? 'The sound and video converter is downloading. Until it finishes, some films play without sound.' : 'The sound and video converter is missing, so some films play without sound. Aurora retries the download by itself.', 'settings', 'Settings']);
+    if (!ls.length) notices.push(['warn', 'No libraries yet. Add a folder of movies, shows or music to get started.', 'libraries', 'Add a library']);
+    if (!(s.tmdbKey || s.tmdbBuiltin)) notices.push(['warn', 'Posters and descriptions are off, because no artwork key is set.', 'settings', 'Settings']);
+    if (d.remote.enabled && d.remote.state === 'error') notices.push(['bad', 'Watching away from home is not working: ' + esc(d.remote.message || ''), 'remote', 'Fix']);
+    const when = t => new Date(t * 1000).toLocaleString([], { month: 'numeric', day: 'numeric', year: '2-digit', hour: 'numeric', minute: '2-digit' });
+    const evIcon = { signin: 'users', signin_failed: 'lock', play: 'play', stop: 'pause', library: 'folder', update: 'update', server: 'gear' };
+    const evRow = e => `<div class="ev ${e.level}"><i>${ic(evIcon[e.kind] || 'info', 20)}</i><div class="g"><b>${esc(e.text)}</b><span>${when(e.at)}${e.detail ? ' · ' + esc(e.detail) : ''}</span></div></div>`;
+    const how = h => `<span class="how ${/^Convert/.test(h) ? 'conv' : ''}">→ ${esc(h)}</span>`;
+    const live = x => `
+      <div class="sec"><h2><a href="#/admin/activity/alert">Alerts ${ic('chev', 18)}</a></h2>
+      ${x.alerts.length ? `<div class="panel flush">${x.alerts.map(evRow).join('')}</div>` : '<div class="panel quiet">No alerts. Failed sign-in attempts and problems show up here.</div>'}</div>
+      <div class="sec"><h2>Now Playing${x.nowPlaying.length ? ` <span class="count">${x.nowPlaying.length}</span>` : ''}</h2>
+      ${x.nowPlaying.length ? `<div class="nplist">${x.nowPlaying.map(n => `<div class="np">
+        <div class="nptop"><img src="${esc(n.poster || `/api/media/${n.mediaId}/thumb`)}" alt="" onerror="this.style.visibility='hidden'"><div class="g"><b>${esc(n.title)}</b>${n.sub ? `<span>${esc(n.sub)}</span>` : ''}<span>${clock(n.position)} / ${clock(n.duration)}${n.paused ? ' · Paused' : ''}</span></div></div>
+        <div class="npbar"><i style="width:${n.duration ? Math.min(100, n.position / n.duration * 100) : 0}%"></i></div>
+        <div class="npdev">${ic('tv', 26)}<div><b>${esc(n.app)}</b><span>${esc(n.device)}</span><span>${esc(n.ip)}</span></div></div>
+        ${[['Stream', n.stream, n.streamHow], ['Video', n.video, n.videoHow], ['Audio', n.audio, n.audioHow]].filter(r => r[1] || r[2]).map(r => `<div class="nprow"><label>${r[0]}</label><div><span>${esc(r[1] || '')}</span>${r[2] ? how(r[2]) : ''}</div></div>`).join('')}
+        <div class="npuser">${esc(n.user)}</div></div>`).join('')}</div>` : '<div class="panel quiet">Nothing is playing right now.</div>'}</div>
+      <div class="sec"><h2><a href="#/admin/activity">Activity ${ic('chev', 18)}</a></h2>
+      ${x.activity.length ? `<div class="panel flush">${x.activity.map(evRow).join('')}</div>` : '<div class="panel quiet">Nothing has happened yet.</div>'}</div>`;
+    afterRender = () => {
+      const t = setInterval(async () => {
+        if (nid !== navId || !$('#dashlive')) return clearInterval(t);
+        if (document.hidden) return;
+        try { $('#dashlive').innerHTML = live(await api('/dashboard')); } catch { }
+      }, 5000);
+      api('/update/check').then(r => { const el = $('#dashup'); if (!el) return; el.innerHTML = r.available ? `<span class="tick warn">!</span> Version ${esc(r.tag)} is available. <a href="#/admin/updates"><u>Update</u></a>` : '<span class="tick">✓</span> Aurora Server is up to date'; }).catch(() => { const el = $('#dashup'); if (el) el.innerHTML = '<span class="mut">Could not check for updates right now.</span>'; });
+      const rb = $('#dashrestart'); if (rb) rb.onclick = async () => { if (!confirm('Restart the Aurora server now? Anything playing stops for a few seconds.')) return; try { await api('/restart', 'POST'); toast('Restarting…'); setTimeout(() => location.reload(), 6000); } catch (e) { toast(e.message, { type: 'error' }); } };
+    };
+    const ra = d.remote;
+    return head.replace(/<div class="admhead">.*$/s, '') + `<div class="dashtitle"><h1>${esc(d.name)}</h1>${d.canRestart ? `<button class="ib" id="dashrestart" title="Restart the server">${ic('power', 22)}</button>` : ''}</div>
+    ${notices.map(([st, t, to, btn]) => `<div class="notice ${st}">${ic('info', 20)}<span>${t}</span><a href="#/admin/${to}"><button class="ghost sm">${btn}</button></a></div>`).join('')}
+    <div class="panel srvcard">
+      <div>Version <b class="acc">${esc(d.version)}</b></div>
+      <div id="dashup"><span class="mut">Checking for updates…</span></div>
+      <div>Running on http port ${d.httpPort}${d.httpsPort ? `, and https port ${d.httpsPort}` : ''}</div>
+      <div>Home (Wi-Fi) access: ${d.lan.length ? d.lan.map(t => `<a class="acc" href="${esc(t)}">${esc(t)}</a>`).join(', ') : '<span class="err">no home-network address found</span>'}</div>
+      <div>Away-from-home access: ${!ra.enabled ? '<span class="mut">off</span>' : ra.state === 'ok' ? `<a class="acc" href="${esc(ra.url)}">${esc(ra.url)}</a>` : ra.state === 'error' ? '<span class="err">not working</span>' : '<span class="mut">setting up…</span>'}</div>
+      <a href="#/admin/remote"><button class="pillbtn">${ic('devices', 18)}&nbsp; Connection Help</button></a>
+    </div>
+    <div id="dashlive">${live(d)}</div>` + foot;
+  }
+
+  if (tab === 'activity') {
+    const only = location.hash.endsWith('/alert') ? 'alert' : '';
+    const list = await api('/activity?limit=300' + (only ? '&level=alert' : ''));
+    const when = t => new Date(t * 1000).toLocaleString([], { month: 'numeric', day: 'numeric', year: '2-digit', hour: 'numeric', minute: '2-digit' });
+    const evIcon = { signin: 'users', signin_failed: 'lock', play: 'play', stop: 'pause', library: 'folder', update: 'update', server: 'gear' };
     afterRender = () => { };
-    return head + `<div class="banner ${bad ? 'bad' : warn ? 'warn' : 'ok'}"><i></i><div><b>${bad ? 'Something needs your attention' : warn ? 'Working, with a few things to look at' : 'Everything is working'}</b><span>${bad + warn ? `${bad + warn} ${bad + warn === 1 ? 'item' : 'items'} below ${bad + warn === 1 ? 'is' : 'are'} marked.` : 'Nothing for you to do.'}</span></div></div>
-    <div class="panel flush"><div class="health">${rows.map(([state, t, d, to, btn]) => `<div class="hrow"><i class="dot ${state}"></i><div class="g"><b>${t}</b><span>${d}</span></div><a href="#/admin/${to}"><button class="ghost sm">${btn}</button></a></div>`).join('')}</div></div>
-    <div class="stats"><div class="stat"><b>${st.movie.count}</b><span>Movies</span></div><div class="stat"><b>${st.show.count}</b><span>Episodes</span></div><div class="stat"><b>${st.music.count}</b><span>Songs</span></div><div class="stat"><b>${Math.round(st.movie.hours + st.show.hours)}</b><span>Hours of video</span></div><div class="stat"><b>${st.users}</b><span>${st.users === 1 ? 'User' : 'Users'}</span></div></div>
-    <div class="panel"><h2>Open Aurora on another device</h2><p class="mut">On the same Wi-Fi, type one of these into a browser or into the Aurora app:</p><div class="addr">${lan.map(t => `<code>${esc(t)}</code>`).join('') || '<span class="err">No home-network address found on this PC.</span>'}</div><p><a href="#/admin/remote"><button class="ghost sm">More ways to connect</button></a></p></div>` + foot;
+    return head + `<div class="seg"><a href="#/admin/activity" class="${only ? '' : 'on'}">Everything</a><a href="#/admin/activity/alert" class="${only ? 'on' : ''}">Alerts only</a></div>
+    ${list.length ? `<div class="panel flush">${list.map(e => `<div class="ev ${e.level}"><i>${ic(evIcon[e.kind] || 'info', 20)}</i><div class="g"><b>${esc(e.text)}</b><span>${when(e.at)}${e.detail ? ' · ' + esc(e.detail) : ''}</span></div></div>`).join('')}</div>` : `<div class="panel quiet">${only ? 'No alerts.' : 'Nothing has happened yet.'}</div>`}` + foot;
   }
 
   if (tab === 'libraries') {
