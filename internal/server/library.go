@@ -16,11 +16,12 @@ type library struct {
 	Name     string `json:"name"`
 	Kind     string `json:"kind"`
 	Path     string `json:"path"`
+	Items    int    `json:"items"`
 	Scanning bool   `json:"scanning"`
 }
 
 func (s *Server) listLibraries(w http.ResponseWriter, r *http.Request) {
-	rows, err := s.DB.Query(`SELECT id,name,kind,path FROM libraries ORDER BY name`)
+	rows, err := s.DB.Query(`SELECT id,name,kind,path,(SELECT COUNT(*) FROM media WHERE library_id=libraries.id) FROM libraries ORDER BY name`)
 	if err != nil {
 		fail(w, 500, err.Error())
 		return
@@ -31,7 +32,7 @@ func (s *Server) listLibraries(w http.ResponseWriter, r *http.Request) {
 	defer s.scanMu.Unlock()
 	for rows.Next() {
 		var l library
-		rows.Scan(&l.ID, &l.Name, &l.Kind, &l.Path)
+		rows.Scan(&l.ID, &l.Name, &l.Kind, &l.Path, &l.Items)
 		l.Scanning = s.scanning[l.ID]
 		out = append(out, l)
 	}
