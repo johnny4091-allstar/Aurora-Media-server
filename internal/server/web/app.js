@@ -91,7 +91,7 @@ async function boot() {
   const initials = me.name.trim().split(/\s+/).map(w => w[0]).join('').slice(0, 2).toUpperCase();
   $('#usermenu').innerHTML = `<span class="av">${esc(initials)}</span><span class="un">${esc(me.name)}</span>${ic('down', 18)}`;
   $('#usermenu').setAttribute('aria-label', 'Account: ' + me.name);
-  $('#srvver').textContent = 'All systems go · v' + status.version;
+  $('#srvver').textContent = 'Running · v' + status.version;
   const kindIcon = { movie: 'film', show: 'tv', music: 'music' };
   const link = (r, icon, label) => `<a href="#${r}" data-r="${r}">${ic(icon, 24)}<span>${esc(label)}</span></a>`;
   $('#nav').innerHTML = link('/', 'home', 'Home') + libs.map(l => link('/lib/' + l.id, kindIcon[l.kind] || 'film', l.name)).join('') +
@@ -150,8 +150,8 @@ function cardItem(m, o = {}) {
 }
 const showArt = s => s.backdrop || (s.thumbId ? `/api/media/${s.thumbId}/thumb` : '') || s.poster || '';
 const cardShow = (s, wide) => wide === true
-  ? `<a class="card w" href="#/show/${enc(s.name)}" title="${esc(s.name)}"><div class="thumb"><span class="ph">📺</span>${imgTag(showArt(s))}<div class="shade"></div><div class="cap"><div class="t">${esc(s.name)}</div><div class="s">${s.episodes} episode${s.episodes === 1 ? '' : 's'}</div></div></div></a>`
-  : `<a class="card" href="#/show/${enc(s.name)}"><div class="thumb"><span class="ph">📺</span>${imgTag(s.poster || (s.thumbId ? `/api/media/${s.thumbId}/thumb` : ''))}</div><div class="t" title="${esc(s.name)}">${esc(s.name)}</div><div class="s">${s.episodes} episode${s.episodes === 1 ? '' : 's'}</div></a>`;
+  ? `<a class="card w" href="#/show/${enc(s.name)}" title="${esc(s.name)}"><div class="thumb"><span class="ph">${ic('tv', 40)}</span>${imgTag(showArt(s))}<div class="shade"></div><div class="cap"><div class="t">${esc(s.name)}</div><div class="s">${s.episodes} episode${s.episodes === 1 ? '' : 's'}</div></div></div></a>`
+  : `<a class="card" href="#/show/${enc(s.name)}"><div class="thumb"><span class="ph">${ic('tv', 40)}</span>${imgTag(s.poster || (s.thumbId ? `/api/media/${s.thumbId}/thumb` : ''))}</div><div class="t" title="${esc(s.name)}">${esc(s.name)}</div><div class="s">${s.episodes} episode${s.episodes === 1 ? '' : 's'}</div></a>`;
 
 /* ---------- My List ---------- */
 async function loadMyList() { try { myList = new Set((await api('/mylist')).map(e => e.kind + ':' + e.ref)); } catch { myList = new Set(); } }
@@ -173,7 +173,7 @@ const passLocked = () => !!status.passRequired && !status.pass;
 const passWall = what => `<div class="empty passwall"><div class="passbadge">${ic('key', 34)}</div><h2>${what} part of Aurora Pass</h2>` +
   (me.admin ? `<p>Aurora Pass adds live TV and recording, watching away from home and faster conversion with your graphics card.</p><p><a href="#/admin/pass"><button>Enter your key</button></a> <a href="${SITE}/pricing.html" target="_blank" rel="noopener"><button class="ghost">See plans</button></a></p>`
     : '<p>Ask the person who runs this server to add Aurora Pass.</p>') + '</div>';
-const empty = (icon, msg, extra = '') => `<div class="empty"><div class="big">${icon}</div><div>${msg}</div>${extra}</div>`;
+const empty = (icon, msg, extra = '') => `<div class="empty"><div class="big">${ic(icon, 40)}</div><div>${msg}</div>${extra}</div>`;
 
 /* ---------- router ---------- */
 async function route() {
@@ -195,11 +195,11 @@ async function route() {
     else if (h === '/live/recordings') html = await pageRecordings();
     else if ((m = h.match(/^\/search\/(.+)$/))) html = await pageSearch(m[1]);
     else if ((m = h.match(/^\/admin(?:\/(\w+))?(?:\/\w+)?$/))) html = await pageAdmin(m[1] || (me.admin ? 'overview' : 'home'), id);
-    else html = empty('🧭', 'Page not found');
+    else html = empty('search', 'Page not found');
     if (id !== navId) return; // a newer navigation superseded this one
     if (html != null) app.innerHTML = html;
     afterRender();
-  } catch (e) { if (id === navId) app.innerHTML = empty('⚠️', esc(e.message), '<p><button onclick="route()">Retry</button></p>'); }
+  } catch (e) { if (id === navId) app.innerHTML = empty('info', esc(e.message), '<p><button onclick="route()">Retry</button></p>'); }
 }
 let afterRender = () => { };
 window.addEventListener('hashchange', () => { if (P.id && !P.casting) closePlayer(); closeLive(); if (me) route(); });   // Back closes the player
@@ -228,8 +228,8 @@ async function pageHome() {
     const kindIcon = { movie: 'film', show: 'tv', music: 'music' };
     out += `<div class="rowhead"><h2>Browse</h2></div><div class="tiles">${libs.map(l => `<a class="tile" href="#/lib/${l.id}">${ic(kindIcon[l.kind] || 'film', 34)}<span>${esc(l.name)}</span></a>`).join('')}<a class="tile" href="#/mylist">${ic('bookmark', 34)}<span>My List</span></a></div>`;
   }
-  if (!out && hid.size) return empty('🏠', 'Every home screen row is turned off.', '<p><a href="#/admin/home"><button>Choose rows</button></a></p>');
-  if (!out) return empty('🎬', 'Nothing here yet.', me.admin ? '<p><a href="#/admin/libraries"><button>Add your first library</button></a></p>' : '<p>Ask your admin to add a library.</p>');
+  if (!out && hid.size) return empty('home', 'Every home screen row is turned off.', '<p><a href="#/admin/home"><button>Choose rows</button></a></p>');
+  if (!out) return empty('film', 'Your library is empty.', me.admin ? '<p><a href="#/admin/libraries"><button>Add your first library</button></a></p>' : '<p>Ask your admin to add a library.</p>');
   afterRender = () => {
     if (!feats.length) return;
     let cur = -1;
@@ -261,7 +261,7 @@ async function pageMyList() {
   const ids = [...myList].filter(k => k.startsWith('media:')).map(k => k.slice(6)), names = new Set([...myList].filter(k => k.startsWith('show:')).map(k => k.slice(5)));
   const [items, shows] = await Promise.all([ids.length ? api('/media?ids=' + ids.join(',') + '&limit=500') : [], names.size ? api('/shows') : []]);
   const mine = shows.filter(s => names.has(s.name));
-  if (!items.length && !mine.length) return `<div class="toolbar"><h1>My List</h1></div>` + empty('🔖', 'Your list is empty.', `<p class="mut">Use the ${ic('plus', 16)} button on any movie or show to save it here.</p>`);
+  if (!items.length && !mine.length) return `<div class="toolbar"><h1>My List</h1></div>` + empty('bookmark', 'Your list is empty.', `<p class="mut">Use the ${ic('plus', 16)} button on any movie or show to save it here.</p>`);
   return `<div class="toolbar"><h1>My List</h1><span class="mut">${items.length + mine.length} saved</span></div>
     <div class="grid w" id="grid">${mine.map(s => cardShow(s, true)).join('')}${items.map(m => cardItem(m, { ratio: 'w' })).join('')}</div>`;
 }
@@ -277,7 +277,7 @@ async function pageLib(lid, nid) {
       wireFilter(); $('#shuf').onclick = () => playQueue(shuffle([...tracks]), 0);
     };
     return `<div class="toolbar"><h1>${esc(lib.name)}</h1><span class="mut">${albums.length} albums · ${tracks.length} tracks</span><span class="sp"></span><input id="flt" type="search" placeholder="Filter…"><button id="shuf">${ic('shuffle', 18)}&nbsp;Shuffle all</button></div>
-      ${albums.length ? `<div class="grid p" id="grid">${albums.map(cardAlbum).join('')}</div>` : empty('🎵', 'No music found in this library yet.', `<p class="mut">${esc(lib.path)}</p>`)}`;
+      ${albums.length ? `<div class="grid p" id="grid">${albums.map(cardAlbum).join('')}</div>` : empty('music', 'No music found in this library yet.', `<p class="mut">${esc(lib.path)}</p>`)}`;
   }
   const isShow = lib.kind === 'show';
   const data = isShow ? await api('/shows') : await api(`/media?library=${lid}&kind=movie&sort=${st.sort}&limit=2000${st.unwatched ? '&unwatched=1' : ''}`);
@@ -289,7 +289,7 @@ async function pageLib(lid, nid) {
   return `<div class="toolbar"><h1>${esc(lib.name)}</h1><span class="mut">${data.length} ${isShow ? 'shows' : 'movies'}</span><span class="sp"></span><input id="flt" type="search" placeholder="Filter…">
     ${isShow ? '' : `<select id="srt"><option value="title" ${st.sort === 'title' ? 'selected' : ''}>A–Z</option><option value="recent" ${st.sort === 'recent' ? 'selected' : ''}>Recently added</option><option value="year" ${st.sort === 'year' ? 'selected' : ''}>Year</option></select>
     <label><input type="checkbox" id="unw" ${st.unwatched ? 'checked' : ''}> Unwatched</label>`}</div>
-    ${data.length ? `<div class="grid ${isShow ? 'p' : ratioOf(data)}" id="grid">${cards}</div>` : empty('🎞️', lib.scanning ? 'Scanning your library…' : 'Nothing found.', `<p class="mut">${esc(lib.path)}</p>${me.admin ? '<p><a href="#/admin"><button class="ghost">Manage libraries</button></a></p>' : ''}`)}`;
+    ${data.length ? `<div class="grid ${isShow ? 'p' : ratioOf(data)}" id="grid">${cards}</div>` : empty('film', lib.scanning ? 'Scanning your library…' : 'Nothing found.', `<p class="mut">${esc(lib.path)}</p>${me.admin ? '<p><a href="#/admin"><button class="ghost">Manage libraries</button></a></p>' : ''}`)}`;
 }
 function wireFilter() {
   const f = $('#flt'); if (!f) return;
@@ -331,7 +331,7 @@ async function pageItem(id) {
 
 async function pageShow(name) {
   const eps = await api(`/media?show=${enc(name)}&sort=episode&limit=2000`);
-  if (!eps.length) return empty('📺', 'No episodes found.');
+  if (!eps.length) return empty('tv', 'No episodes found.');
   document.title = name + ' · Aurora';
   const seasons = [...new Set(eps.map(e => e.season))].sort((a, b) => a - b);
   const next = eps.find(e => !e.watched) || eps[0], first = eps[0];
@@ -374,7 +374,7 @@ async function pageSearch(q) {
   return `<div class="toolbar"><h1>Results for “${esc(q)}”</h1><span class="mut">${items.length} found</span></div>` +
     (vid.length ? `<div class="grid w">${vid.map(m => cardItem(m, { ratio: 'w' })).join('')}</div>` : '') +
     (mus.length ? `<h2>Tracks</h2><div class="tracks">${mus.map((t, i) => `<div data-i="${i}"><span class="n">♪</span><div class="g"><div>${esc(t.title)}</div><span class="mut">${esc(t.artist)} · ${esc(t.album)}</span></div><span class="mut">${clock(t.duration)}</span></div>`).join('')}</div>` : '') +
-    (items.length ? '' : empty('🔍', `Nothing matches “${esc(q)}”.`));
+    (items.length ? '' : empty('search', `Nothing matches “${esc(q)}”.`));
 }
 
 /* ---------- global events ---------- */
@@ -808,7 +808,7 @@ const liveFilter = p => { if (LV.fav) p.set('fav', '1'); else if (LV.group !== n
 const groupSelect = info => { const sel = LV.fav ? '\u0001fav' : LV.group === null ? '\u0001all' : LV.group; return `<select id="lgroup" aria-label="Channel group"><option value="\u0001all" ${sel === '\u0001all' ? 'selected' : ''}>All channels (${info.total.toLocaleString()})</option><option value="\u0001fav" ${sel === '\u0001fav' ? 'selected' : ''}>★ Favourites (${info.favourites})</option>
     ${info.groups.length > 1 || info.groups[0]?.name ? `<optgroup label="Groups">${info.groups.map(g => `<option value="${esc(g.name)}" ${sel === g.name ? 'selected' : ''}>${esc(g.name || 'No group')} (${g.count})</option>`).join('')}</optgroup>` : ''}</select>`; };
 const pickGroup = v => { LV.fav = v === '\u0001fav'; LV.group = v === '\u0001all' || LV.fav ? null : v; };
-const noLive = () => empty('📺', 'No live TV channels yet.', me.admin ? '<p class="mut">Add an M3U playlist, an Xtream account or an HDHomeRun tuner.</p><p><a href="#/admin/livetv"><button>Add a live TV source</button></a></p>' : '<p>Ask your admin to add a live TV source.</p>');
+const noLive = () => empty('livetv', 'No live TV channels yet.', me.admin ? '<p class="mut">Add an M3U playlist, an Xtream account or an HDHomeRun tuner.</p><p><a href="#/admin/livetv"><button>Add a live TV source</button></a></p>' : '<p>Ask your admin to add a live TV source.</p>');
 
 async function loadGuide(more, keep) {
   const p = liveFilter(new URLSearchParams({ limit: keep ? Math.min(200, Math.max(40, GD.rows.length)) : 40, offset: more ? GD.rows.length : 0, hours: GD.hours }));
@@ -1482,7 +1482,7 @@ async function pageAdmin(tab, nid) {
 }
 async function browse(p, inp = '#lp', boxSel = '#fsbox') {
   const r = await api('/fs?path=' + enc(p || '')), box = $(boxSel);
-  box.innerHTML = `<div class="mut">${esc(r.path || 'Drives')}</div><div class="fs">${r.path ? `<div data-fs="${esc(r.parent)}">⬆ ..</div>` : ''}${r.dirs.map(d => `<div data-fs="${esc(d.path)}">📁 ${esc(d.name)}</div>`).join('')}</div><button class="ghost" id="pick">Use this folder</button>`;
+  box.innerHTML = `<div class="mut">${esc(r.path || 'Drives')}</div><div class="fs">${r.path ? `<div data-fs="${esc(r.parent)}">${ic('left', 18)} Up one folder</div>` : ''}${r.dirs.map(d => `<div data-fs="${esc(d.path)}">${ic('folder', 18)} ${esc(d.name)}</div>`).join('')}</div><button class="ghost" id="pick">Use this folder</button>`;
   $$('[data-fs]', box).forEach(d => d.onclick = () => browse(d.dataset.fs, inp, boxSel));
   $('#pick').onclick = () => { $(inp).value = r.path; box.innerHTML = ''; if (inp === '#lp' && !$('#ln').value) $('#ln').value = r.path.split(/[\\/]/).filter(Boolean).pop() || ''; };
 }
