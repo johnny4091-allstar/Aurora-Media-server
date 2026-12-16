@@ -54,7 +54,7 @@ h1{font-size:30px;margin:0 0 6px;line-height:1.2}h2{font-size:20px;margin:30px 0
 
 /* skeleton / empty */
 .sk{background:linear-gradient(90deg,var(--panel) 25%,var(--panel2) 50%,var(--panel) 75%);background-size:200% 100%;animation:sh 1.3s infinite;border-radius:var(--r)}@keyframes sh{to{background-position:-200% 0}}
-.empty{text-align:center;padding:70px 20px;color:var(--mut)}.empty .big{font-size:48px;margin-bottom:8px}
+.empty{text-align:center;padding:70px 20px;color:var(--mut)}.empty .big{width:84px;height:84px;border-radius:24px;display:grid;place-items:center;margin:0 auto 16px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.09);color:var(--mut)}
 
 /* detail */
 .hero{position:relative;border-radius:18px;overflow:hidden;margin:-4px 0 12px;border:1px solid var(--line)}
@@ -344,3 +344,4 @@ input[type=time]{background:var(--bg2);border:1px solid var(--line);border-radiu
 
 .passwall h2{color:var(--txt,#fff);margin:6px 0 10px;font-size:24px}.passwall p{max-width:520px;margin:10px auto;line-height:1.5}
 .passbadge{width:76px;height:76px;border-radius:22px;display:grid;place-items:center;margin:0 auto 14px;color:#fff;background:linear-gradient(135deg,#9a4dff,#5b46f0 55%,#17b9e6);box-shadow:0 12px 40px rgba(124,60,255,.4)}
+.fs div{display:flex;align-items:center;gap:8px}

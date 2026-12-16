@@ -227,4 +227,4 @@ func (t *TMDB) Search(ctx context.Context, kind, query string) ([]Candidate, err
 	return out, nil
 }
 
-var errNoKey = fmt.Errorf("add a TMDb API key in Admin → Settings first")
+var errNoKey = fmt.Errorf("add an artwork key under Settings → General first")

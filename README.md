@@ -1,6 +1,6 @@
 # Aurora Media Server
 
-A self-hosted media server for Windows (single `aurora.exe`, also runs on Linux/macOS for development).
+A self-hosted media server for Windows (single `aurora.exe`, also runs on Linux/macOS for development). Website: https://aurora-media-server.netlify.app
 
 ## Features
 - **Libraries** for Movies, TV Shows and Music with automatic filename parsing (`Name (2010).mkv`, `Show.S01E02.mkv`, `Artist/Album/01 - Track.flac`)
@@ -25,12 +25,12 @@ A self-hosted media server for Windows (single `aurora.exe`, also runs on Linux/
 ## Chromecast
 Click the cast icon in the top bar (Chrome/Edge). The video moves to the TV and the player becomes a remote (play/pause, seek, volume, subtitles, next episode). Files a Chromecast can't decode (MKV, HEVC, …) are transcoded to H.264/AAC HLS automatically.
 - The TV fetches media straight from the server using short-lived signed URLs (12h, scoped to one title), so it needs no login.
-- Chrome only enables casting on `localhost` or **HTTPS**. Aurora also serves a self-signed HTTPS site on port **2027** (change/disable in Admin → Settings); from another PC use `https://<server>:2027` and accept the certificate warning once. A "🔒 Cast" button appears when you're on plain http.
+- Chrome only enables casting on `localhost` or **HTTPS**. Aurora also serves a self-signed HTTPS site on port **2027** (change/disable in Settings); from another PC use `https://<server>:2027` and accept the certificate warning once. A "🔒 Cast" button appears when you're on plain http.
 - Open TCP 2026 in Windows Firewall (the installer does this).
 - Limitations: the browser loads Google's `cast_sender.js`, so the *browser* needs internet; the page must stay open while casting (it is the remote); HLS transcodes are seekable only up to what ffmpeg has produced so far.
 
 ## DLNA / UPnP
-Enable it in Admin → Settings → Network. The server then shows up as a source on TVs/consoles (Samsung, LG, Sony, Xbox, VLC → Local Network) with Movies / TV Shows / Music folders. Each title offers the original file plus a live H.264/AAC transcode for TVs that can't play it. DLNA has **no login**, so it is off by default and only answers private-network addresses. Discovery uses UDP 1900 (the installer opens it).
+Enable it in Settings → DLNA. The server then shows up as a source on TVs/consoles (Samsung, LG, Sony, Xbox, VLC → Local Network) with Movies / TV Shows / Music folders. Each title offers the original file plus a live H.264/AAC transcode for TVs that can't play it. DLNA has **no login**, so it is off by default and only answers private-network addresses. Discovery uses UDP 1900 (the installer opens it).
 
 ## Install as an app / TV browsers
 Open Aurora over HTTPS (`https://<server>:2027`, or your own certificate in Settings) and use the browser's *Install* / *Add to Home screen*. On TV browsers, arrow keys + Enter navigate, Backspace goes back.
@@ -38,7 +38,7 @@ Open Aurora over HTTPS (`https://<server>:2027`, or your own certificate in Sett
 ## Remote access
 **Android & Android TV app:** each release includes `Aurora-android.apk`. Install it, type the server's address (just the numbers at home, e.g. `192.168.1.50`), then your username and password. It works with a TV remote and updates itself from GitHub releases. Source is in `android/`.
 
-**Away from home:** in Admin → Phone & remote, tick “Let me reach Aurora from the internet”. Aurora asks your router (UPnP) to forward the HTTPS port and shows the address to open on your phone. It needs a router with UPnP on and an internet connection with its own public address (not carrier-grade NAT); the page tells you when either is missing.
+**Away from home:** in Settings → Phones & TVs, tick “Let me reach Aurora from the internet”. Aurora asks your router (UPnP) to forward the HTTPS port and shows the address to open on your phone. It needs a router with UPnP on and an internet connection with its own public address (not carrier-grade NAT); the page tells you when either is missing.
 
 Without that option, Aurora is meant for your LAN. To reach it from outside another way, prefer a private tunnel (Tailscale/WireGuard) or put a reverse proxy with a real certificate in front of it, and set the certificate paths in Settings. Do not simply forward port 2026.
 
@@ -47,11 +47,11 @@ Without that option, Aurora is meant for your LAN. To reach it from outside anot
 aurora.exe                         # console mode, http://localhost:2026
 aurora.exe -service install        # (admin prompt) install + start as a Windows service
 ```
-First visit creates the admin account. Put `ffmpeg.exe`/`ffprobe.exe` next to `aurora.exe` (or set the path in Admin → Settings) to enable transcoding and durations.
+First visit creates the admin account. Put `ffmpeg.exe`/`ffprobe.exe` next to `aurora.exe` (or set the path in Settings) to enable transcoding and durations.
 Data lives in `%ProgramData%\Aurora` (override with `-data` or `AURORA_DATA`).
 
 ## Releasing / updating
-Push a tag (`git tag v0.2.0 && git push --tag`). `.github/workflows/release.yml` builds `aurora-windows-amd64.exe`, its `.sha256`, and `AuroraSetup.exe`. Running servers pick it up from Admin → Updates (or automatically if enabled). An update without a matching checksum asset is refused.
+Push a tag (`git tag v0.2.0 && git push --tag`). `.github/workflows/release.yml` builds `aurora-windows-amd64.exe`, its `.sha256`, and `AuroraSetup.exe`. Running servers pick it up from Settings → Updates (or automatically if enabled). An update without a matching checksum asset is refused.
 
 ## Develop
 ```
@@ -61,7 +61,7 @@ GOOS=windows GOARCH=amd64 go build ./cmd/aurora
 ```
 
 ## Known limits / not yet built
-- Native TV apps (Roku, Android TV, Apple TV, Samsung/LG stores) - use the browser, Chromecast or DLNA instead
+- Native apps for iPhone, Apple TV, Roku and the Samsung/LG stores - use the browser, Chromecast or DLNA there (Android and Android TV have their own app)
 - Burn-in of image subtitles is implemented and unit-tested at the command level but has not been run against a real PGS file
 - Chromecast and DLNA have been tested against mocks/unit tests, not real devices
 - Seeking in a live HLS transcode is limited to what ffmpeg has produced; no multi-bitrate adaptive streaming

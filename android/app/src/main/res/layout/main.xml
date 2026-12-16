@@ -86,7 +86,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="4dp"
-                    android:text="The address shown in Aurora on your PC under Admin → Phone &amp; remote. Just the numbers is enough at home."
+                    android:text="The address shown in Aurora on your PC under Settings → Phones &amp; TVs. Just the numbers is enough at home."
                     android:textColor="#6E7489"
                     android:textSize="12sp" />
 
