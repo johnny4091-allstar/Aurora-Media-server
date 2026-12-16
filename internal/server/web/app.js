@@ -953,7 +953,7 @@ async function pageAdmin(tab, nid) {
     ['network', 'Network', 'net', 'The addresses and ports people use to reach this server.'],
     ['transcoding', 'Transcoding', 'tune', 'How Aurora converts sound and video for devices that cannot play a file as it is.'],
     ['database', 'Database', 'db', 'Where Aurora keeps its records, and how big they are.'],
-    ['tasks', 'Scheduled tasks', 'clock', 'Jobs Aurora does by itself in the background. You can start any of them now.'],
+    ['tasks', 'Scheduled tasks', 'clock', 'Jobs Aurora does by itself in the background. Choose how often, or at what time of day, each one runs, or start one now.'],
     ['logs', 'Logs', 'logs', 'A running record of what the server is doing. Useful when something goes wrong.'],
     ['backup', 'Backup & restore', 'backup', 'Save a copy of your users, watch history and settings, and bring it back later.'],
     ['updates', 'Updates', 'update', 'Keep Aurora up to date.'],
@@ -1054,7 +1054,7 @@ async function pageAdmin(tab, nid) {
     };
     return head + `<div class="libs">${ls.map(l => `<div class="panel lib"><div class="libic">${ic(kindIcon[l.kind] || 'folder', 26)}</div><div class="g"><b>${esc(l.name)}</b> ${l.scanning ? pill('warn', 'Scanning…') : pill('ok', 'Up to date')}<div class="mut">${kindName[l.kind] || esc(l.kind)} · ${l.items ?? 0} ${l.kind === 'music' ? 'songs' : l.kind === 'show' ? 'episodes' : 'films'}</div><div class="lpaths">${(l.paths?.length ? l.paths : [l.path]).map(f => `<span class="lpath"><code>${esc(f)}</code>${(l.paths || []).length > 1 ? `<button class="ib" data-delpath="${l.id}" data-path="${esc(f)}" title="Take this folder out of the library" aria-label="Take folder ${esc(f)} out of the library">${ic('close', 16)}</button>` : ''}</span>`).join('')}</div></div>
       <div class="libact"><button class="ghost sm" data-addpath="${l.id}" data-name="${esc(l.name)}" title="Add another folder to this library, for example on a second drive">Add folder</button><button class="ghost sm" data-scan="${l.id}" title="Look for new, changed and deleted files now">Scan for new files</button>${l.kind === 'music' ? '' : `<button class="ghost sm" data-rematch="${l.id}" title="Look up every poster and description again. Matches you fixed by hand are kept.">Refresh posters</button>`}<button class="danger sm" data-dellib="${l.id}">Remove</button></div></div>`).join('') || '<div class="panel"><p class="mut">No libraries yet. Add your first one below.</p></div>'}</div>
-    <div class="panel"><h2>Add a library</h2><p class="mut">Pick a folder on this PC. Aurora scans it now, and again whenever files change. You can add more folders to the library afterwards.</p>
+    <div class="panel"><h2>Add a library</h2><p class="mut">Pick a folder on this PC. Aurora scans it now, and again by itself: every hour unless you choose another schedule under <a class="acc" href="#/admin/tasks">Scheduled tasks</a>. You can add more folders to the library afterwards.</p>
     <div class="frow"><label>What is in it?</label><select id="lk"><option value="movie">Movies</option><option value="show">TV shows</option><option value="music">Music</option></select></div>
     <div class="frow"><label>Folder</label><input id="lp" type="text" placeholder="D:\\Media\\Movies"><button class="ghost" id="browse">Browse…</button></div><div id="fsbox"></div>
     <div class="frow"><label>Name</label><input id="ln" type="text" placeholder="Movies"><span class="mut">Shown in the menu</span></div>
@@ -1135,7 +1135,7 @@ async function pageAdmin(tab, nid) {
   /* ----- server ----- */
   if (tab === 'general') {
     const s = await api('/settings');
-    afterRender = () => { $('#save').onclick = async () => { try { await api('/settings', 'PUT', { ...s, serverName: val('#sn').trim(), tmdbKey: val('#tm'), scanMinutes: +val('#sm') || 0 }); flash($('#sv'), 'Saved.'); } catch (e) { flash($('#sv'), e.message, 'err'); } }; };
+    afterRender = () => { $('#save').onclick = async () => { try { await api('/settings', 'PUT', { ...s, serverName: val('#sn').trim(), tmdbKey: val('#tm') }); flash($('#sv'), 'Saved.'); } catch (e) { flash($('#sv'), e.message, 'err'); } }; };
     return head + `<div class="panel"><h2>Server name</h2>
     <div class="frow"><label>Name</label><input id="sn" type="text" maxlength="40" value="${esc(s.serverName)}" placeholder="This PC's name"></div>
     <p class="mut">Shown at the top of the dashboard. Leave it empty to use this PC's name.</p></div>
@@ -1144,7 +1144,7 @@ async function pageAdmin(tab, nid) {
     <div class="frow"><label>Status</label>${s.tmdbKey ? pill('ok', 'Working, with your own key') : s.tmdbBuiltin ? pill('ok', 'Working') : pill('warn', 'Off: no key')}</div>
     <div class="frow"><label>Your own TMDb key</label><input id="tm" type="text" value="${esc(s.tmdbKey)}" placeholder="${s.tmdbBuiltin ? 'Not needed. Leave empty.' : 'Paste a TMDb API key to turn posters on'}"></div></div>
     <div class="panel"><h2>Finding new files</h2>
-    <div class="frow"><label>Scan every</label><input id="sm" type="text" value="${s.scanMinutes}" style="max-width:90px;flex:none"><span class="mut">minutes. Use 0 to scan only when you press “Scan for new files”.</span></div></div>
+    <p class="mut">Aurora looks through your library folders by itself. Choose how often, or a time of day, under <a class="acc" href="#/admin/tasks">Scheduled tasks</a> → “Scan all libraries”.</p></div>
     <div class="savebar"><button id="save">Save</button><span id="sv"></span></div>` + foot;
   }
 
@@ -1202,11 +1202,37 @@ async function pageAdmin(tab, nid) {
 
   if (tab === 'tasks') {
     const draw = list => list.map(t => `<div class="hrow"><div class="libic">${ic('clock', 24)}</div><div class="g"><b>${esc(t.name)} ${t.running ? pill('warn', 'Running…') : !t.lastAt ? pill('off', 'Not run yet') : t.ok ? pill('ok', 'OK') : pill('bad', 'Failed')}</b><span>${esc(t.desc)}</span>
-      <span>${t.everyHours ? `Runs every ${t.everyHours >= 48 ? t.everyHours / 24 + ' days' : t.everyHours + ' hours'}` : 'Runs on its own schedule'}${t.lastAt ? ` · Last run ${ago(t.lastAt)}${t.lastMs >= 1000 ? `, took ${dur(t.lastMs / 1000)}` : ''}${t.result ? ' · ' + esc(t.result) : ''}` : ''}</span></div>
-      <button class="ghost sm" data-run="${t.id}" ${t.running ? 'disabled' : ''}>Run now</button></div>`).join('');
-    const wire = () => $$('[data-run]').forEach(b => b.onclick = async () => { b.disabled = true; try { await api(`/tasks/${b.dataset.run}/run`, 'POST'); } catch (e) { toast(e.message, { type: 'error' }); } refresh(); });
-    const refresh = async () => { const el = $('#tasklist'); if (!el || nid !== navId) return false; try { el.innerHTML = draw(await api('/tasks')); wire(); } catch { } return true; };
-    const list = await api('/tasks');
+      <span><em class="sched">${schedText(t.schedule)}</em>${t.nextAt && !t.running ? ` · next run ${t.nextAt * 1000 <= Date.now() + 30000 ? 'any moment now' : dayName(t.nextAt).replace(/^To/, 'to') + ' at ' + hhmm(t.nextAt)}` : ''}</span>
+      <span>${t.lastAt ? `Last run ${ago(t.lastAt)}${t.lastMs >= 1000 ? `, took ${dur(t.lastMs / 1000)}` : ''}${t.result ? ' · ' + esc(t.result) : ''}` : 'Has not run yet'}</span></div>
+      <div class="libact"><button class="ghost sm" data-sched="${t.id}">Change schedule</button><button class="ghost sm" data-run="${t.id}" ${t.running ? 'disabled' : ''}>Run now</button></div></div>`).join('');
+    const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+    const clock = at => { const [h, m] = at.split(':').map(Number); return new Date(2000, 0, 1, h, m).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }); };
+    const every = n => n % 1440 === 0 ? (n === 1440 ? 'day' : n / 1440 + ' days') : n % 60 === 0 ? (n === 60 ? 'hour' : n / 60 + ' hours') : n + ' minutes';
+    const schedText = c => c.mode === 'interval' ? 'Runs every ' + every(c.minutes) : c.mode === 'daily' ? 'Runs every day at ' + clock(c.at) : c.mode === 'weekly' ? `Runs on ${c.days.length === 7 ? 'every day' : [...c.days].sort((a, b) => (a + 6) % 7 - (b + 6) % 7).map(d => DAYS[d]).join(', ')} at ${clock(c.at)}` : 'Runs only when you press Run now';
+    let tasks = [];
+    const editSchedule = id => {
+      const t = tasks.find(x => x.id === id); if (!t) return; const c = t.schedule;
+      const steps = [...new Set([5, 10, 15, 30, 60, 120, 180, 360, 720, 1440, 2880, 10080, c.minutes || 60])].sort((a, b) => a - b);
+      modal(`<h2>When should “${esc(t.name)}” run?</h2><p class="mut">${esc(t.desc)}</p>
+        <div class="frow"><label>How often</label><select id="tsm"><option value="interval">Every so often</option><option value="daily">Every day at a set time</option><option value="weekly">On chosen days at a set time</option><option value="off">Only when I press “Run now”</option></select></div>
+        <div class="frow" data-sm="interval"><label>Every</label><select id="tsi">${steps.map(n => `<option value="${n}" ${n === (c.minutes || 60) ? 'selected' : ''}>${every(n).replace(/^(hour|day)$/, '1 $1')}</option>`).join('')}</select></div>
+        <div class="frow" data-sm="weekly"><label>Days</label><div class="daypick">${[1, 2, 3, 4, 5, 6, 0].map(d => `<label><input type="checkbox" data-day="${d}" ${c.mode === 'weekly' ? (c.days.includes(d) ? 'checked' : '') : 'checked'}>${DAYS[d].slice(0, 3)}</label>`).join('')}</div></div>
+        <div class="frow" data-sm="daily weekly"><label>Time</label><input id="tst" type="time" value="${esc(c.at || '03:00')}" required><span class="mut">This PC's clock.</span></div>
+        <p class="mut" data-sm="daily weekly">If the PC is off at that time, the task runs as soon as Aurora is back.</p>
+        <div class="frow"><button id="tsgo">Save</button><button class="ghost" data-close>Cancel</button><span id="tsmsg" class="err"></span></div>`);
+      const show = () => $$('[data-sm]').forEach(r => r.hidden = !r.dataset.sm.split(' ').includes(val('#tsm')));
+      $('#tsm').value = c.mode; $('#tsm').onchange = show; show();
+      $('#tsgo').onclick = async () => {
+        const mode = val('#tsm'), body = { mode };
+        if (mode === 'interval') body.minutes = +val('#tsi');
+        if (mode === 'daily' || mode === 'weekly') body.at = val('#tst');
+        if (mode === 'weekly') body.days = $$('[data-day]').filter(x => x.checked).map(x => +x.dataset.day);
+        try { await api(`/tasks/${id}/schedule`, 'PUT', body); closeModal(); toast('Schedule saved'); refresh(); } catch (e) { $('#tsmsg').textContent = e.message[0].toUpperCase() + e.message.slice(1) + '.'; }
+      };
+    };
+    const wire = () => { $$('[data-run]').forEach(b => b.onclick = async () => { b.disabled = true; try { await api(`/tasks/${b.dataset.run}/run`, 'POST'); } catch (e) { toast(e.message, { type: 'error' }); } refresh(); }); $$('[data-sched]').forEach(b => b.onclick = () => editSchedule(b.dataset.sched)); };
+    const refresh = async () => { const el = $('#tasklist'); if (!el || nid !== navId) return false; try { tasks = await api('/tasks'); const f = document.activeElement, id = f && el.contains(f) ? [f.dataset.sched ? 'sched' : 'run', f.dataset.sched || f.dataset.run] : null; el.innerHTML = draw(tasks); wire(); if (id) $(`[data-${id[0]}="${id[1]}"]`)?.focus(); } catch { } return true; };
+    const list = tasks = await api('/tasks');
     afterRender = () => { wire(); const t = setInterval(async () => { if (document.hidden) return; if (!await refresh()) clearInterval(t); }, 3000); };
     return head + `<div class="panel flush" id="tasklist">${draw(list)}</div>` + foot;
   }

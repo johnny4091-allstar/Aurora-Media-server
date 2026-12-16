@@ -12,29 +12,30 @@ import (
 )
 
 type Config struct {
-	Port         int    `json:"port"`
-	FFmpegPath   string `json:"ffmpegPath"`  // empty = look next to aurora.exe, then PATH
-	FFprobePath  string `json:"ffprobePath"` // empty = same
-	TMDBKey      string `json:"tmdbKey"`     // optional; enables posters/overviews
-	UpdateRepo   string `json:"updateRepo"`  // "owner/repo" of GitHub releases
-	AutoUpdate   bool   `json:"autoUpdate"`  // download+apply updates automatically
-	ScanMinutes  int    `json:"scanMinutes"` // periodic rescan interval, 0 = off
-	HTTPSPort    int    `json:"httpsPort"`
-	StreamSecret string `json:"streamSecret"`
-	HWEncoder    string `json:"hwEncoder"`
-	DLNAEnabled  bool   `json:"dlnaEnabled"`
-	DLNAName     string `json:"dlnaName"`
-	ServerName   string `json:"serverName"` // shown on the dashboard; empty = the PC's name
-	DLNAUUID     string `json:"dlnaUuid"`
-	TLSCert      string `json:"tlsCert"`
-	TLSKey       string `json:"tlsKey"`
-	DVRFolder    string `json:"dvrFolder"`    // where live TV recordings go; empty = <data>/recordings
-	DVRAllUsers  bool   `json:"dvrAllUsers"`  // viewers may record too, not only administrators
-	DVRBefore    int    `json:"dvrBefore"`    // minutes to start early
-	DVRAfter     int    `json:"dvrAfter"`     // minutes to keep going after the end
-	RemoteAccess bool   `json:"remoteAccess"` // ask the router (UPnP) to forward the HTTPS port
-	Schema       int    `json:"schema"`       // settings format; bumped when a default is migrated
-	DataDir      string `json:"-"`
+	Port         int                     `json:"port"`
+	FFmpegPath   string                  `json:"ffmpegPath"`  // empty = look next to aurora.exe, then PATH
+	FFprobePath  string                  `json:"ffprobePath"` // empty = same
+	TMDBKey      string                  `json:"tmdbKey"`     // optional; enables posters/overviews
+	UpdateRepo   string                  `json:"updateRepo"`  // "owner/repo" of GitHub releases
+	AutoUpdate   bool                    `json:"autoUpdate"`  // download+apply updates automatically
+	ScanMinutes  int                     `json:"scanMinutes"` // periodic rescan interval, 0 = off
+	HTTPSPort    int                     `json:"httpsPort"`
+	StreamSecret string                  `json:"streamSecret"`
+	HWEncoder    string                  `json:"hwEncoder"`
+	DLNAEnabled  bool                    `json:"dlnaEnabled"`
+	DLNAName     string                  `json:"dlnaName"`
+	ServerName   string                  `json:"serverName"` // shown on the dashboard; empty = the PC's name
+	DLNAUUID     string                  `json:"dlnaUuid"`
+	TLSCert      string                  `json:"tlsCert"`
+	TLSKey       string                  `json:"tlsKey"`
+	DVRFolder    string                  `json:"dvrFolder"`       // where live TV recordings go; empty = <data>/recordings
+	DVRAllUsers  bool                    `json:"dvrAllUsers"`     // viewers may record too, not only administrators
+	DVRBefore    int                     `json:"dvrBefore"`       // minutes to start early
+	DVRAfter     int                     `json:"dvrAfter"`        // minutes to keep going after the end
+	Tasks        map[string]TaskSchedule `json:"tasks,omitempty"` // when each scheduled task runs; missing = its default
+	RemoteAccess bool                    `json:"remoteAccess"`    // ask the router (UPnP) to forward the HTTPS port
+	Schema       int                     `json:"schema"`          // settings format; bumped when a default is migrated
+	DataDir      string                  `json:"-"`
 	mu           sync.Mutex
 }
 
@@ -104,5 +105,14 @@ func (c *Config) Save() error {
 }
 
 // Lock/Unlock let the API mutate fields safely.
+// TaskSchedule says when a scheduled task runs.
+type TaskSchedule struct {
+	Mode    string `json:"mode"`            // off | interval | daily | weekly
+	Minutes int    `json:"minutes"`         // interval: how often
+	At      string `json:"at"`              // daily and weekly: "HH:MM", the server's clock
+	Days    []int  `json:"days"`            // weekly: 0 = Sunday ... 6 = Saturday
+	Since   int64  `json:"since,omitempty"` // when this schedule was chosen: times before it are not caught up
+}
+
 func (c *Config) Lock()   { c.mu.Lock() }
 func (c *Config) Unlock() { c.mu.Unlock() }

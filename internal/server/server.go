@@ -53,6 +53,7 @@ type Server struct {
 	liveStreams *livetv.Streams
 	liveBusy    sync.Map // source id -> being refreshed
 	dvr         dvrState
+	started     time.Time // when background work began; schedules count from here
 	dvrCtx      context.Context
 }
 
@@ -121,6 +122,7 @@ func (s *Server) Handler() http.Handler {
 	adm("DELETE /api/apikeys/{id}", s.delKey)
 	adm("GET /api/tasks", s.listTasks)
 	adm("POST /api/tasks/{id}/run", s.runTaskNow)
+	adm("PUT /api/tasks/{id}/schedule", s.putTaskSchedule)
 	adm("GET /api/backups", s.listBackups)
 	adm("POST /api/backups", s.makeBackup)
 	adm("POST /api/backups/upload", s.uploadBackup)
@@ -189,6 +191,7 @@ func (s *Server) Handler() http.Handler {
 
 // StartBackground launches the periodic rescan and (optional) auto-update loops.
 func (s *Server) StartBackground(ctx context.Context) {
+	s.started = time.Now()
 	go s.runTasks(ctx)
 	s.dvrCtx = ctx
 	s.dvrInit() // recordings scheduled before a restart still start on time
@@ -199,20 +202,10 @@ func (s *Server) StartBackground(ctx context.Context) {
 		case <-ctx.Done():
 			return
 		case <-time.After(10 * time.Second):
-			s.scanAll()
-		}
-		for {
-			mins := s.Cfg.ScanMinutes
-			if mins <= 0 {
-				mins = 5 // re-check config later
-			}
-			select {
-			case <-ctx.Done():
-				return
-			case <-time.After(time.Duration(mins) * time.Minute):
-			}
-			if s.Cfg.ScanMinutes > 0 {
-				s.scanAll()
+			for _, t := range s.taskDefs() {
+				if t.ID == "scan" { // as a task, so the timed scans count from this one
+					s.runTask(ctx, t)
+				}
 			}
 		}
 	}()

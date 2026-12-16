@@ -338,3 +338,6 @@ label.hrow.pick{cursor:pointer}
 .gp b,.gp span{max-width:100%}.lib .g>.pill{align-self:flex-start;width:max-content}
 /* logo */
 #side .mark{width:74px;height:70px;margin-bottom:6px}.center svg.logo{width:84px;height:79px;margin:0 auto 10px;display:block;background:none;border-radius:0;box-shadow:none;filter:drop-shadow(0 0 22px #7c3cff66)}
+/* task schedules */
+input[type=time]{background:var(--bg2);border:1px solid var(--line);border-radius:10px;padding:8px 12px;color:var(--fg);font:inherit;color-scheme:dark}input[type=time]:focus{border-color:var(--acc);outline:none}
+.sched{color:var(--fg);font-weight:600;font-style:normal}.daypick{display:flex;gap:6px;flex-wrap:wrap}.daypick label{display:flex;gap:6px;align-items:center;background:var(--bg2);border:1px solid var(--line);border-radius:10px;padding:7px 10px;cursor:pointer;width:auto;color:var(--fg)}
