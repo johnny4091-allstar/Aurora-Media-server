@@ -1260,3 +1260,60 @@ func TestDVR(t *testing.T) {
 		t.Fatalf("the deleted recording is still an item: %d", c)
 	}
 }
+
+func TestTaskSchedules(t *testing.T) {
+	e := setup(t)
+	e.do("POST", "/api/setup", map[string]string{"name": "admin", "password": "secret123"}, nil)
+	type task struct {
+		ID       string
+		Schedule struct {
+			Mode    string
+			Minutes int
+		}
+		NextAt int64
+	}
+	find := func(id string) task {
+		var list []task
+		e.do("GET", "/api/tasks", nil, &list)
+		for _, x := range list {
+			if x.ID == id {
+				return x
+			}
+		}
+		t.Fatalf("no task %s in %+v", id, list)
+		return task{}
+	}
+	if s := find("scan").Schedule; s.Mode != "interval" || s.Minutes != 60 {
+		t.Fatalf("libraries should be scanned every hour unless changed: %+v", s)
+	}
+	if s := find("backup").Schedule; s.Mode != "interval" || s.Minutes != 24*60 {
+		t.Fatalf("backup default: %+v", s)
+	}
+	if s := find("posters"); s.Schedule.Mode != "off" || s.NextAt != 0 {
+		t.Fatalf("posters default: %+v", s)
+	}
+	if c := e.do("PUT", "/api/tasks/scan/schedule", map[string]any{"mode": "interval", "minutes": 15}, nil); c != 200 {
+		t.Fatalf("set scan to every 15 minutes: %d", c)
+	}
+	if s := find("scan").Schedule; s.Minutes != 15 {
+		t.Fatalf("scan schedule not saved: %+v", s)
+	}
+	if c := e.do("PUT", "/api/tasks/backup/schedule", map[string]any{"mode": "daily", "at": "03:30"}, nil); c != 200 {
+		t.Fatalf("daily backup: %d", c)
+	}
+	b := find("backup")
+	next := time.Unix(b.NextAt, 0)
+	if b.Schedule.Mode != "daily" || next.Hour() != 3 || next.Minute() != 30 || !next.After(time.Now()) {
+		t.Fatalf("daily backup: %+v next %v", b, next)
+	}
+	e.do("PUT", "/api/tasks/scan/schedule", map[string]any{"mode": "off"}, nil)
+	if s := find("scan"); s.Schedule.Mode != "off" || s.NextAt != 0 {
+		t.Fatalf("scan switched off: %+v", s)
+	}
+	if c := e.do("PUT", "/api/tasks/scan/schedule", map[string]any{"mode": "interval", "minutes": 1}, nil); c != 400 {
+		t.Fatalf("every minute was accepted: %d", c)
+	}
+	if c := e.do("PUT", "/api/tasks/nothing/schedule", map[string]any{"mode": "off"}, nil); c != 404 {
+		t.Fatalf("unknown task: %d", c)
+	}
+}

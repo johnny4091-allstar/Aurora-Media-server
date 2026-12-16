@@ -21,6 +21,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/johnny4091-allstar/aurora-media-server/internal/config"
 	"golang.org/x/crypto/bcrypt"
 )
 
@@ -273,7 +274,7 @@ func (s *Server) taskDefs() []taskDef {
 			}
 			return "Done", nil
 		}},
-		{"updatecheck", "Check for updates", "Looks for a newer version of Aurora. With automatic updates on, this also happens every 6 hours.", 0, func(ctx context.Context) (string, error) {
+		{"updatecheck", "Check for updates", "Looks for a newer version of Aurora. With automatic updates on, Aurora also checks and installs by itself every 6 hours.", 0, func(ctx context.Context) (string, error) {
 			rel, err := s.Upd.Check(ctx)
 			if err != nil {
 				return "", err
@@ -312,11 +313,127 @@ func (s *Server) runTask(ctx context.Context, t taskDef) {
 	s.tasks.mu.Unlock()
 }
 
+// schedule is when a task runs: what the administrator chose, or else its default.
+func (s *Server) schedule(t taskDef) config.TaskSchedule {
+	s.Cfg.Lock()
+	sch, ok := s.Cfg.Tasks[t.ID]
+	scan := s.Cfg.ScanMinutes
+	s.Cfg.Unlock()
+	switch {
+	case ok:
+		return sch
+	case t.ID == "scan" && scan > 0:
+		return config.TaskSchedule{Mode: "interval", Minutes: scan}
+	case t.ID != "scan" && t.Every > 0:
+		return config.TaskSchedule{Mode: "interval", Minutes: int(t.Every / time.Minute)}
+	}
+	return config.TaskSchedule{Mode: "off"}
+}
+
+// checkSchedule tidies a schedule and says what is wrong with it, in plain words.
+func checkSchedule(sch *config.TaskSchedule) string {
+	switch sch.Mode {
+	case "off":
+		sch.Minutes, sch.At, sch.Days = 0, "", nil
+	case "interval":
+		if sch.Minutes < 5 || sch.Minutes > 7*24*60 {
+			return "choose between every 5 minutes and every 7 days"
+		}
+		sch.At, sch.Days = "", nil
+	case "daily", "weekly":
+		if _, err := time.Parse("15:04", sch.At); err != nil {
+			return "the time must look like 03:30"
+		}
+		sch.Minutes = 0
+		if sch.Mode == "daily" {
+			sch.Days = nil
+			break
+		}
+		seen := map[int]bool{}
+		days := []int{}
+		for _, d := range sch.Days {
+			if d < 0 || d > 6 {
+				return "days go from 0 (Sunday) to 6 (Saturday)"
+			}
+			if !seen[d] {
+				seen[d] = true
+				days = append(days, d)
+			}
+		}
+		if len(days) == 0 {
+			return "choose at least one day"
+		}
+		sort.Ints(days)
+		sch.Days = days
+	default:
+		return "unknown kind of schedule"
+	}
+	return ""
+}
+
+// nextRun is when a task should next start: zero for "never by itself". last is its previous
+// start (zero if it never ran) and started is when the server came up.
+func nextRun(sch config.TaskSchedule, last, started time.Time) time.Time {
+	switch sch.Mode {
+	case "interval":
+		if sch.Minutes <= 0 {
+			return time.Time{}
+		}
+		if last.IsZero() {
+			return started.Add(5 * time.Minute) // never ran: wait until the server has settled
+		}
+		return last.Add(time.Duration(sch.Minutes) * time.Minute)
+	case "daily", "weekly":
+		at, err := time.Parse("15:04", sch.At)
+		if err != nil {
+			return time.Time{}
+		}
+		base := last // a run missed while the PC was off happens as soon as it is back
+		if base.IsZero() {
+			base = started
+		}
+		if since := time.Unix(sch.Since, 0); sch.Since > 0 && since.After(base) {
+			base = since // a time that had already passed when the schedule was chosen is not made up for
+		}
+		for d := 0; d <= 8; d++ {
+			day := base.AddDate(0, 0, d)
+			c := time.Date(day.Year(), day.Month(), day.Day(), at.Hour(), at.Minute(), 0, 0, base.Location())
+			if !c.After(base) {
+				continue
+			}
+			if sch.Mode == "weekly" {
+				ok := false
+				for _, w := range sch.Days {
+					ok = ok || int(c.Weekday()) == w
+				}
+				if !ok {
+					continue
+				}
+			}
+			return c
+		}
+	}
+	return time.Time{}
+}
+
+func (s *Server) taskNext(t taskDef) time.Time {
+	var last int64
+	s.DB.QueryRow(`SELECT last_at FROM task_runs WHERE id=?`, t.ID).Scan(&last)
+	var l time.Time
+	if last > 0 {
+		l = time.Unix(last, 0)
+	}
+	st := s.started
+	if st.IsZero() {
+		st = time.Now()
+	}
+	return nextRun(s.schedule(t), l, st)
+}
+
 // runTasks starts timed tasks when they are due.
 func (s *Server) runTasks(ctx context.Context) {
-	tick := time.NewTicker(time.Minute)
+	tick := time.NewTicker(20 * time.Second)
 	defer tick.Stop()
-	started := time.Now()
 	for {
 		select {
 		case <-ctx.Done():
@@ -324,33 +441,56 @@ func (s *Server) runTasks(ctx context.Context) {
 		case <-tick.C:
 		}
 		for _, t := range s.taskDefs() {
-			if t.Every == 0 {
-				continue
-			}
-			var last int64
-			s.DB.QueryRow(`SELECT last_at FROM task_runs WHERE id=?`, t.ID).Scan(&last)
-			due := time.Since(time.Unix(last, 0)) >= t.Every
-			if last == 0 {
-				due = time.Since(started) > 5*time.Minute // never ran: wait until the server has settled
-			}
-			if due {
-				s.runTask(ctx, t)
+			if next := s.taskNext(t); !next.IsZero() && !time.Now().Before(next) {
+				go s.runTask(ctx, t) // a long scan must not hold up the other tasks
 			}
 		}
 	}
 }
 
+func (s *Server) putTaskSchedule(w http.ResponseWriter, r *http.Request) {
+	var sch config.TaskSchedule
+	if !readJSON(r, &sch) {
+		fail(w, 400, "bad request")
+		return
+	}
+	for _, t := range s.taskDefs() {
+		if t.ID != r.PathValue("id") {
+			continue
+		}
+		if msg := checkSchedule(&sch); msg != "" {
+			fail(w, 400, msg)
+			return
+		}
+		s.Cfg.Lock()
+		if s.Cfg.Tasks == nil {
+			s.Cfg.Tasks = map[string]config.TaskSchedule{}
+		}
+		sch.Since = time.Now().Unix()
+		s.Cfg.Tasks[t.ID] = sch
+		s.Cfg.Unlock()
+		if err := s.Cfg.Save(); err != nil {
+			fail(w, 500, err.Error())
+			return
+		}
+		writeJSON(w, 200, map[string]bool{"ok": true})
+		return
+	}
+	fail(w, 404, "no such task")
+}
+
 func (s *Server) listTasks(w http.ResponseWriter, r *http.Request) {
 	type task struct {
-		ID      string `json:"id"`
-		Name    string `json:"name"`
-		Desc    string `json:"desc"`
-		Every   int64  `json:"everyHours"`
-		Running bool   `json:"running"`
-		LastAt  int64  `json:"lastAt"`
-		LastMs  int64  `json:"lastMs"`
-		OK      bool   `json:"ok"`
-		Result  string `json:"result"`
+		ID       string              `json:"id"`
+		Name     string              `json:"name"`
+		Desc     string              `json:"desc"`
+		Schedule config.TaskSchedule `json:"schedule"`
+		NextAt   int64               `json:"nextAt"` // 0 = only when started by hand
+		Running  bool                `json:"running"`
+		LastAt   int64               `json:"lastAt"`
+		LastMs   int64               `json:"lastMs"`
+		OK       bool                `json:"ok"`
+		Result   string              `json:"result"`
 	}
 	out := []task{}
 	s.tasks.mu.Lock()
@@ -360,7 +500,13 @@ func (s *Server) listTasks(w http.ResponseWriter, r *http.Request) {
 	}
 	s.tasks.mu.Unlock()
 	for _, t := range s.taskDefs() {
-		x := task{ID: t.ID, Name: t.Name, Desc: t.Desc, Every: int64(t.Every / time.Hour), Running: running[t.ID]}
+		x := task{ID: t.ID, Name: t.Name, Desc: t.Desc, Schedule: s.schedule(t), Running: running[t.ID]}
+		if x.Schedule.Days == nil {
+			x.Schedule.Days = []int{}
+		}
+		if n := s.taskNext(t); !n.IsZero() {
+			x.NextAt = n.Unix()
+		}
 		var ok int
 		s.DB.QueryRow(`SELECT last_at,last_ms,ok,result FROM task_runs WHERE id=?`, t.ID).Scan(&x.LastAt, &x.LastMs, &ok, &x.Result)
 		x.OK = ok == 1
