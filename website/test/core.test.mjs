@@ -158,6 +158,13 @@ test("admin: needs the password, locks after repeated wrong ones, and is off unt
   assert.equal((await call("POST", "stripe/webhook", "{}")).error, "not_set_up");
 });
 
+test("nothing is locked until the pass is put on sale", async () => {
+  const { ctx, call } = rig();
+  assert.equal((await call("GET", "license/status")).onSale, false);
+  ctx.env = { ...env, AURORA_PASS_ON_SALE: "yes" };
+  assert.equal((await call("GET", "license/status")).onSale, true);
+});
+
 test("admin: search, free up a server, delete", async () => {
   const { call, adm } = rig();
   const a = (await adm("POST", "licenses", { plan: "lifetime", email: "one@example.com" })).license.key;

@@ -32,8 +32,9 @@ npm test
 | --- | --- |
 | `AURORA_ADMIN_PASSWORD` | Password for `/admin.html`, 12 characters or more. The page stays locked until this is set. |
 | `STRIPE_WEBHOOK_SECRET` | The signing secret Stripe shows for the webhook (starts `whsec_`). |
+| `AURORA_PASS_ON_SALE` | Set to `yes` on the day you start selling. Until then every Aurora server leaves the extras unlocked; from then on they need a key. Aurora servers ask twice a day, so the change reaches them within 12 hours. |
 
-Mark both as secret, and publish the site again after changing them.
+Mark the first two as secret, and publish the site again after changing them.
 
 ## Connecting Stripe
 
@@ -51,6 +52,7 @@ Mark both as secret, and publish the site again after changing them.
 | Call | Body | Answer |
 | --- | --- | --- |
 | `GET /api/license/pubkey` | | `{publicKey}` Ed25519, base64 |
+| `GET /api/license/status` | | `{onSale}` |
 | `POST /api/license/activate` | `{key, server, name, version, move}` | `{token, license}` or `{error, message}` |
 | `POST /api/license/deactivate` | `{key, server}` | `{ok}` |
 | `GET /api/license/claim?session_id=` | | `{key, email, license}` |

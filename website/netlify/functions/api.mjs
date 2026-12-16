@@ -14,6 +14,7 @@ export default async (req, context) => {
     store, ip: context.ip,
     env: {
       AURORA_ADMIN_PASSWORD: Netlify.env.get("AURORA_ADMIN_PASSWORD"),
+      AURORA_PASS_ON_SALE: Netlify.env.get("AURORA_PASS_ON_SALE"),
       STRIPE_WEBHOOK_SECRET: Netlify.env.get("STRIPE_WEBHOOK_SECRET"),
     },
   });

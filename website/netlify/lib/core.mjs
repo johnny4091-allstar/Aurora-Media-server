@@ -269,6 +269,8 @@ export async function handle(req, ctx) {
   try {
     if (path === "license/pubkey" && req.method === "GET")
       return json(200, { ok: true, algorithm: "ed25519", publicKey: (await signing(store, now)).public });
+    if (path === "license/status" && req.method === "GET")
+      return json(200, { ok: true, onSale: /^(1|yes|true|on)$/i.test(env.AURORA_PASS_ON_SALE || "") });
     if (path === "license/activate" && req.method === "POST")
       return activate(store, await req.json().catch(() => ({})), now);
     if (path === "license/deactivate" && req.method === "POST")

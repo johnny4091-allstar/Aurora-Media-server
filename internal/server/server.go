@@ -19,6 +19,7 @@ import (
 	"net/http"
 	"path/filepath"
 	"strconv"
+	"strings"
 	"sync"
 	"time"
 
@@ -78,6 +79,21 @@ func (s *Server) Handler() http.Handler {
 	pub := func(p string, h http.HandlerFunc) { mux.HandleFunc(p, h) }
 	usr := func(p string, h http.HandlerFunc) { mux.Handle(p, s.auth(false, h)) }
 	adm := func(p string, h http.HandlerFunc) { mux.Handle(p, s.auth(true, h)) }
+	{ // Live TV and recording are part of Aurora Pass
+		u, a := usr, adm
+		usr = func(p string, h http.HandlerFunc) {
+			if strings.Contains(p, " /api/live/") {
+				h = s.needPass(h)
+			}
+			u(p, h)
+		}
+		adm = func(p string, h http.HandlerFunc) {
+			if strings.Contains(p, " /api/live/") {
+				h = s.needPass(h)
+			}
+			a(p, h)
+		}
+	}
 
 	pub("GET /api/status", s.status)
 	pub("POST /api/setup", s.setup)
@@ -171,6 +187,9 @@ func (s *Server) Handler() http.Handler {
 
 	adm("GET /api/match/search", s.matchSearch)
 	adm("POST /api/media/{id}/match", s.applyMatch)
+	adm("GET /api/pass", s.getPass)
+	adm("POST /api/pass", s.setPass)
+	adm("DELETE /api/pass", s.delPass)
 	adm("GET /api/remote", s.getRemote)
 	adm("POST /api/remote", s.setRemote)
 	adm("GET /api/encoders", s.listEncoders)
@@ -193,6 +212,7 @@ func (s *Server) Handler() http.Handler {
 func (s *Server) StartBackground(ctx context.Context) {
 	s.started = time.Now()
 	go s.runTasks(ctx)
+	go s.passLoop(ctx)
 	s.dvrCtx = ctx
 	s.dvrInit() // recordings scheduled before a restart still start on time
 	go func() {

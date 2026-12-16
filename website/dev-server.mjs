@@ -44,6 +44,6 @@ export function serve(port, env, store = memoryStore()) {
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const port = Number(process.argv[2]) || 8888;
-  serve(port, { AURORA_ADMIN_PASSWORD: process.env.AURORA_ADMIN_PASSWORD || "", STRIPE_WEBHOOK_SECRET: process.env.STRIPE_WEBHOOK_SECRET || "" });
+  serve(port, { AURORA_ADMIN_PASSWORD: process.env.AURORA_ADMIN_PASSWORD || "", STRIPE_WEBHOOK_SECRET: process.env.STRIPE_WEBHOOK_SECRET || "", AURORA_PASS_ON_SALE: process.env.AURORA_PASS_ON_SALE || "" });
   console.log("http://localhost:" + port);
 }

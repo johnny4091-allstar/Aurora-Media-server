@@ -41,7 +41,7 @@ CREATE TABLE IF NOT EXISTS live_favs(
 func (s *Server) live() *livetv.Streams {
 	s.liveOnce.Do(func() {
 		s.DB.Exec(liveSchema)
-		s.liveStreams = livetv.NewStreams(filepath.Join(s.Cfg.DataDir, "live"), s.ffmpeg, s.ffprobe, func() string { return s.Cfg.HWEncoder })
+		s.liveStreams = livetv.NewStreams(filepath.Join(s.Cfg.DataDir, "live"), s.ffmpeg, s.ffprobe, s.HWEncoder)
 	})
 	return s.liveStreams
 }
@@ -286,6 +286,9 @@ func (s *Server) refreshGuide(ctx context.Context, id int64) {
 
 // refreshAllLive is the scheduled task.
 func (s *Server) refreshAllLive(ctx context.Context) (string, error) {
+	if !s.PassOK() {
+		return "Skipped: live TV is part of Aurora Pass", nil
+	}
 	s.live()
 	rows, err := s.DB.Query(`SELECT id FROM live_sources`)
 	if err != nil {

@@ -34,6 +34,7 @@ type Config struct {
 	DVRAfter     int                     `json:"dvrAfter"`        // minutes to keep going after the end
 	Tasks        map[string]TaskSchedule `json:"tasks,omitempty"` // when each scheduled task runs; missing = its default
 	RemoteAccess bool                    `json:"remoteAccess"`    // ask the router (UPnP) to forward the HTTPS port
+	Pass         Pass                    `json:"pass"`            // Aurora Pass: the key and the signed pass it earned
 	Schema       int                     `json:"schema"`          // settings format; bumped when a default is migrated
 	DataDir      string                  `json:"-"`
 	mu           sync.Mutex
@@ -90,6 +91,11 @@ func Load(dataDir string) (*Config, error) {
 		h := hex.EncodeToString(b)
 		c.DLNAUUID = h[:8] + "-" + h[8:12] + "-" + h[12:16] + "-" + h[16:20] + "-" + h[20:]
 	}
+	if c.Pass.Server == "" {
+		b := make([]byte, 12)
+		rand.Read(b)
+		c.Pass.Server = "srv-" + hex.EncodeToString(b)
+	}
 	if c.DLNAName == "" {
 		host, _ := os.Hostname()
 		c.DLNAName = "Aurora on " + host
@@ -102,6 +108,19 @@ func (c *Config) Save() error {
 	defer c.mu.Unlock()
 	b, _ := json.MarshalIndent(c, "", "  ")
 	return os.WriteFile(filepath.Join(c.DataDir, "config.json"), b, 0o644)
+}
+
+// Pass is this server's Aurora Pass.
+type Pass struct {
+	Server   string `json:"server"`   // this server's own id, made once
+	Key      string `json:"key"`      // the key the owner typed in
+	Token    string `json:"token"`    // signed pass from the licence server; checked on every use
+	Plan     string `json:"plan"`     // monthly | yearly | lifetime
+	Expires  int64  `json:"expires"`  // when the paid time ends, in milliseconds; 0 = never
+	Renews   bool   `json:"renews"`   // a subscription that will renew by itself
+	Checked  int64  `json:"checked"`  // when the licence server last answered
+	Problem  string `json:"problem"`  // why the key stopped working, in plain words
+	Required bool   `json:"required"` // Aurora Pass is on sale, so the extras need a key
 }
 
 // Lock/Unlock let the API mutate fields safely.

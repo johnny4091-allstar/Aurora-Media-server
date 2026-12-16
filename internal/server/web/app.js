@@ -95,7 +95,7 @@ async function boot() {
   const kindIcon = { movie: 'film', show: 'tv', music: 'music' };
   const link = (r, icon, label) => `<a href="#${r}" data-r="${r}">${ic(icon, 24)}<span>${esc(label)}</span></a>`;
   $('#nav').innerHTML = link('/', 'home', 'Home') + libs.map(l => link('/lib/' + l.id, kindIcon[l.kind] || 'film', l.name)).join('') +
-    (liveInfo.total ? link('/live', 'livetv', 'Live TV') : '') + link('/mylist', 'bookmark', 'My List') + `<a href="#/search" data-r="/search" id="navsearch">${ic('search', 24)}<span>Search</span></a>` +
+    (liveInfo.total || (passLocked() && me.admin) ? link('/live', 'livetv', 'Live TV') : '') + link('/mylist', 'bookmark', 'My List') + `<a href="#/search" data-r="/search" id="navsearch">${ic('search', 24)}<span>Search</span></a>` +
     link('/admin', 'gear', 'Settings');
   $('#navsearch').onclick = e => { e.preventDefault(); $('#search').focus(); };
   initCast();
@@ -168,6 +168,11 @@ function cardAlbum(a) { return `<a class="card album" href="#/album/${enc(a.arti
 const ratioOf = items => items.some(i => i.poster) ? 'p' : 'w';
 function row(title, html, href) { return `<div class="rowhead"><h2>${esc(title)}</h2><button class="ib" data-scroll="-1" aria-label="Scroll left">${ic('left')}</button><button class="ib" data-scroll="1" aria-label="Scroll right">${ic('right')}</button>${href ? `<a class="seeall" href="${href}">See All ${ic('right', 18)}</a>` : ''}</div><div class="rowscroll">${html}</div>`; }
 const skeleton = () => `<div class="sk" style="height:34px;width:240px;margin:20px 0"></div><div class="grid p">${Array(12).fill('<div class="sk" style="aspect-ratio:2/3"></div>').join('')}</div>`;
+const SITE = 'https://aurora-media-server.netlify.app';
+const passLocked = () => !!status.passRequired && !status.pass;
+const passWall = what => `<div class="empty passwall"><div class="passbadge">${ic('key', 34)}</div><h2>${what} part of Aurora Pass</h2>` +
+  (me.admin ? `<p>Aurora Pass adds live TV and recording, watching away from home and faster conversion with your graphics card.</p><p><a href="#/admin/pass"><button>Enter your key</button></a> <a href="${SITE}/pricing.html" target="_blank" rel="noopener"><button class="ghost">See plans</button></a></p>`
+    : '<p>Ask the person who runs this server to add Aurora Pass.</p>') + '</div>';
 const empty = (icon, msg, extra = '') => `<div class="empty"><div class="big">${icon}</div><div>${msg}</div>${extra}</div>`;
 
 /* ---------- router ---------- */
@@ -184,6 +189,7 @@ async function route() {
     else if ((m = h.match(/^\/show\/(.+)$/))) html = await pageShow(m[1]);
     else if ((m = h.match(/^\/album\/(.*?)\/(.*)$/))) html = await pageAlbum(m[1], m[2]);
     else if (h === '/mylist') html = await pageMyList();
+    else if (h.startsWith('/live') && passLocked()) { document.title = 'Live TV · Aurora'; afterRender = () => { }; html = passWall('Live TV and recording are'); }
     else if (h === '/live') html = await pageLive();
     else if (h === '/live/guide') html = await pageGuide();
     else if (h === '/live/recordings') html = await pageRecordings();
@@ -947,6 +953,7 @@ async function pageAdmin(tab, nid) {
   const groups = !me.admin ? [mine] : [mine, ['Server', [
     ['overview', 'Dashboard', 'dash', ''],
     ['general', 'General', 'gear', 'The server\'s name, posters and how often Aurora looks for new files.'],
+    ['pass', 'Aurora Pass', 'key', 'Your key for live TV and recording, watching away from home and faster conversion.'],
     ['users', 'Users', 'users', 'Who can sign in. Each person gets their own watch history and My List.'],
     ['libraries', 'Libraries', 'folder', 'The folders on this PC that Aurora shows as movies, TV shows and music.'],
     ['livetv', 'Live TV', 'livetv', 'Add your own channels: an M3U playlist, an Xtream account or an HDHomeRun tuner.'],
@@ -976,6 +983,40 @@ async function pageAdmin(tab, nid) {
   const val = id => $(id).value, flash = (el, msg, cls = 'ok') => { el.className = cls; el.textContent = msg; };
   const sw = (id, on, label) => `<label class="swrow"><input type="checkbox" class="sw" id="${id}" ${on ? 'checked' : ''}><span>${label}</span></label>`;
   const kindName = { movie: 'Movies', show: 'TV shows', music: 'Music' }, kindIcon = { movie: 'film', show: 'tv', music: 'music' };
+
+  if (tab === 'pass') {
+    const ps = await api('/pass');
+    const day = ms => new Date(ms).toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' });
+    const planName = { monthly: 'Monthly', yearly: 'Yearly', lifetime: 'Lifetime' }[ps.plan] || '';
+    const after = async () => { status = await (await fetch('/api/status')).json(); await boot(); };
+    afterRender = () => {
+      const msg = $('#pkm'), go = async (body, busy) => {
+        flash(msg, busy, 'mut'); $('#pkmove').hidden = true;
+        try { await api('/pass', 'POST', body); toast('Aurora Pass is active'); await after(); }
+        catch (e) { flash(msg, e.message, 'err'); if (/already in use/.test(e.message)) $('#pkmove').hidden = false; else if (body.key === undefined) after(); }
+      };
+      if ($('#pkgo')) { $('#pkgo').onclick = () => go({ key: val('#pk') }, 'Checking your key…'); $('#pk').onkeydown = e => { if (e.key === 'Enter') $('#pkgo').click(); }; }
+      $('#pkmove').onclick = () => { if (confirm('Move this key to this server? The other server loses its Aurora Pass.')) go({ key: $('#pk') ? val('#pk') : '', move: true }, 'Moving your key…'); };
+      if ($('#pkagain')) $('#pkagain').onclick = () => go({}, 'Checking…');
+      if ($('#pkdel')) $('#pkdel').onclick = async () => { if (!confirm('Remove the key from this server? You can then use it on another one.')) return; await api('/pass', 'DELETE'); toast('Key removed'); await after(); };
+    };
+    const top = ps.active ? `<div class="note ok"><b>Aurora Pass is active.</b> Live TV and recording, watching away from home and graphics card conversion are switched on.</div>`
+      : ps.problem ? `<div class="note bad"><b>Aurora Pass is not working.</b> ${esc(ps.problem)}</div>`
+      : ps.required ? `<div class="note warn"><b>No Aurora Pass on this server.</b> Live TV and recording, watching away from home and graphics card conversion are switched off. Everything else works as before.</div>`
+      : `<div class="note ok"><b>Nothing is locked yet.</b> Aurora Pass is not on sale yet, so every feature works without a key for now.</div>`;
+    const details = ps.hasKey ? `<div class="panel"><h2>Your pass</h2>
+      <div class="frow"><label>Status</label>${ps.active ? pill('ok', 'Active') : pill('bad', 'Not working')}</div>
+      <div class="frow"><label>Key</label><code>${esc(ps.key)}</code></div>
+      ${planName ? `<div class="frow"><label>Plan</label><b>${planName}</b><span class="mut">${ps.plan === 'lifetime' ? 'Yours for good.' : (ps.renews ? 'Renews on ' : 'Runs until ') + day(ps.expires) + '.'}</span></div>` : ''}
+      <div class="frow"><label>Last checked</label><span>${ago(ps.checked)}</span>${ps.active ? `<span class="mut">Keeps working without internet until ${day(ps.goodUntil * 1000)}.</span>` : ''}</div>
+      <div class="frow"><button class="ghost" id="pkagain">Check again</button><button class="ghost" id="pkmove" hidden>Move the key to this server</button><button class="danger" id="pkdel">Remove the key from this server</button><span id="pkm"></span></div>
+      <p class="mut">One key runs one Aurora server. To use it on another PC, remove it here first.</p></div>`
+      : `<div class="panel"><h2>Enter your key</h2><p class="mut">It was shown right after you paid, and looks like AURA-XXXXX-XXXXX-XXXXX-XXXXX.</p>
+      <div class="frow"><label>Aurora Pass key</label><input id="pk" type="text" placeholder="AURA-XXXXX-XXXXX-XXXXX-XXXXX" autocomplete="off" spellcheck="false" style="font-family:ui-monospace,Consolas,monospace;text-transform:uppercase"><button id="pkgo">Activate</button></div>
+      <div class="frow"><button class="ghost" id="pkmove" hidden>Move the key to this server</button><span id="pkm"></span></div></div>
+      <div class="panel"><h2>Don't have one?</h2><p class="mut">Aurora Pass adds live TV with the full guide, recording, watching away from home and faster conversion with your graphics card.</p><p><a href="${SITE}/pricing.html" target="_blank" rel="noopener"><button class="ghost">See plans and prices</button></a></p></div>`;
+    return head + top + details + foot;
+  }
 
   if (tab === 'overview') {
     const [d, ls, s] = await Promise.all([api('/dashboard'), api('/libraries'), api('/settings')]); libs = ls;
@@ -1180,7 +1221,8 @@ async function pageAdmin(tab, nid) {
     <div class="frow"><label>Converting right now</label><b>${busy}</b><span class="mut">${busy === 1 ? 'stream' : 'streams'}. See the <a class="acc" href="#/admin">Dashboard</a> for details.</span></div>
     <div class="frow"><label>ffmpeg location</label><input id="ff" type="text" value="${esc(s.ffmpegPath)}" placeholder="Found automatically"></div></div>
     <div class="panel"><h2>Speed</h2>
-    <div class="frow"><label>Convert video using</label><select id="hw"><option value="">The processor (works on every PC)</option>${encs.map(e => `<option value="${esc(e)}" ${s.hwEncoder === e ? 'selected' : ''}>${esc(encName(e))}</option>`).join('')}${s.hwEncoder && !encs.includes(s.hwEncoder) ? `<option selected>${esc(s.hwEncoder)}</option>` : ''}</select><button class="ghost" id="hwtest">Test</button></div>
+    ${passLocked() ? `<div class="note warn">Converting with the graphics card is part of Aurora Pass, so Aurora is using the processor. <a class="acc" href="#/admin/pass">Enter your key</a></div>` : ''}
+    <div class="frow"><label>Convert video using</label><select id="hw" ${passLocked() ? 'disabled' : ''}><option value="">The processor (works on every PC)</option>${encs.map(e => `<option value="${esc(e)}" ${s.hwEncoder === e ? 'selected' : ''}>${esc(encName(e))}</option>`).join('')}${s.hwEncoder && !encs.includes(s.hwEncoder) ? `<option selected>${esc(s.hwEncoder)}</option>` : ''}</select><button class="ghost" id="hwtest">Test</button></div>
     <div class="frow"><label></label><span id="hwr" class="mut">${encs.length ? 'A graphics card converts faster and keeps the PC quieter. Press Test before saving.' : 'No graphics card option is available on this PC.'}</span></div></div>
     <div class="savebar"><button id="save">Save</button><span id="sv"></span></div>
     <div class="panel"><h2>Temporary files</h2><p class="mut">Converted video is kept for a short while so that skipping back is instant. Aurora clears it every day by itself.</p><button class="ghost" id="clean">Clear now</button></div>` + foot;
@@ -1333,7 +1375,7 @@ async function pageAdmin(tab, nid) {
     const lan = (status.castTargets || []);
     const sec = `https://${location.hostname}:${status.httpsPort}/`;
     afterRender = () => {
-      $('#ra').onchange = async () => { await api('/remote', 'POST', { enabled: $('#ra').checked }).catch(e => alert(e.message)); route(); };
+      if ($('#ra')) $('#ra').onchange = async () => { await api('/remote', 'POST', { enabled: $('#ra').checked }).catch(e => alert(e.message)); route(); };
       const again = $('#raretry'); if (again) again.onclick = async () => { await api('/remote', 'POST', { enabled: true }); route(); };
       if (st.state === 'working' && location.hash === '#/admin/remote') setTimeout(() => { if (location.hash === '#/admin/remote') route(); }, 2500);
     };
@@ -1351,7 +1393,7 @@ async function pageAdmin(tab, nid) {
     <p><a href="https://github.com/johnny4091-allstar/Aurora-Media-server/releases/latest/download/Aurora-android.apk"><button class="ghost">Download the Android app</button></a></p>
     <p class="mut">Android asks once for permission to install apps from your browser.</p></div>
     <div class="panel"><h2><span class="step">3</span>Away from home</h2>
-    ${sw('ra', st.enabled, 'Let me reach Aurora from the internet')}
+    ${passLocked() ? `<div class="note warn">Watching away from home is part of Aurora Pass. <a class="acc" href="#/admin/pass">Enter your key</a></div>` : sw('ra', st.enabled, 'Let me reach Aurora from the internet')}
     <p class="mut">Aurora asks your router to pass the secure port (${status.httpsPort}) to this PC. Anyone on the internet can then reach the sign-in page, so give every user a strong password. Sign-in locks for 15 minutes after 10 wrong passwords.</p>
     ${box}</div>
     <div class="panel"><h2>Chromecast</h2>
@@ -1364,6 +1406,7 @@ async function pageAdmin(tab, nid) {
   }
 
   if (tab === 'livetv') {
+    if (passLocked()) { afterRender = () => { }; return head + passWall('Live TV and recording are') + foot; }
     const list = await api('/live/sources'), dv = await api('/live/dvr');
     const kinds = { m3u: 'M3U playlist', xtream: 'Xtream Codes account', hdhr: 'HDHomeRun tuner' }, kicon = { m3u: 'logs', xtream: 'key', hdhr: 'livetv' };
     if (list.some(x => x.busy)) setTimeout(() => { if (nid === navId && location.hash === '#/admin/livetv' && !val('#lu')) route(); }, 3000);

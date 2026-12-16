@@ -49,7 +49,7 @@ func (s *Server) userCount() int {
 }
 
 func (s *Server) status(w http.ResponseWriter, r *http.Request) {
-	writeJSON(w, 200, map[string]any{"version": version.Current, "needsSetup": s.userCount() == 0, "ffmpeg": s.ffmpeg() != "", "castTargets": s.castTargets(), "httpsPort": s.Cfg.HTTPSPort})
+	writeJSON(w, 200, map[string]any{"version": version.Current, "needsSetup": s.userCount() == 0, "ffmpeg": s.ffmpeg() != "", "castTargets": s.castTargets(), "httpsPort": s.Cfg.HTTPSPort, "pass": s.PassOK(), "passRequired": s.passRequired()})
 }
 
 type creds struct {
