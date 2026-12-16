@@ -104,7 +104,7 @@ async function boot() {
 function renderLogin() {
   document.title = 'Aurora';
   const setup = status.needsSetup;
-  $('#app').innerHTML = `<div class="panel center"><span class="logo"></span><h2 style="text-align:center">${setup ? 'Welcome to Aurora' : 'Sign in'}</h2>
+  $('#app').innerHTML = `<div class="panel center"><svg class="logo" viewBox="64 76 384 360" aria-hidden="true"><defs><linearGradient id="ls1" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#c26bff"/><stop offset="1" stop-color="#7c3cff"/></linearGradient><linearGradient id="ls2" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#6a8bff"/><stop offset="1" stop-color="#27e0d0"/></linearGradient></defs><path d="M238 104Q256 84 274 104L300 152 162 408Q156 418 144 418H96Q78 418 88 400Z" fill="url(#ls1)"/><path d="M316 182 424 400Q434 418 416 418H368Q356 418 350 408L274 262Z" fill="url(#ls2)"/><path d="M214 330Q214 314 228 322L300 362Q312 370 300 378L228 418Q214 426 214 410Z" fill="#fff"/></svg><h2 style="text-align:center">${setup ? 'Welcome to Aurora' : 'Sign in'}</h2>
     ${setup ? '<p class="mut" style="text-align:center">Create the administrator account to get started.</p>' : ''}
     <div class="frow"><input id="u" type="text" placeholder="Username" autocomplete="username" style="flex:1" autofocus></div>
     <div class="frow"><input id="p" type="password" placeholder="Password${setup ? ' (min 6 characters)' : ''}" autocomplete="${setup ? 'new' : 'current'}-password" style="flex:1"></div>
@@ -746,6 +746,7 @@ function liveEl() {
 function liveFail(msg) { $('#lspin').hidden = true; const m = $('#lmsg'); m.hidden = false; m.innerHTML = `<b>This channel is not playing</b><span>${esc(msg)}</span><div><button id="lretry">Try again</button><button class="ghost" id="lback">Back to channels</button></div>`; $('#lretry').onclick = () => playLive(LV.ch.id); $('#lback').onclick = closeLive; $('#livep').classList.remove('idle'); }
 async function playLive(id) {
   if (P.id) closePlayer(); stopAudio(true);
+  if (window.AuroraApp && AuroraApp.live) return AuroraApp.live(String(id), liveFilter(new URLSearchParams()).toString());   // the Android app has its own live player
   let c = LV.list.find(x => x.id === id);
   if (!c) { try { c = (await api('/live/channels?id=' + id)).channels[0]; } catch { } }
   if (!c) return toast('Channel not found', { type: 'error' });

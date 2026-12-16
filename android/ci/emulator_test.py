@@ -230,6 +230,57 @@ play_and_check("Windows Media", "converted", "5c-converted")
 if node(dump(), "server") is not None:
     sys.exit("FAIL: leaving the player did not return to the library")
 
+# 5d. A recording made from live TV plays in the same player, handed over untouched.
+play_and_check("Recorded Show", "direct", "5d-recording")
+
+
+# 5e. Live TV plays in the app's own live player; the remote's down key changes channel, and
+#     leaving tells the server so the channel is freed.
+def live_channels():
+    db = sqlite3.connect("file:%s?mode=ro" % os.path.join(DATA, "aurora.db"), uri=True)
+    try:
+        return [r[0] for r in db.execute("select id from live_channels order by source_id, sort")]
+    finally:
+        db.close()
+
+
+def live_log():
+    return adb("logcat", "-d", "-s", "AuroraLive:V", check=False)
+
+
+def wait_live(want, what, timeout=90):
+    end = time.time() + timeout
+    while time.time() < end and want not in live_log():
+        time.sleep(2)
+    if want not in live_log():
+        shot("5e-live-failed")
+        print(live_log()[-3000:])
+        sys.exit("FAIL: " + what)
+
+
+chans = live_channels()
+if len(chans) != 2:
+    sys.exit("FAIL: the server has %d live channels, expected 2" % len(chans))
+adb("logcat", "-c", check=False)
+adb("shell", "am", "start", "-n", PKG + "/.MainActivity", "--el", "live", str(chans[0]))
+wait_live("live playing channel=%d " % chans[0], "the first live channel did not start in the app's player")
+time.sleep(4)
+shot("5e-live-tv")
+wait_live("live info channel=%d name=Test News now=Evening News canRecord=true" % chans[0], "the live player does not know the channel name, what is on, or that an administrator may record", 30)
+print("ok: live channel plays; overlay shows channel, programme and Record")
+print("    " + [l for l in live_log().splitlines() if "live playing" in l][-1].split("AuroraLive:")[-1].strip()[:300])
+key(DPAD_DOWN)
+wait_live("live playing channel=%d " % chans[1], "remote 'down' did not switch to the next channel")
+wait_live("live left channel=%d" % chans[0], "the server was not told the first channel was left", 20)
+shot("5f-live-next-channel")
+print("ok: remote 'down' switched channel")
+key(BACK)
+wait_live("live left channel=%d" % chans[1], "leaving the live player did not free the channel", 20)
+time.sleep(3)
+if node(dump(), "server") is not None:
+    sys.exit("FAIL: leaving the live player did not return to the app")
+print("ok: Back leaves live TV and frees the channel")
+
 # 6. Android TV style: TV-sized screen, remote control keys only (no touch).
 adb("shell", "pm", "clear", PKG)
 adb("shell", "wm", "size", "1920x1080")

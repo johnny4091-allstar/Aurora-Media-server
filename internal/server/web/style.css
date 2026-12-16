@@ -336,3 +336,5 @@ label.hrow.pick{cursor:pointer}
 #lrecmenu{position:absolute;left:18px;bottom:74px;background:#10131bf5;border:1px solid var(--line);border-radius:14px;padding:14px;display:flex;flex-direction:column;gap:8px;min-width:250px;max-width:calc(100vw - 36px);z-index:3}#lrecmenu[hidden]{display:none}#lrecmenu b{margin-bottom:4px}#lrecmenu button{text-align:left}
 @media(max-width:900px){.gwrap{max-height:calc(100vh - 330px)}.gch{padding:0 8px}.gch .clogo{display:none}.gch span{font-size:13px}.livebar .sp{display:none}}
 .gp b,.gp span{max-width:100%}.lib .g>.pill{align-self:flex-start;width:max-content}
+/* logo */
+#side .mark{width:74px;height:70px;margin-bottom:6px}.center svg.logo{width:84px;height:79px;margin:0 auto 10px;display:block;background:none;border-radius:0;box-shadow:none;filter:drop-shadow(0 0 22px #7c3cff66)}
