@@ -181,3 +181,43 @@ footer .legal{margin-top:44px;padding-top:22px;border-top:1px solid var(--line);
   .cmp th,.cmp td{padding:12px 8px;font-size:.9rem}
   .band{margin:0 14px}
 }
+
+/* licence key pages */
+.keybox{margin:34px auto 0;max-width:640px;background:linear-gradient(180deg,#191931,#121222) padding-box,var(--grad) border-box;border:1px solid transparent;border-radius:22px;padding:34px;box-shadow:0 30px 90px rgba(91,70,240,.3)}
+.keybox .k{font:700 clamp(1.05rem,3.6vw,1.7rem)/1.3 ui-monospace,"Cascadia Mono",Consolas,Menlo,monospace;letter-spacing:.06em;word-break:break-all;margin:8px 0 22px}
+.keybox .lbl{color:var(--mut);font-size:.9rem}
+.keybox .meta{color:var(--mut);margin-top:18px;font-size:.95rem}
+.spin{width:38px;height:38px;border-radius:50%;border:3px solid #2c2c48;border-top-color:var(--t2);margin:0 auto 18px;animation:sp 1s linear infinite}
+@keyframes sp{to{transform:rotate(360deg)}}
+.adm{max-width:1400px;margin:0 auto;padding:34px 24px 80px}
+.adm h1{font-size:2rem}
+.adm .head{display:flex;align-items:center;gap:16px;flex-wrap:wrap;margin-bottom:26px}
+.adm .head p{color:var(--mut);margin-top:4px}
+.adm .head .sp{flex:1}
+.tiles{display:grid;grid-template-columns:repeat(6,1fr);gap:14px}
+.tile{background:linear-gradient(180deg,var(--card2),var(--card));border:1px solid var(--line);border-radius:16px;padding:18px 20px}
+.tile b{display:block;font-size:2rem;line-height:1.1;letter-spacing:-.02em}
+.tile span{color:var(--mut);font-size:.88rem}
+.bar2{display:flex;gap:12px;margin:26px 0 14px;flex-wrap:wrap}
+.fld{padding:12px 16px;border-radius:12px;border:1px solid #3a3a63;background:#0d0d1a;color:var(--text);font:inherit;font-size:.96rem;width:100%}
+.bar2 .fld{flex:1;min-width:220px;width:auto}
+select.fld{appearance:none}
+.tbl{width:100%;border-collapse:collapse;font-size:.93rem;background:var(--card);border:1px solid var(--line);border-radius:16px;overflow:hidden}
+.tblw{overflow-x:auto;border-radius:16px}
+.tbl th{text-align:left;color:var(--mut);font-weight:600;font-size:.8rem;letter-spacing:.06em;text-transform:uppercase;padding:14px 16px;background:#15152a;white-space:nowrap}
+.tbl td{padding:14px 16px;border-top:1px solid var(--line);vertical-align:middle;white-space:nowrap}
+.tbl .mono{font-family:ui-monospace,"Cascadia Mono",Consolas,Menlo,monospace;font-size:.86rem;white-space:nowrap;cursor:pointer}
+.tbl small{display:block;color:var(--dim);font-size:.82rem}
+.tbl .acts{white-space:nowrap;text-align:right}
+.lnk{background:none;border:0;color:#b9a2ff;font:inherit;font-size:.88rem;cursor:pointer;padding:4px 6px}
+.lnk:hover{text-decoration:underline}.lnk.red{color:#ff8a9a}
+.tag{display:inline-block;padding:3px 11px;border-radius:999px;font-size:.78rem;font-weight:700}
+.tag.active{background:rgba(39,224,208,.14);color:var(--t2)}
+.tag.expired{background:rgba(255,190,90,.14);color:#ffc46b}
+.tag.revoked{background:rgba(255,110,130,.14);color:#ff8a9a}
+.tag.plan{background:rgba(154,77,255,.16);color:#d9c4ff}
+.login{max-width:420px;margin:12vh auto 0;text-align:center}
+.login .dlg{text-align:left;margin-top:26px}
+.dlg label{display:block;color:var(--mut);font-size:.88rem;margin:16px 0 6px}
+.empty{padding:50px 16px;text-align:center;color:var(--mut)}
+@media (max-width:920px){.tiles{grid-template-columns:repeat(2,1fr)}}

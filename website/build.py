@@ -443,4 +443,19 @@ page("privacy.html", "Privacy | Aurora Media Server", "How Aurora Media Server h
 page("404.html", "Page not found | Aurora Media Server", "That page does not exist.",
      '<section class="pagehero" style="padding:140px 0"><div class="glow"></div><div class="wrap"><h1>Nothing playing <span class="grad">here</span></h1>'
      '<p class="lead">That page does not exist.</p><div class="cta"><a class="btn pri" href="./">Back to the start</a></div></div></section>')
+
+
+# ---------------------------------------------------------------- Aurora Pass key pages
+page("thanks.html", "Your Aurora Pass key | Aurora Media Server", "Your Aurora Pass key.",
+     '<section class="pagehero" style="padding-bottom:90px"><div class="glow"></div><div class="wrap" id="thanks">'
+     '<div class="spin"></div><h1>Getting your key</h1><p class="lead">This takes a few seconds. Please keep this page open.</p></div></section>'
+     '<script src="thanks.js" defer></script>')
+
+with open(os.path.join(OUT, "admin.html"), "w") as f:
+    f.write("""<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow"><title>Aurora Pass licences</title>
+<link rel="icon" href="img/icon.svg" type="image/svg+xml"><link rel="stylesheet" href="site.css"></head>
+<body><div id="app"></div><script src="admin.js"></script></body></html>
+""")
 print("built", sorted(f for f in os.listdir(OUT) if f.endswith(".html")))
