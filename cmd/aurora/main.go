@@ -82,7 +82,6 @@ func run(ctx context.Context, dataDir string, restart func()) error {
 	})
 	sc := &scanner.Scanner{DB: d, FFprobePath: ffprobe, Enrich: tm.Lookup}
 	tc := transcode.New(filepath.Join(dataDir, "transcode"), func() string { return transcode.Find(cfg.FFmpegPath, "ffmpeg") })
-	tc.Encoder = func() string { return cfg.HWEncoder }
 	upd := updater.New(cfg.UpdateRepo)
 	// Without ffmpeg, Dolby/DTS sound stays silent and many files will not play. The installer
 	// ships it; a server that only ever updated itself in place gets it here.
@@ -108,10 +107,11 @@ func run(ctx context.Context, dataDir string, restart func()) error {
 	}
 	srv := server.New(cfg, d, sc, tc, upd)
 	srv.TMDB = tm
+	tc.Encoder = srv.HWEncoder // the graphics card only with Aurora Pass
 	srv.DLNA = &dlna.Server{DB: d, Enabled: func() bool { return cfg.DLNAEnabled }, Name: func() string { return cfg.DLNAName }, UUID: cfg.DLNAUUID, Version: version.Current,
-		Port: func() int { return cfg.Port }, FFmpeg: func() string { return transcode.Find(cfg.FFmpegPath, "ffmpeg") }, VideoArgs: func() []string { return transcode.EncoderArgs(cfg.HWEncoder) }}
+		Port: func() int { return cfg.Port }, FFmpeg: func() string { return transcode.Find(cfg.FFmpegPath, "ffmpeg") }, VideoArgs: func() []string { return transcode.EncoderArgs(srv.HWEncoder()) }}
 	go srv.DLNA.RunSSDP(ctx)
-	srv.Remote = &remote.Manager{Enabled: func() bool { return cfg.RemoteAccess }, Port: func() int { return cfg.HTTPSPort }}
+	srv.Remote = &remote.Manager{Enabled: func() bool { return cfg.RemoteAccess && srv.PassOK() }, Port: func() int { return cfg.HTTPSPort }}
 	remoteDone := make(chan struct{})
 	go func() { srv.Remote.Run(ctx); close(remoteDone) }()
 	defer func() { <-remoteDone }() // let it close the router port before exiting

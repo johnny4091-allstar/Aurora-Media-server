@@ -1,0 +1,300 @@
+// Aurora Pass licence server. All the logic lives here so it can run on
+// Netlify (see ../functions/api.mjs) and in tests (see ../../test).
+//
+// A "store" is anything with get(key), set(key, value), del(key) and
+// list(prefix) -> [keys]. Records:
+//   lic/<KEY>            one licence
+//   idx/session/<id>     Stripe checkout session  -> KEY
+//   idx/sub/<id>         Stripe subscription      -> KEY
+//   idx/pi/<id>          Stripe payment           -> KEY
+//   idx/cust/<id>        Stripe customer          -> KEY
+//   evt/<id>             Stripe events already handled
+//   sys/signing          the signing key pair (the private half never leaves)
+//   sys/fail/<ip>        wrong admin passwords, for the lockout
+import crypto from "node:crypto";
+
+const DAY = 86400e3;
+export const FEATURES = ["livetv", "dvr", "remote", "hwaccel"];
+export const PLANS = { monthly: 32, yearly: 367, lifetime: 0 }; // days a payment covers
+const TOKEN_DAYS = 14;      // how long a server may run without checking in
+const GRACE_DAYS = 3;       // slack after a subscription's paid time ends
+const MOVES = 3, MOVE_WINDOW = 30 * DAY; // server changes allowed per 30 days
+const ALPHA = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; // no I, O, 0 or 1
+
+const b64u = (b) => Buffer.from(b).toString("base64url");
+const json = (status, body) =>
+  new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json", "cache-control": "no-store" } });
+const fail = (status, error, message) => json(status, { ok: false, error, message });
+
+export function newKey() {
+  const b = crypto.randomBytes(20);
+  let s = "";
+  for (let i = 0; i < 20; i++) s += ALPHA[b[i] & 31];
+  return "AURA-" + s.match(/.{5}/g).join("-");
+}
+
+// Accepts a key however it was typed (lower case, spaces, no dashes).
+export function cleanKey(v) {
+  let s = String(v || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+  if (s.startsWith("AURA")) s = s.slice(4);
+  if (s.length !== 20 || [...s].some((c) => !ALPHA.includes(c))) return "";
+  return "AURA-" + s.match(/.{5}/g).join("-");
+}
+
+export function stateOf(rec, now) {
+  if (rec.status === "revoked") return "revoked";
+  if (rec.expires && now > rec.expires + GRACE_DAYS * DAY) return "expired";
+  return "active";
+}
+
+async function signing(store, now) {
+  let k = await store.get("sys/signing");
+  if (!k) {
+    const { publicKey, privateKey } = crypto.generateKeyPairSync("ed25519");
+    k = {
+      private: privateKey.export({ type: "pkcs8", format: "pem" }),
+      public: publicKey.export({ type: "spki", format: "der" }).subarray(-32).toString("base64"),
+      created: now,
+    };
+    await store.set("sys/signing", k);
+  }
+  return k;
+}
+
+// The token an Aurora server keeps. It is "<payload>.<signature>", both
+// base64url; the signature is Ed25519 over the payload text.
+async function token(store, rec, now) {
+  const k = await signing(store, now);
+  let exp = now + TOKEN_DAYS * DAY;
+  if (rec.expires) exp = Math.min(exp, rec.expires + GRACE_DAYS * DAY);
+  const payload = b64u(JSON.stringify({
+    v: 1, id: crypto.createHash("sha256").update(rec.key).digest("hex").slice(0, 12),
+    plan: rec.plan, server: rec.server, features: FEATURES,
+    iat: Math.floor(now / 1000), exp: Math.floor(exp / 1000),
+  }));
+  const sig = crypto.sign(null, Buffer.from(payload), crypto.createPrivateKey(k.private));
+  return payload + "." + b64u(sig);
+}
+
+const summary = (rec, now) => ({
+  plan: rec.plan, status: stateOf(rec, now), expires: rec.expires || 0,
+  renews: !!rec.expires && !rec.cancelled && rec.source === "stripe",
+});
+
+// ------------------------------------------------------------- servers
+async function activate(store, body, now) {
+  const key = cleanKey(body.key), server = String(body.server || "").slice(0, 80);
+  if (!key) return fail(400, "bad_key", "That does not look like an Aurora Pass key. It starts with AURA and has four groups of five characters.");
+  if (!/^[A-Za-z0-9_-]{8,80}$/.test(server)) return fail(400, "bad_server", "The server did not say who it is.");
+  const rec = await store.get("lic/" + key);
+  if (!rec) return fail(404, "unknown_key", "We could not find that key. Please check it for typing mistakes.");
+  const st = stateOf(rec, now);
+  if (st === "revoked") return fail(403, "revoked", "This Aurora Pass has been cancelled.");
+  if (st === "expired") return fail(403, "expired", "This Aurora Pass has run out. Renew it to switch the extras back on.");
+  if (rec.server && rec.server !== server) {
+    if (!body.move) return fail(409, "in_use", "This key is already in use on another Aurora server" + (rec.serverName ? " (" + rec.serverName + ")" : "") + ".");
+    rec.moves = (rec.moves || []).filter((t) => now - t < MOVE_WINDOW);
+    if (rec.moves.length >= MOVES) return fail(429, "too_many_moves", "This key has been moved to a new server too many times this month. Please try again later or contact support.");
+    rec.moves.push(now);
+  }
+  if (rec.server !== server) { rec.activated = now; rec.serverName = ""; rec.version = ""; }
+  rec.server = server;
+  if (body.name) rec.serverName = String(body.name).slice(0, 60);
+  if (body.version) rec.version = String(body.version).slice(0, 20);
+  rec.seen = now;
+  await store.set("lic/" + key, rec);
+  return json(200, { ok: true, token: await token(store, rec, now), license: summary(rec, now) });
+}
+
+async function deactivate(store, body, now) {
+  const key = cleanKey(body.key);
+  const rec = key && (await store.get("lic/" + key));
+  if (!rec) return fail(404, "unknown_key", "We could not find that key.");
+  if (rec.server && rec.server === body.server) {
+    rec.server = null; rec.serverName = ""; rec.seen = now;
+    await store.set("lic/" + key, rec);
+  }
+  return json(200, { ok: true });
+}
+
+// ------------------------------------------------------------- Stripe
+export function stripeSignatureOK(raw, header, secret, now) {
+  const parts = Object.fromEntries(String(header || "").split(",").map((p) => p.split("=").map((x) => x.trim())).filter((p) => p.length === 2).map(([a, b]) => [a + (a === "v1" ? ":" + b : ""), b]));
+  const t = Number(parts.t);
+  if (!secret || !t || Math.abs(now / 1000 - t) > 300) return false;
+  const want = crypto.createHmac("sha256", secret).update(t + "." + raw).digest("hex");
+  return Object.keys(parts).some((k) => k.startsWith("v1:") && parts[k].length === want.length &&
+    crypto.timingSafeEqual(Buffer.from(parts[k]), Buffer.from(want)));
+}
+
+function planOf(s) {
+  const m = s.metadata && s.metadata.plan;
+  if (m && m in PLANS) return m;
+  if (s.mode === "payment") return "lifetime";
+  return (s.amount_total || 0) >= 1500 ? "yearly" : "monthly";
+}
+
+async function byIndex(store, kind, id) {
+  if (!id) return null;
+  const key = await store.get("idx/" + kind + "/" + id);
+  return key ? await store.get("lic/" + key) : null;
+}
+
+async function stripeEvent(store, ev, now) {
+  if (!ev || !ev.id || !ev.data) return "ignored";
+  if (await store.get("evt/" + ev.id)) return "seen";
+  const o = ev.data.object || {};
+  let did = "ignored";
+  if (ev.type === "checkout.session.completed" && (o.payment_status === "paid" || o.payment_status === "no_payment_required")) {
+    if (!(await store.get("idx/session/" + o.id))) {
+      const plan = planOf(o);
+      const rec = {
+        key: newKey(), email: ((o.customer_details && o.customer_details.email) || o.customer_email || "").toLowerCase(),
+        plan, status: "active", source: "stripe", created: now,
+        expires: PLANS[plan] ? now + PLANS[plan] * DAY : 0,
+        session: o.id, customer: o.customer || "", subscription: o.subscription || "", payment: o.payment_intent || "",
+        server: null, moves: [],
+      };
+      await store.set("lic/" + rec.key, rec);
+      await store.set("idx/session/" + o.id, rec.key);
+      if (rec.subscription) await store.set("idx/sub/" + rec.subscription, rec.key);
+      if (rec.payment) await store.set("idx/pi/" + rec.payment, rec.key);
+      if (rec.customer) await store.set("idx/cust/" + rec.customer, rec.key);
+      did = "created";
+    }
+  } else if (ev.type === "invoice.paid") {
+    const sub = o.subscription || (o.parent && o.parent.subscription_details && o.parent.subscription_details.subscription);
+    const rec = await byIndex(store, "sub", sub);
+    const ends = ((o.lines && o.lines.data) || []).map((l) => (l.period && l.period.end) || 0);
+    if (rec && ends.length) {
+      rec.expires = Math.max(rec.expires || 0, Math.max(...ends) * 1000);
+      rec.cancelled = false;
+      await store.set("lic/" + rec.key, rec); did = "renewed";
+    }
+  } else if (ev.type === "customer.subscription.updated") {
+    const rec = await byIndex(store, "sub", o.id);
+    if (rec) { rec.cancelled = !!o.cancel_at_period_end; await store.set("lic/" + rec.key, rec); did = "updated"; }
+  } else if (ev.type === "customer.subscription.deleted") {
+    const rec = await byIndex(store, "sub", o.id);
+    if (rec) {
+      rec.cancelled = true;
+      rec.expires = Math.min(rec.expires || now, (o.ended_at || 0) * 1000 || now) - GRACE_DAYS * DAY - 1000;
+      await store.set("lic/" + rec.key, rec); did = "ended";
+    }
+  } else if (ev.type === "charge.refunded" && o.refunded) {
+    const rec = (await byIndex(store, "pi", o.payment_intent)) || (await byIndex(store, "cust", o.customer));
+    if (rec) { rec.status = "revoked"; rec.note = "Refunded"; await store.set("lic/" + rec.key, rec); did = "revoked"; }
+  }
+  await store.set("evt/" + ev.id, { at: now, type: ev.type, did });
+  return did;
+}
+
+// ------------------------------------------------------------- admin
+async function adminOK(store, req, env, ip, now) {
+  const want = env.AURORA_ADMIN_PASSWORD || "";
+  if (want.length < 12) return fail(503, "not_set_up", "The admin password has not been set yet. Add AURORA_ADMIN_PASSWORD (12 characters or more) in the hosting settings.");
+  const fk = "sys/fail/" + crypto.createHash("sha256").update(ip || "?").digest("hex").slice(0, 24);
+  const f = (await store.get(fk)) || { n: 0, since: now };
+  if (now - f.since > 15 * 60e3) { f.n = 0; f.since = now; }
+  if (f.n >= 10) return fail(429, "locked", "Too many wrong passwords. Try again in 15 minutes.");
+  const got = (req.headers.get("authorization") || "").replace(/^Bearer /, "");
+  const h = (s) => crypto.createHash("sha256").update(s).digest();
+  if (!crypto.timingSafeEqual(h(got), h(want))) {
+    f.n++; await store.set(fk, f);
+    return fail(401, "wrong_password", "That password is not right.");
+  }
+  return null;
+}
+
+async function allLicences(store) {
+  const keys = await store.list("lic/");
+  return (await Promise.all(keys.map((k) => store.get(k)))).filter(Boolean);
+}
+
+const view = (r, now) => ({
+  key: r.key, email: r.email || "", plan: r.plan, state: stateOf(r, now), cancelled: !!r.cancelled,
+  source: r.source, created: r.created, expires: r.expires || 0, note: r.note || "",
+  server: r.server ? { name: r.serverName || "", version: r.version || "", seen: r.seen || 0 } : null,
+});
+
+async function admin(store, req, path, now) {
+  const m = req.method;
+  if (path === "licenses" && m === "GET") {
+    const q = (new URL(req.url).searchParams.get("q") || "").toLowerCase().trim();
+    const all = (await allLicences(store)).map((r) => view(r, now));
+    const act = all.filter((r) => r.state === "active");
+    const n = (p) => act.filter((r) => r.plan === p).length;
+    const stats = {
+      total: all.length, active: act.length, monthly: n("monthly"), yearly: n("yearly"), lifetime: n("lifetime"),
+      expired: all.filter((r) => r.state === "expired").length, revoked: all.filter((r) => r.state === "revoked").length,
+      inUse: act.filter((r) => r.server).length,
+    };
+    const list = all.filter((r) => !q || r.key.toLowerCase().includes(q) || r.email.includes(q) || (r.server && r.server.name.toLowerCase().includes(q)))
+      .sort((a, b) => b.created - a.created).slice(0, 500);
+    return json(200, { ok: true, stats, licenses: list });
+  }
+  if (path === "licenses" && m === "POST") {
+    const b = await req.json().catch(() => ({}));
+    if (!(b.plan in PLANS)) return fail(400, "bad_plan", "Choose monthly, yearly or lifetime.");
+    const days = b.plan === "lifetime" ? 0 : Math.min(Math.max(parseInt(b.days, 10) || PLANS[b.plan], 1), 3660);
+    const rec = {
+      key: newKey(), email: String(b.email || "").toLowerCase().slice(0, 120), plan: b.plan, status: "active", source: "manual",
+      created: now, expires: days ? now + days * DAY : 0, note: String(b.note || "").slice(0, 200), server: null, moves: [],
+    };
+    await store.set("lic/" + rec.key, rec);
+    return json(200, { ok: true, license: view(rec, now) });
+  }
+  const mm = path.match(/^licenses\/(AURA-[A-Z0-9-]+)$/);
+  if (mm && m === "POST") {
+    const rec = await store.get("lic/" + mm[1]);
+    if (!rec) return fail(404, "unknown_key", "No such licence.");
+    const b = await req.json().catch(() => ({}));
+    if (b.action === "delete") { await store.del("lic/" + rec.key); return json(200, { ok: true }); }
+    if (b.action === "revoke") rec.status = "revoked";
+    else if (b.action === "restore") rec.status = "active";
+    else if (b.action === "release") { rec.server = null; rec.serverName = ""; rec.moves = []; }
+    else if (b.action === "extend" && rec.expires) rec.expires = Math.max(rec.expires, now) + Math.min(Math.max(parseInt(b.days, 10) || 30, 1), 3660) * DAY;
+    else return fail(400, "bad_action", "That cannot be done to this licence.");
+    await store.set("lic/" + rec.key, rec);
+    return json(200, { ok: true, license: view(rec, now) });
+  }
+  return fail(404, "not_found", "No such page.");
+}
+
+// ------------------------------------------------------------- entry
+export async function handle(req, ctx) {
+  const { store, env = {}, ip = "" } = ctx;
+  const now = ctx.now || Date.now();
+  const path = new URL(req.url).pathname.replace(/^\/api\//, "").replace(/\/+$/, "");
+  try {
+    if (path === "license/pubkey" && req.method === "GET")
+      return json(200, { ok: true, algorithm: "ed25519", publicKey: (await signing(store, now)).public });
+    if (path === "license/status" && req.method === "GET")
+      return json(200, { ok: true, onSale: /^(1|yes|true|on)$/i.test(env.AURORA_PASS_ON_SALE || "") });
+    if (path === "license/activate" && req.method === "POST")
+      return activate(store, await req.json().catch(() => ({})), now);
+    if (path === "license/deactivate" && req.method === "POST")
+      return deactivate(store, await req.json().catch(() => ({})), now);
+    if (path === "license/claim" && req.method === "GET") {
+      const id = new URL(req.url).searchParams.get("session_id") || "";
+      const rec = /^cs_[A-Za-z0-9_]{10,200}$/.test(id) ? await byIndex(store, "session", id) : null;
+      if (!rec) return fail(404, "not_ready", "Your key is not ready yet.");
+      return json(200, { ok: true, key: rec.key, email: rec.email, license: summary(rec, now) });
+    }
+    if (path === "stripe/webhook" && req.method === "POST") {
+      const raw = await req.text();
+      if (!env.STRIPE_WEBHOOK_SECRET) return fail(503, "not_set_up", "Stripe is not connected yet.");
+      if (!stripeSignatureOK(raw, req.headers.get("stripe-signature"), env.STRIPE_WEBHOOK_SECRET, now))
+        return fail(400, "bad_signature", "This did not come from Stripe.");
+      return json(200, { ok: true, result: await stripeEvent(store, JSON.parse(raw), now) });
+    }
+    if (path.startsWith("admin/")) {
+      const no = await adminOK(store, req, env, ip, now);
+      return no || admin(store, req, path.slice(6), now);
+    }
+    return fail(404, "not_found", "No such page.");
+  } catch (e) {
+    console.error(e);
+    return fail(500, "server_error", "Something went wrong on our side. Please try again.");
+  }
+}

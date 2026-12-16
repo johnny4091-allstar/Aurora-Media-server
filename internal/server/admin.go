@@ -153,6 +153,10 @@ func (s *Server) setRemote(w http.ResponseWriter, r *http.Request) {
 		fail(w, 400, "bad request")
 		return
 	}
+	if b.Enabled && !s.PassOK() {
+		fail(w, 402, "Watching away from home is part of Aurora Pass.")
+		return
+	}
 	c := s.Cfg
 	c.Lock()
 	c.RemoteAccess = b.Enabled

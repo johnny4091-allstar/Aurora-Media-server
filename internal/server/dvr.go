@@ -93,10 +93,12 @@ func (s *Server) dvrLoop(ctx context.Context) {
 	t := time.NewTicker(10 * time.Second)
 	defer t.Stop()
 	for n := 0; ; n++ {
-		if n%6 == 0 {
-			s.applyRules()
+		if s.PassOK() { // recording is part of Aurora Pass
+			if n%6 == 0 {
+				s.applyRules()
+			}
+			s.startDue(ctx)
 		}
-		s.startDue(ctx)
 		select {
 		case <-ctx.Done():
 			return
