@@ -23,7 +23,8 @@ Filename: "netsh"; Parameters: "advfirewall firewall delete rule name=""Aurora M
 Filename: "netsh"; Parameters: "advfirewall firewall delete rule name=""Aurora DLNA discovery"""; Flags: runhidden
 Filename: "netsh"; Parameters: "advfirewall firewall add rule name=""Aurora Media Server"" dir=in action=allow protocol=TCP localport=2026,2027"; Flags: runhidden
 Filename: "netsh"; Parameters: "advfirewall firewall add rule name=""Aurora DLNA discovery"" dir=in action=allow protocol=UDP localport=1900"; Flags: runhidden
-Filename: "{app}\AuroraTray.exe"; Flags: nowait runasoriginaluser skipifdoesntexist
+; Not in a silent install: a script waiting for the installer would also wait for the icon to close.
+Filename: "{app}\AuroraTray.exe"; Flags: nowait runasoriginaluser skipifdoesntexist skipifsilent
 Filename: "http://localhost:2026"; Flags: shellexec postinstall skipifsilent; Description: "Open Aurora"
 [UninstallRun]
 Filename: "{app}\aurora.exe"; Parameters: "-service uninstall"; Flags: runhidden
