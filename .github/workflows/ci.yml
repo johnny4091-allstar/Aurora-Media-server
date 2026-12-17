@@ -71,7 +71,8 @@ jobs:
           $run = (Get-ItemProperty 'HKLM:\Software\Microsoft\Windows\CurrentVersion\Run').AuroraTray
           if ($run -notlike '*AuroraTray.exe*') { throw "the tray icon does not start at sign-in: $run" }
           $sd = sc.exe sdshow AuroraMediaServer | Out-String
-          if ($sd -notlike '*(A;;RPWPLCRC;;;IU)*') { throw "signed-in users cannot control the service: $sd" }
+          if ($sd -notlike '*(A;;LCRPWPRC;;;IU)*') { throw "signed-in users cannot control the service: $sd" }
+          if (([regex]::Matches($sd, 'LCRPWPRC;;;IU')).Count -ne 1) { throw "the permission was added more than once: $sd" }
           $tray = Start-Process "$app\AuroraTray.exe" -PassThru
           Start-Sleep 6
           if ($tray.HasExited) { throw "the tray icon quit by itself (exit code $($tray.ExitCode))" }

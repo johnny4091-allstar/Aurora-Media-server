@@ -64,7 +64,8 @@ func removeTray() {
 
 // userACE lets people signed in at this PC start, stop and look at the service (and nothing else:
 // they cannot change what it runs).
-const userACE = "(A;;RPWPLCRC;;;IU)"
+// Written the way Windows reports it back, so that it is added only once.
+const userACE = "(A;;LCRPWPRC;;;IU)"
 
 func allowUserControl() {
 	out, err := exec.Command("sc.exe", "sdshow", svcName).Output()
