@@ -93,6 +93,7 @@ jobs:
           & "$app\aurora.exe" -service manual; if ((sc.exe qc AuroraMediaServer | Out-String) -notlike '*DEMAND_START*') { throw 'could not turn off starting with Windows' }
           & "$app\aurora.exe" -service auto; if ((sc.exe qc AuroraMediaServer | Out-String) -notlike '*AUTO_START*') { throw 'could not turn starting with Windows back on' }
           if ($tray.HasExited) { throw 'the tray icon quit while the server was stopped and started' }
+          Stop-Process -Name AuroraTray -Force
           'tray icon checks passed'
       - name: A movie with Dolby (AC-3) sound plays with sound a browser understands
         shell: pwsh
