@@ -17,10 +17,10 @@ import (
 	"path/filepath"
 	"syscall"
 	"time"
-	"unsafe"
 
 	"fyne.io/systray"
 	"golang.org/x/sys/windows"
+	"golang.org/x/sys/windows/svc/mgr"
 )
 
 //go:embed aurora.ico
@@ -65,12 +65,8 @@ func autoStart() bool {
 		return true
 	}
 	defer windows.CloseServiceHandle(s)
-	buf := make([]byte, 8192)
-	var n uint32
-	if windows.QueryServiceConfig(s, (*windows.QUERY_SERVICE_CONFIG)(unsafe.Pointer(&buf[0])), uint32(len(buf)), &n) != nil {
-		return true
-	}
-	return (*windows.QUERY_SERVICE_CONFIG)(unsafe.Pointer(&buf[0])).StartType == windows.SERVICE_AUTO_START
+	c, err := (&mgr.Service{Name: svcName, Handle: s}).Config()
+	return err != nil || c.StartType == mgr.StartAutomatic
 }
 
 // direct starts or stops the service with this user's own rights. The installer lets signed-in
