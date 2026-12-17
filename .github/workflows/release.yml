@@ -39,7 +39,8 @@ jobs:
           K="$(printf %s "$TMDB_API_KEY" | tr -d '[:space:]')"
           if [ -n "$K" ]; then echo "TMDb key: built in"; else echo "::warning::No TMDB_API_KEY secret set; this release has no built-in TMDb key"; fi
           M=github.com/johnny4091-allstar/aurora-media-server/internal
-          GOOS=windows GOARCH=amd64 go build -trimpath -ldflags "-s -w -X $M/version.Current=$V -X $M/meta.BuiltinKey=$K" -o dist/aurora-windows-amd64.exe ./cmd/aurora
+          GOOS=windows GOARCH=amd64 go build -trimpath -ldflags "-s -w -H windowsgui" -o cmd/aurora/AuroraTray.exe ./cmd/aurora-tray
+          GOOS=windows GOARCH=amd64 go build -trimpath -tags withtray -ldflags "-s -w -X $M/version.Current=$V -X $M/meta.BuiltinKey=$K" -o dist/aurora-windows-amd64.exe ./cmd/aurora
           (cd dist && sha256sum aurora-windows-amd64.exe > aurora-windows-amd64.exe.sha256)
       - name: Bundle ffmpeg
         shell: pwsh

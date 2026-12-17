@@ -5,3 +5,4 @@
 /aurora
 *.db*
 .preview/
+cmd/aurora/AuroraTray.exe

@@ -31,7 +31,7 @@ import (
 func main() {
 	var (
 		dataDir = flag.String("data", config.DefaultDataDir(), "data directory")
-		cmd     = flag.String("service", "", "install | uninstall | start | stop (Windows only)")
+		cmd     = flag.String("service", "", "install | uninstall | start | stop | restart | auto | manual (Windows only)")
 		ver     = flag.Bool("version", false, "print version and exit")
 	)
 	flag.Parse()

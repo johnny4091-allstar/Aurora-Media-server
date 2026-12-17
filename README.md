@@ -20,6 +20,7 @@ A self-hosted media server for Windows (single `aurora.exe`, also runs on Linux/
 - **Metadata** (posters, summaries) from TMDb when you add an API key
 - **Self-updater**: checks GitHub Releases, verifies SHA-256, swaps the binary and restarts (manual button or automatic)
 - **Aurora Pass**: a paid key (Settings → Aurora Pass) for live TV and recording, watching away from home and graphics card conversion. Keys are checked with the licence server in `website/` and keep working for two weeks without internet. Nothing is locked until the pass is put on sale
+- **Tray icon** (`AuroraTray.exe`, source in `cmd/aurora-tray`): shows that the server is running, opens it in the browser, and starts, stops or restarts it. It is carried inside `aurora.exe` in release builds and starts when you sign in to Windows
 - **Windows service** with auto-restart; installer builds via Inno Setup
 
 ## Chromecast
