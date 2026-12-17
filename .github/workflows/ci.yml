@@ -75,7 +75,7 @@ jobs:
           if (([regex]::Matches($sd, 'LCRPWPRC;;;IU')).Count -ne 1) { throw "the permission was added more than once: $sd" }
           $tray = Start-Process "$app\AuroraTray.exe" -PassThru
           Start-Sleep 6
-          if ($tray.HasExited) { throw "the tray icon quit by itself (exit code $($tray.ExitCode))" }
+          if ($tray.HasExited) { Get-Content "$env:TEMP\AuroraTray.log" -ErrorAction SilentlyContinue; throw "the tray icon quit by itself (exit code $($tray.ExitCode))" }
           $second = Start-Process "$app\AuroraTray.exe" -PassThru -Wait
           if ((Get-Process AuroraTray).Count -ne 1) { throw 'a second tray icon was allowed to start' }
           function Tray($what) { (Start-Process "$app\AuroraTray.exe" -ArgumentList '-do', $what -Wait -PassThru).ExitCode }

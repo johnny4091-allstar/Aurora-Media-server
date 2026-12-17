@@ -12,6 +12,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log"
 	"os"
 	"path/filepath"
 	"syscall"
@@ -187,6 +188,12 @@ func main() {
 		}
 		return
 	}
+	// A windowed program has nowhere to print: keep a small log for when something goes wrong.
+	if f, err := os.Create(filepath.Join(os.TempDir(), "AuroraTray.log")); err == nil {
+		windows.SetStdHandle(windows.STD_ERROR_HANDLE, windows.Handle(f.Fd()))
+		os.Stderr = f
+		log.SetOutput(f)
+	}
 	// One icon per signed-in person.
 	if _, err := windows.CreateMutex(nil, false, windows.StringToUTF16Ptr("Local\\AuroraMediaServerTray")); errors.Is(err, syscall.ERROR_ALREADY_EXISTS) {
 		return
@@ -249,32 +256,34 @@ func ready() {
 		paint()
 		go func() { do(cmd); done <- struct{}{} }()
 	}
-	tick := time.NewTicker(3 * time.Second)
-	for {
-		select {
-		case <-tick.C:
-			paint()
-		case <-done:
-			working = false
-			paint()
-		case <-openItem.ClickedCh:
-			open(address())
-		case <-startItem.ClickedCh:
-			run("start")
-		case <-stopItem.ClickedCh:
-			run("stop")
-		case <-restartItem.ClickedCh:
-			run("restart")
-		case <-autoItem.ClickedCh:
-			if autoStart() {
-				elevated("manual")
-			} else {
-				elevated("auto")
+	go func() { // the menu is built; the library needs this function to return
+		tick := time.NewTicker(3 * time.Second)
+		for {
+			select {
+			case <-tick.C:
+				paint()
+			case <-done:
+				working = false
+				paint()
+			case <-openItem.ClickedCh:
+				open(address())
+			case <-startItem.ClickedCh:
+				run("start")
+			case <-stopItem.ClickedCh:
+				run("stop")
+			case <-restartItem.ClickedCh:
+				run("restart")
+			case <-autoItem.ClickedCh:
+				if autoStart() {
+					elevated("manual")
+				} else {
+					elevated("auto")
+				}
+				time.AfterFunc(4*time.Second, func() { done <- struct{}{} })
+			case <-quitItem.ClickedCh:
+				systray.Quit()
+				return
 			}
-			time.AfterFunc(4*time.Second, func() { done <- struct{}{} })
-		case <-quitItem.ClickedCh:
-			systray.Quit()
-			return
 		}
-	}
+	}()
 }
