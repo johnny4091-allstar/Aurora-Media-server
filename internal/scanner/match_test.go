@@ -122,3 +122,46 @@ func TestAutomaticMatching(t *testing.T) {
 		t.Fatal("hand-fixed title was overwritten")
 	}
 }
+
+// Loose files that spell one show three ways end up as one show once the lookup says so.
+func TestSameShowMerged(t *testing.T) {
+	d, err := db.Open(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer d.Close()
+	dir := t.TempDir()
+	for _, f := range []string{"Ghosts.US.S01E01.mkv", "Ghosts (US) S01E02.mkv", "Ghosts.2021.S01E03.mkv", "Ghosts (2021) S01E04.mkv", "Ghosts 2021 S01E05.mkv", "Ghosts.UK.S01E01.mkv"} {
+		os.WriteFile(filepath.Join(dir, f), []byte("x"), 0o644)
+	}
+	d.Exec(`INSERT INTO libraries(id,name,kind,path) VALUES(1,'T','show',?)`, dir)
+	var queries []string
+	sc := &scanner.Scanner{DB: d, Enrich: func(_ context.Context, kind, title string, year int) (string, string, string, error) {
+		queries = append(queries, title)
+		if title == "Ghosts (UK)" {
+			return "uk", "http://img/uk.jpg", "", nil
+		}
+		return "us", "http://img/us.jpg", "", nil // "Ghosts (US)" and "Ghosts" 2021 are the same show
+	}}
+	ctx := context.Background()
+	shows := func() (out []string) {
+		rows, _ := d.Query(`SELECT show||':'||COUNT(*) FROM media GROUP BY show ORDER BY show`)
+		defer rows.Close()
+		for rows.Next() {
+			var s string
+			rows.Scan(&s)
+			out = append(out, s)
+		}
+		return
+	}
+	sc.Scan(ctx, 1)
+	if got := shows(); len(got) != 2 || got[0] != "Ghosts (2021):5" || got[1] != "Ghosts (UK):1" {
+		t.Fatalf("after first scan: %v (lookups %v)", got, queries)
+	}
+	// A later scan keeps them together and does not look them up again.
+	queries = nil
+	sc.Scan(ctx, 1)
+	if got := shows(); len(got) != 2 || got[0] != "Ghosts (2021):5" || len(queries) != 0 {
+		t.Fatalf("after second scan: %v, lookups %v", got, queries)
+	}
+}

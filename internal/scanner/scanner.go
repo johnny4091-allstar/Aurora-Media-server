@@ -114,6 +114,12 @@ func (s *Scanner) walk(ctx context.Context, libID int64, kind, root string, seen
 			info = ParseAudio(p)
 		} else {
 			info = ParseVideo(p, kind)
+			if info.Show != "" {
+				var c string
+				if s.DB.QueryRow(`SELECT canonical FROM show_alias WHERE library_id=? AND name=?`, libID, info.Show).Scan(&c) == nil && c != "" {
+					info.Show = c
+				}
+			}
 		}
 		if exists && oldMtime == fi.ModTime().Unix() && oldSize == fi.Size() {
 			// Unchanged file. If a newer version reads its name better, adopt the new title
@@ -197,6 +203,10 @@ func (s *Scanner) Match(ctx context.Context, libID int64, all bool) (matched int
 		if j.show != "" {
 			kind = "show"
 			q, year = SplitYear(j.show)
+			if m := reShowLand.FindStringSubmatch(j.show); m != nil { // keep "(US)" for the lookup
+				t, y := SplitYear(m[1])
+				q, year = t+" ("+strings.ToUpper(m[2])+")", y
+			}
 		}
 		overview, poster, backdrop, err := s.Enrich(ctx, kind, q, year)
 		if err != nil {
@@ -218,6 +228,7 @@ func (s *Scanner) Match(ctx context.Context, libID int64, all bool) (matched int
 			s.DB.Exec(`UPDATE media SET match_at=? WHERE id=?`, now, j.id)
 		}
 	}
+	s.mergeShows(libID)
 	if len(jobs) > 0 {
 		log.Printf("metadata: library %d, looked up %d, matched %d", libID, len(jobs), matched)
 	}
@@ -257,4 +268,44 @@ func ns(s string) any {
 		return nil
 	}
 	return s
+}
+
+// mergeShows joins shows that turned out to be the same one: differently spelled names
+// ("Ghosts (US)" and "Ghosts (2021)") that the artwork lookup matched to the very same show.
+// The name with the most episodes wins, and the choice is remembered so later scans keep it.
+func (s *Scanner) mergeShows(libID int64) {
+	rows, err := s.DB.Query(`SELECT poster, show, COUNT(*) FROM media WHERE library_id=? AND kind='show' AND show IS NOT NULL AND poster<>''
+		GROUP BY poster, show ORDER BY poster, COUNT(*) DESC, LENGTH(show)`, libID)
+	if err != nil {
+		return
+	}
+	groups := map[string][]string{}
+	var order []string
+	for rows.Next() {
+		var poster, show string
+		var n int
+		rows.Scan(&poster, &show, &n)
+		if _, ok := groups[poster]; !ok {
+			order = append(order, poster)
+		}
+		groups[poster] = append(groups[poster], show)
+	}
+	rows.Close()
+	for _, poster := range order {
+		names := groups[poster]
+		if len(names) < 2 {
+			continue
+		}
+		keep := names[0]
+		for _, other := range names[1:] {
+			if ShowKey(other) != ShowKey(keep) {
+				continue // the same artwork on two different titles: leave them apart
+			}
+			s.DB.Exec(`UPDATE media SET show=? WHERE library_id=? AND kind='show' AND show=?`, keep, libID, other)
+			s.DB.Exec(`INSERT OR REPLACE INTO show_alias(library_id,name,canonical) VALUES(?,?,?)`, libID, other, keep)
+			s.DB.Exec(`UPDATE show_alias SET canonical=? WHERE library_id=? AND canonical=?`, keep, libID, other)
+			s.DB.Exec(`UPDATE OR IGNORE mylist SET ref=? WHERE kind='show' AND ref=?`, keep, other)
+			log.Printf("library %d: %q and %q are the same show; showing them as one", libID, other, keep)
+		}
+	}
 }

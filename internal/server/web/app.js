@@ -1565,24 +1565,68 @@ if ('serviceWorker' in navigator && isSecureContext) navigator.serviceWorker.reg
 /* ---------- remote-control / D-pad navigation (TV browsers, keyboards) ---------- */
 const FOCUSABLE = 'a.card, a[href], button:not([disabled]), input:not([type=hidden]), select, [data-play], [data-i], .chip[data-s], .mlist [data-pick], .tracks>div, .eplist>div, .chan';
 function visibleFocusables() {
-  return $$(FOCUSABLE).filter(el => { if (el.closest('[hidden]') || el.closest('#player') && $('#player').hidden) return false; if (LV.ch && !el.closest('#livep')) return false; const r = el.getBoundingClientRect(); return r.width > 4 && r.height > 4 && getComputedStyle(el).visibility !== 'hidden'; });
+  const list = $$(FOCUSABLE).filter(el => {
+    if (el.closest('[hidden]') || el.closest('#player') && $('#player').hidden) return false;
+    if (LV.ch && !el.closest('#livep')) return false;
+    const r = el.getBoundingClientRect(); if (r.width < 4 || r.height < 4) return false;
+    // things you cannot see (faded-out arrows, closed menus) are never a stop for the remote
+    if (el.checkVisibility) return el.checkVisibility({ opacityProperty: true, visibilityProperty: true });
+    const cs = getComputedStyle(el); return cs.visibility !== 'hidden' && cs.opacity !== '0';
+  });
+  const set = new Set(list);
+  // one stop per thing: a button inside a card is reached by opening the card
+  return list.filter(el => { for (let p = el.parentElement; p; p = p.parentElement) if (set.has(p)) return false; return true; });
 }
-const mark = () => $$('[data-play]:not(a):not(button), .tracks>div, .eplist>div, .chip[data-s]').forEach(el => { if (!el.hasAttribute('tabindex')) el.tabIndex = 0; });
+let dpad = false;
+const firstStop = all => all.find(el => el.closest('#app') && el.matches('a.card, .tracks>div, .eplist>div, .chan, .hubtile, #app button')) || all.find(el => el.closest('#app')) || all[0];
+const mark = () => {
+  $$('[data-play]:not(a):not(button), .tracks>div, .eplist>div, .chip[data-s]').forEach(el => { if (!el.hasAttribute('tabindex')) el.tabIndex = 0; });
+  // on a TV a new page starts with something already chosen, so the first press does something
+  if (!dpad) return;
+  clearTimeout(mark.t); mark.t = setTimeout(() => {
+    const a = document.activeElement;
+    if (a && a !== document.body && a.isConnected) return;
+    const f = firstStop(visibleFocusables()); if (f) f.focus({ preventScroll: true });
+  }, 150);
+};
 new MutationObserver(mark).observe($('#app'), { childList: true, subtree: true });
+document.addEventListener('mousedown', () => { dpad = false; }, true);
+document.addEventListener('touchstart', () => { dpad = false; }, { capture: true, passive: true });
 document.addEventListener('keydown', e => {
   if (!$('#player').hidden || e.ctrlKey || e.metaKey || e.altKey) return;
   const t = e.target, typing = /INPUT|TEXTAREA|SELECT/.test(t.tagName) && t.type !== 'range' && t.type !== 'checkbox';
   if (e.key === 'Enter' && t.matches?.('[data-play]:not(a):not(button), .tracks>div, .eplist>div, .chip[data-s], [data-pick], .chan')) { e.preventDefault(); t.click(); return; }
-  if (typing) { if (e.key === 'Escape') t.blur(); return; }
+  if (typing) {
+    if (e.key === 'Escape') t.blur();
+    // up and down still leave a text box, so a remote never gets stuck in one
+    if (!(e.key === 'ArrowUp' || e.key === 'ArrowDown') || t.tagName !== 'INPUT') return;
+  }
   if ((e.key === 'Backspace' || e.key === 'BrowserBack' || e.key === 'GoBack') && location.hash.length > 2) { e.preventDefault(); history.back(); return; }
   const d = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key]; if (!d || t.type === 'range') return;
-  const all = visibleFocusables(), cur = all.includes(t) ? t : null;
-  if (!cur) { const first = all.find(el => el.matches('a.card, .tracks>div, .eplist>div, button')) || all[0]; if (first) { e.preventDefault(); first.focus(); } return; }
-  const c = cur.getBoundingClientRect(), cx = c.left + c.width / 2, cy = c.top + c.height / 2; let best = null, bs = 1e9;
-  for (const el of all) {
-    if (el === cur) continue; const r = el.getBoundingClientRect(), dx = r.left + r.width / 2 - cx, dy = r.top + r.height / 2 - cy;
-    const along = d[0] ? dx * d[0] : dy * d[1], across = d[0] ? Math.abs(dy) : Math.abs(dx);
-    if (along <= 4) continue; const sc = along + across * 2.5; if (sc < bs) { bs = sc; best = el; }
-  }
-  if (best) { e.preventDefault(); best.focus(); best.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'smooth' }); }
+  dpad = true;
+  const all = visibleFocusables(), cur = all.includes(t) ? t : (all.find(el => el.contains(t)) || null);
+  e.preventDefault();
+  if (!cur) { const f = firstStop(all); if (f) { f.focus({ preventScroll: true }); f.scrollIntoView({ block: 'nearest', inline: 'nearest' }); } return; }
+  const best = nextStop(cur, all, d);
+  if (best) { best.focus({ preventScroll: true }); best.scrollIntoView({ block: d[1] ? 'center' : 'nearest', inline: 'nearest', behavior: 'smooth' }); }
 });
+// nextStop picks where the remote goes: things straight ahead, in line with the current one,
+// win over things off to the side, and among those the nearest edge wins, as in TV apps.
+function nextStop(cur, all, d) {
+  const c = cur.getBoundingClientRect(); let best = null, bs = Infinity;
+  const mid = r => [r.left + r.width / 2, r.top + r.height / 2], cm = mid(c), inRail = !!cur.closest('#nav');
+  for (const el of all) {
+    if (el === cur || el.contains(cur)) continue;
+    if (d[1] && !inRail && el.closest('#nav')) continue; // up and down stay in the page; left reaches the menu
+    const r = el.getBoundingClientRect(), m = mid(r);
+    const ahead = d[0] ? (m[0] - cm[0]) * d[0] > 2 : (m[1] - cm[1]) * d[1] > 2;
+    if (!ahead) continue;
+    const gap = d[0] > 0 ? r.left - c.right : d[0] < 0 ? c.left - r.right : d[1] > 0 ? r.top - c.bottom : c.top - r.bottom;
+    const lo = d[0] ? Math.max(c.top, r.top) : Math.max(c.left, r.left), hi = d[0] ? Math.min(c.bottom, r.bottom) : Math.min(c.right, r.right);
+    const side = hi > lo ? 0 : lo - hi; // how far off the straight line it is
+    const centre = d[0] ? Math.abs(m[1] - cm[1]) : Math.abs(m[0] - cm[0]);
+    const sc = (side ? 100000 + side * 4 : 0) + Math.max(0, gap) * 2 + centre * (d[1] ? 1 : 0.5);
+    if (sc < bs) { bs = sc; best = el; }
+  }
+  return best;
+}

@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
+	"regexp"
 	"strconv"
 	"strings"
 	"time"
@@ -54,7 +55,12 @@ func (t *TMDB) Lookup(ctx context.Context, kind, title string, year int) (overvi
 		return "", "", "", nil
 	}
 	endpoint, yearParam := "/search/movie", "year"
+	land := ""
 	if kind == "show" {
+		// "Ghosts (US)": search for "Ghosts" and prefer the American one.
+		if m := reLand.FindStringSubmatch(title); m != nil {
+			title, land = strings.TrimSpace(m[1]), m[2]
+		}
 		endpoint, yearParam = "/search/tv", "first_air_date_year"
 	}
 	search := func(withYear bool) ([]result, error) {
@@ -87,7 +93,7 @@ func (t *TMDB) Lookup(ctx context.Context, kind, title string, year int) (overvi
 			return "", "", "", err
 		}
 	}
-	best := pick(res, title, year)
+	best := pick(res, title, year, land)
 	if best == nil {
 		return "", "", "", nil
 	}
@@ -101,16 +107,19 @@ func (t *TMDB) Lookup(ctx context.Context, kind, title string, year int) (overvi
 }
 
 type result struct {
-	Title         string `json:"title"`
-	Name          string `json:"name"`
-	OriginalTitle string `json:"original_title"`
-	OriginalName  string `json:"original_name"`
-	ReleaseDate   string `json:"release_date"`
-	FirstAirDate  string `json:"first_air_date"`
-	Overview      string `json:"overview"`
-	Poster        string `json:"poster_path"`
-	Backdrop      string `json:"backdrop_path"`
+	Title         string   `json:"title"`
+	Name          string   `json:"name"`
+	OriginalTitle string   `json:"original_title"`
+	OriginalName  string   `json:"original_name"`
+	ReleaseDate   string   `json:"release_date"`
+	FirstAirDate  string   `json:"first_air_date"`
+	Overview      string   `json:"overview"`
+	Poster        string   `json:"poster_path"`
+	Backdrop      string   `json:"backdrop_path"`
+	Origin        []string `json:"origin_country"`
 }
+
+var reLand = regexp.MustCompile(`^(.+?)\s*\((US|UK|AU|CA|NZ|IE)\)$`)
 
 // norm reduces a title to lower-case letters and digits so "Spider-Man: Homecoming"
 // equals "spider man homecoming".
@@ -126,7 +135,7 @@ func norm(s string) string {
 
 // pick chooses among TMDb's results (which arrive most-popular first): an exact title beats
 // a partial one, the right year beats the wrong one, and ties keep TMDb's order.
-func pick(res []result, title string, year int) *result {
+func pick(res []result, title string, year int, land ...string) *result {
 	var best *result
 	bestScore := -1
 	want := norm(title)
@@ -136,6 +145,13 @@ func pick(res []result, title string, year int) *result {
 		for _, name := range []string{r.Title, r.Name, r.OriginalTitle, r.OriginalName} {
 			if name != "" && norm(name) == want {
 				score = 4
+			}
+		}
+		if len(land) > 0 && land[0] != "" {
+			for _, c := range r.Origin {
+				if c == land[0] || (land[0] == "UK" && c == "GB") {
+					score += 3
+				}
 			}
 		}
 		date := r.ReleaseDate + r.FirstAirDate

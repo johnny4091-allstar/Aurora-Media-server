@@ -1,6 +1,6 @@
 {
   "name": "Aurora Media Server",
-  "short_name": "Aurora",
+  "short_name": "Aurora Media Server",
   "description": "Your personal media server",
   "start_url": "/",
   "scope": "/",
