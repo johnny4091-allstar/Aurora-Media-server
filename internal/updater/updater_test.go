@@ -139,3 +139,65 @@ func TestFetchFFmpeg(t *testing.T) {
 		t.Fatal("nothing may be installed after a failed integrity check")
 	}
 }
+
+// The update controller on the website decides what this install is offered.
+func TestControllerDecides(t *testing.T) {
+	old := version.Current
+	version.Current = "1.0.19"
+	defer func() { version.Current = old }()
+	answer, asked := "", ""
+	var srv *httptest.Server
+	srv = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch {
+		case r.URL.Path == "/api/updates/check":
+			asked = r.URL.RawQuery
+			if answer == "down" {
+				w.WriteHeader(500)
+				return
+			}
+			fmt.Fprint(w, answer)
+		case strings.HasPrefix(r.URL.Path, "/repos/o/r/releases/"):
+			tag := "v1.0.21"
+			if t := strings.TrimPrefix(r.URL.Path, "/repos/o/r/releases/tags/"); t != r.URL.Path {
+				tag = t
+			}
+			fmt.Fprintf(w, `{"tag_name":%q,"assets":[{"name":%q,"browser_download_url":"%s/bin"},{"name":%q,"browser_download_url":"%s/sum"}]}`,
+				tag, AssetName(), srv.URL, AssetName()+".sha256", srv.URL)
+		}
+	}))
+	defer srv.Close()
+	u := &Updater{Repo: "o/r", APIBase: srv.URL, Client: srv.Client(), Controller: srv.URL, InstallID: "abcdef0123456789"}
+	check := func(a string) *Release {
+		t.Helper()
+		answer = a
+		r, err := u.Check(context.Background())
+		if err != nil {
+			t.Fatal(err)
+		}
+		return r
+	}
+	if r := check(`{"ok":true,"mode":"latest"}`); !r.Available || r.Tag != "v1.0.21" || r.Required {
+		t.Fatalf("latest: %+v", r)
+	}
+	if !strings.Contains(asked, "app=server") || !strings.Contains(asked, "version=1.0.19") || !strings.Contains(asked, "id=abcdef0123456789") {
+		t.Fatalf("the controller was asked %q", asked)
+	}
+	if r := check(`{"ok":true,"mode":"hold","version":"1.0.20","message":"steady"}`); !r.Available || r.Tag != "v1.0.20" || r.Message != "steady" {
+		t.Fatalf("hold: %+v", r)
+	}
+	if r := check(`{"ok":true,"mode":"hold","version":"1.0.18"}`); r.Available {
+		t.Fatalf("hold below the installed version must not downgrade: %+v", r)
+	}
+	if r := check(`{"ok":true,"mode":"paused","message":"bad build"}`); r.Available || !r.Waiting || r.Message != "bad build" {
+		t.Fatalf("paused: %+v", r)
+	}
+	if r := check(`{"ok":true,"mode":"wait"}`); r.Available || !r.Waiting {
+		t.Fatalf("not in rollout: %+v", r)
+	}
+	if r := check(`{"ok":true,"mode":"latest","required":true}`); !r.Available || !r.Required {
+		t.Fatalf("required: %+v", r)
+	}
+	if r := check("down"); !r.Available || r.Tag != "v1.0.21" {
+		t.Fatalf("website down: should follow the newest release, got %+v", r)
+	}
+}

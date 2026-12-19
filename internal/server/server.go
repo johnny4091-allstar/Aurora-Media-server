@@ -237,12 +237,19 @@ func (s *Server) StartBackground(ctx context.Context) {
 				return
 			case <-t.C:
 			}
-			if s.Cfg.AutoUpdate {
-				if r, err := s.Upd.Check(ctx); err == nil && r.Available {
-					log.Printf("auto-update: applying %s", r.Tag)
-					if err := s.Upd.Apply(ctx, r); err != nil {
-						log.Printf("auto-update failed: %v", err)
-					} else if s.Restart != nil {
+			// Every 6 hours: install the update when automatic updates are on, or when the
+			// update controller says this one is required.
+			if r, err := s.Upd.Check(ctx); err == nil && r.Available && (s.Cfg.AutoUpdate || r.Required) {
+				why := "automatic update"
+				if r.Required && !s.Cfg.AutoUpdate {
+					why = "required update"
+				}
+				log.Printf("%s: applying %s", why, r.Tag)
+				if err := s.Upd.Apply(ctx, r); err != nil {
+					log.Printf("%s failed: %v", why, err)
+				} else {
+					s.logEvent("update", "info", "", "Aurora was updated to "+r.Tag+" ("+why+")", r.Message)
+					if s.Restart != nil {
 						s.Restart()
 					}
 				}

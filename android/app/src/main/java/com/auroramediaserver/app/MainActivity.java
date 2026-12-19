@@ -1,5 +1,7 @@
 package com.auroramediaserver.app;
 
+import android.animation.ObjectAnimator;
+import android.animation.ValueAnimator;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.Context;
@@ -10,11 +12,14 @@ import android.net.Uri;
 import android.net.http.SslCertificate;
 import android.net.http.SslError;
 import android.os.Bundle;
+import android.os.SystemClock;
 import android.util.Base64;
 import android.view.KeyEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.WindowManager;
+import android.view.animation.AccelerateDecelerateInterpolator;
+import android.view.animation.DecelerateInterpolator;
 import android.view.inputmethod.EditorInfo;
 import android.view.inputmethod.InputMethodManager;
 import android.webkit.CookieManager;
@@ -57,6 +62,10 @@ public class MainActivity extends Activity {
     private View fullscreenView;
     private WebChromeClient.CustomViewCallback fullscreenCallback;
     private Updater updater;
+    private View splash;
+    private ObjectAnimator splashRun;
+    private long splashAt;
+    private boolean splashGoing;
 
     @Override
     protected void onCreate(Bundle saved) {
@@ -88,6 +97,7 @@ public class MainActivity extends Activity {
             form.setLayoutParams(lp);
         }
 
+        startSplash();
         setUpWebView();
         goBtn.setOnClickListener(v -> connectFromForm());
         passBox.setOnEditorActionListener((v, action, ev) -> {
@@ -133,6 +143,42 @@ public class MainActivity extends Activity {
         // "Watch this channel": am start ... --el live <channel id>
         final long live = intent == null ? 0 : intent.getLongExtra("live", 0);
         if (live > 0 && state == CONNECTED) web.evaluateJavascript("playLive(" + live + ")", null);
+    }
+
+    // ---- splash ----
+
+    /** The wordmark fades in on the dark background, with a thin light running underneath. */
+    private void startSplash() {
+        splash = findViewById(R.id.splash);
+        splashAt = SystemClock.uptimeMillis();
+        float dp = getResources().getDisplayMetrics().density;
+        View word = findViewById(R.id.splash_word);
+        int width = Math.min((int) (360 * dp), (int) (getResources().getDisplayMetrics().widthPixels * 0.72f));
+        word.getLayoutParams().width = width;
+        word.setAlpha(0f);
+        word.setScaleX(0.965f);
+        word.setScaleY(0.965f);
+        word.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(900).setInterpolator(new DecelerateInterpolator(2f)).start();
+        View bar = findViewById(R.id.splash_bar);
+        bar.setAlpha(0f);
+        bar.animate().alpha(1f).setStartDelay(600).setDuration(400).start();
+        splashRun = ObjectAnimator.ofFloat(findViewById(R.id.splash_run), "translationX", -53 * dp, 132 * dp);
+        splashRun.setDuration(1200);
+        splashRun.setRepeatCount(ValueAnimator.INFINITE);
+        splashRun.setInterpolator(new AccelerateDecelerateInterpolator());
+        splashRun.start();
+        splash.postDelayed(this::hideSplash, 9000); // never longer than this, whatever happens
+    }
+
+    /** Fades the splash out once the first screen is ready, after it has been seen for a moment. */
+    private void hideSplash() {
+        if (splash == null || splashGoing) return;
+        splashGoing = true;
+        long wait = Math.max(0, 1300 - (SystemClock.uptimeMillis() - splashAt));
+        splash.postDelayed(() -> splash.animate().alpha(0f).setDuration(400).withEndAction(() -> {
+            splash.setVisibility(View.GONE);
+            if (splashRun != null) splashRun.cancel();
+        }).start(), wait);
     }
 
     // ---- connect screen ----
@@ -191,6 +237,7 @@ public class MainActivity extends Activity {
 
     private void showForm(String error) {
         state = IDLE;
+        hideSplash();
         web.setVisibility(View.INVISIBLE);
         web.stopLoading();
         connect.setVisibility(View.VISIBLE);
@@ -210,6 +257,7 @@ public class MainActivity extends Activity {
 
     private void showLibrary() {
         state = CONNECTED;
+        hideSplash();
         passBox.setText("");
         pendingPass = "";
         prefs.edit().putString("base", base).apply();

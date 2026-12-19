@@ -21,7 +21,9 @@ func TestCanonShow(t *testing.T) {
 }
 
 func TestShowFolderWins(t *testing.T) {
-	j := func(p ...string) string { return filepath.Join(append([]string{string(filepath.Separator), "tv"}, p...)...) }
+	j := func(p ...string) string {
+		return filepath.Join(append([]string{string(filepath.Separator), "tv"}, p...)...)
+	}
 	for p, want := range map[string]string{
 		j("Ghosts (US)", "Season 1", "Ghosts.2021.S01E01.mkv"): "Ghosts (US)",
 		j("Ghosts (US)", "Season 2", "Ghosts US S02E01.mkv"):   "Ghosts (US)",

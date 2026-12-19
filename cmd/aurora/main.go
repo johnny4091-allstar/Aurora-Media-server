@@ -3,6 +3,8 @@ package main
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"flag"
 	"fmt"
 	"log"
@@ -19,6 +21,7 @@ import (
 	"github.com/johnny4091-allstar/aurora-media-server/internal/config"
 	"github.com/johnny4091-allstar/aurora-media-server/internal/db"
 	"github.com/johnny4091-allstar/aurora-media-server/internal/dlna"
+	"github.com/johnny4091-allstar/aurora-media-server/internal/license"
 	"github.com/johnny4091-allstar/aurora-media-server/internal/meta"
 	"github.com/johnny4091-allstar/aurora-media-server/internal/remote"
 	"github.com/johnny4091-allstar/aurora-media-server/internal/scanner"
@@ -83,6 +86,11 @@ func run(ctx context.Context, dataDir string, restart func()) error {
 	sc := &scanner.Scanner{DB: d, FFprobePath: ffprobe, Enrich: tm.Lookup}
 	tc := transcode.New(filepath.Join(dataDir, "transcode"), func() string { return transcode.Find(cfg.FFmpegPath, "ffmpeg") })
 	upd := updater.New(cfg.UpdateRepo)
+	// The update controller on the Aurora website decides which version this install gets.
+	// It only learns the version and an anonymous number made from this server's id.
+	upd.Controller = license.ServerURL()
+	idSum := sha256.Sum256([]byte("updates:" + cfg.Pass.Server))
+	upd.InstallID = hex.EncodeToString(idSum[:16])
 	// Without ffmpeg, Dolby/DTS sound stays silent and many files will not play. The installer
 	// ships it; a server that only ever updated itself in place gets it here.
 	if runtime.GOOS == "windows" {
