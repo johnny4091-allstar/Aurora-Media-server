@@ -174,7 +174,7 @@ public class MainActivity extends Activity {
     private void hideSplash() {
         if (splash == null || splashGoing) return;
         splashGoing = true;
-        long wait = Math.max(0, 1300 - (SystemClock.uptimeMillis() - splashAt));
+        long wait = Math.max(0, 1700 - (SystemClock.uptimeMillis() - splashAt));
         splash.postDelayed(() -> splash.animate().alpha(0f).setDuration(400).withEndAction(() -> {
             splash.setVisibility(View.GONE);
             if (splashRun != null) splashRun.cancel();
