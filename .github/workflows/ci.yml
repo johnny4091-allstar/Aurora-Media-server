@@ -30,7 +30,8 @@ jobs:
         shell: pwsh
         run: |
           mkdir dist | Out-Null
-          go build -o dist\aurora-windows-amd64.exe .\cmd\aurora
+          go build -ldflags "-H windowsgui" -o cmd\aurora\AuroraTray.exe .\cmd\aurora-tray
+          go build -tags withtray -o dist\aurora-windows-amd64.exe .\cmd\aurora
           installer\get-ffmpeg.ps1
           iscc "/DAppVersion=0.0.0" installer\aurora.iss
       - name: Install v1.0.0 first
@@ -62,6 +63,38 @@ jobs:
           if (-not $ok) { Get-Content setup.log -Tail 60; throw "server did not answer on http://localhost:2026" }
           if ($r.Content -notmatch 'Aurora') { throw "unexpected page" }
           "OK: Aurora answered on port 2026"
+      - name: The tray icon is installed, stays running, and can stop, start and restart the server
+        shell: pwsh
+        run: |
+          $app = "${env:ProgramFiles(x86)}\Aurora"
+          if (-not (Test-Path "$app\AuroraTray.exe")) { throw 'AuroraTray.exe was not installed' }
+          $run = (Get-ItemProperty 'HKLM:\Software\Microsoft\Windows\CurrentVersion\Run').AuroraTray
+          if ($run -notlike '*AuroraTray.exe*') { throw "the tray icon does not start at sign-in: $run" }
+          $sd = sc.exe sdshow AuroraMediaServer | Out-String
+          if ($sd -notlike '*(A;;LCRPWPRC;;;IU)*') { throw "signed-in users cannot control the service: $sd" }
+          if (([regex]::Matches($sd, 'LCRPWPRC;;;IU')).Count -ne 1) { throw "the permission was added more than once: $sd" }
+          $tray = Start-Process "$app\AuroraTray.exe" -PassThru
+          Start-Sleep 6
+          if ($tray.HasExited) { Get-Content "$env:TEMP\AuroraTray.log" -ErrorAction SilentlyContinue; throw "the tray icon quit by itself (exit code $($tray.ExitCode))" }
+          $second = Start-Process "$app\AuroraTray.exe" -PassThru -Wait
+          if ((Get-Process AuroraTray).Count -ne 1) { throw 'a second tray icon was allowed to start' }
+          function Tray($what) { (Start-Process "$app\AuroraTray.exe" -ArgumentList '-do', $what -Wait -PassThru).ExitCode }
+          function Answers { try { (Invoke-WebRequest http://localhost:2026/ -UseBasicParsing -TimeoutSec 5).StatusCode -eq 200 } catch { $false } }
+          if ((Tray status) -ne 0) { throw 'status should say running' }
+          if ((Tray stop) -ne 0) { throw 'stop failed' }
+          if ((Tray status) -ne 3 -or (Answers)) { throw 'the server is still running after stop' }
+          if ((Tray start) -ne 0) { throw 'start failed' }
+          $ok = $false; foreach ($i in 1..15) { if (Answers) { $ok = $true; break }; Start-Sleep 2 }
+          if (-not $ok) { throw 'the server did not answer after start' }
+          $before = (Get-Process aurora).Id
+          if ((Tray restart) -ne 0) { throw 'restart failed' }
+          $ok = $false; foreach ($i in 1..15) { if (Answers) { $ok = $true; break }; Start-Sleep 2 }
+          if (-not $ok -or (Get-Process aurora).Id -eq $before) { throw 'the server was not restarted' }
+          & "$app\aurora.exe" -service manual; if ((sc.exe qc AuroraMediaServer | Out-String) -notlike '*DEMAND_START*') { throw 'could not turn off starting with Windows' }
+          & "$app\aurora.exe" -service auto; if ((sc.exe qc AuroraMediaServer | Out-String) -notlike '*AUTO_START*') { throw 'could not turn starting with Windows back on' }
+          if ($tray.HasExited) { throw 'the tray icon quit while the server was stopped and started' }
+          Stop-Process -Name AuroraTray -Force
+          'tray icon checks passed'
       - name: A movie with Dolby (AC-3) sound plays with sound a browser understands
         shell: pwsh
         run: |

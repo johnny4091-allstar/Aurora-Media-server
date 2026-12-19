@@ -54,6 +54,7 @@ func runAsService(dataDir string) bool {
 		return false
 	}
 	isService = true
+	go setupTray() // also reaches servers that updated themselves
 	if err := svc.Run(svcName, &handler{dataDir}); err != nil {
 		log.Fatal(err)
 	}
@@ -85,11 +86,13 @@ func serviceControl(cmd, dataDir string) error {
 		defer s.Close()
 		// Restart on failure/exit-1 so self-updates take effect automatically.
 		s.SetRecoveryActions([]mgr.RecoveryAction{{Type: mgr.ServiceRestart, Delay: 2 * time.Second}, {Type: mgr.ServiceRestart, Delay: 5 * time.Second}, {Type: mgr.ServiceRestart, Delay: 30 * time.Second}}, 86400)
+		setupTray()
 		if err := s.Start(); err != nil && !errors.Is(err, windows.ERROR_SERVICE_ALREADY_RUNNING) {
 			return err
 		}
 		return nil
 	case "uninstall":
+		removeTray()
 		s, err := m.OpenService(svcName)
 		if err != nil {
 			return err
@@ -97,17 +100,41 @@ func serviceControl(cmd, dataDir string) error {
 		defer s.Close()
 		s.Control(svc.Stop)
 		return s.Delete()
-	case "start", "stop":
+	case "start", "stop", "restart", "auto", "manual":
 		s, err := m.OpenService(svcName)
 		if err != nil {
 			return err
 		}
 		defer s.Close()
-		if cmd == "start" {
-			return s.Start()
+		if cmd == "auto" || cmd == "manual" { // whether the server starts with Windows
+			c, err := s.Config()
+			if err != nil {
+				return err
+			}
+			c.StartType = mgr.StartAutomatic
+			if cmd == "manual" {
+				c.StartType = mgr.StartManual
+			}
+			return s.UpdateConfig(c)
 		}
-		_, err = s.Control(svc.Stop)
-		return err
+		if cmd != "start" {
+			if _, err := s.Control(svc.Stop); err != nil && !errors.Is(err, windows.ERROR_SERVICE_NOT_ACTIVE) {
+				return err
+			}
+			if cmd == "stop" {
+				return nil
+			}
+			for i := 0; i < 100; i++ { // restart: wait for it to finish stopping
+				if st, err := s.Query(); err != nil || st.State == svc.Stopped {
+					break
+				}
+				time.Sleep(300 * time.Millisecond)
+			}
+		}
+		if err := s.Start(); err != nil && !errors.Is(err, windows.ERROR_SERVICE_ALREADY_RUNNING) {
+			return err
+		}
+		return nil
 	}
 	return fmt.Errorf("unknown service command %q", cmd)
 }

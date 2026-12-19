@@ -118,12 +118,14 @@ $('#msearch').onclick = () => { $('#bar').classList.add('searching'); $('#search
 $('#search').addEventListener('blur', () => setTimeout(() => { if (!$('#search').value) $('#bar').classList.remove('searching'); }, 200));
 window.addEventListener('hashchange', () => { $('#bar').classList.remove('searching'); });
 $('#usermenu').onclick = e => { e.stopPropagation(); popup($('#usermenu'), [
-  ...(me.admin ? [{ label: 'Admin dashboard', fn: () => location.hash = '/admin' }] : []),
+  ...(me.admin ? [{ label: 'Admin dashboard', fn: () => location.hash = '/admin/overview' }] : []),
   { label: 'My preferences', fn: () => location.hash = '/admin/playback' }, { label: 'Change password', fn: () => location.hash = '/admin/profile' }, ...(installEvt ? [{ label: 'Install Aurora as an app', fn: () => installEvt.prompt() }] : []), '-',
   { label: 'Sign out', fn: async () => { await api('/logout', 'POST'); stopAll(); me = null; boot(); } }], $('#usermenu').parentElement); $('.popup').style.cssText = 'right:24px;top:60px;position:fixed'; };
 
 /* ---------- cards ---------- */
 const thumbOf = m => m.kind === 'music' ? '' : `/api/media/${m.id}/thumb`;
+/* cover picture shown under (and instead of) a missing poster */
+const phArt = (title, poster) => `<div class="ph gen">${artFor(title)}${poster ? `<div class="gtt"><b>${esc(title)}</b></div>` : ''}</div>`;
 const imgTag = src => src ? `<img loading="lazy" src="${esc(src)}" alt="" onload="this.classList.add('in')" onerror="this.remove()">` : '';
 const wideArt = m => m.backdrop || thumbOf(m) || m.poster || '';
 const minsLeft = m => m.duration && m.position ? Math.max(1, Math.round((m.duration - m.position) / 60)) + ' min left' : '';
@@ -137,21 +139,21 @@ function cardItem(m, o = {}) {
   if (wide) { // artwork card: title and details sit on the picture
     const sub = [m.kind === 'show' ? `S${m.season} · E${m.episode}` : (m.year || ''), o.play && pct ? minsLeft(m) : (m.kind === 'show' ? '' : dur(m.duration))].filter(Boolean).join('&nbsp;&nbsp;');
     return `<a class="card w" ${target} title="${esc(title)}">
-      <div class="thumb"><span class="ph">▶</span>${imgTag(wideArt(m))}<div class="shade"></div>${watched}
+      <div class="thumb">${phArt(title)}${imgTag(wideArt(m))}<div class="shade"></div>${watched}
       <div class="cap"><div class="t">${esc(title)}</div><div class="s">${sub}</div></div>
       <button class="pbtn" data-play="${m.id}" aria-label="Play ${esc(title)}">${ic('play', 22)}</button>${bar}</div></a>`;
   }
   const src = m.poster || thumbOf(m);
   const sub = m.kind === 'show' ? `S${m.season} · E${m.episode}` : m.kind === 'music' ? esc(m.artist) : (m.year || dur(m.duration));
   return `<a class="card" ${target}>
-    <div class="thumb"><span class="ph">${m.kind === 'music' ? '♪' : '▶'}</span>${imgTag(src)}${watched}
+    <div class="thumb">${phArt(title, true)}${imgTag(src)}${watched}
     <button class="pbtn" data-play="${m.id}" aria-label="Play">${ic('play', 28)}</button>${bar}</div>
     <div class="t" title="${esc(title)}">${esc(title)}</div><div class="s">${sub}</div></a>`;
 }
 const showArt = s => s.backdrop || (s.thumbId ? `/api/media/${s.thumbId}/thumb` : '') || s.poster || '';
 const cardShow = (s, wide) => wide === true
-  ? `<a class="card w" href="#/show/${enc(s.name)}" title="${esc(s.name)}"><div class="thumb"><span class="ph">${ic('tv', 40)}</span>${imgTag(showArt(s))}<div class="shade"></div><div class="cap"><div class="t">${esc(s.name)}</div><div class="s">${s.episodes} episode${s.episodes === 1 ? '' : 's'}</div></div></div></a>`
-  : `<a class="card" href="#/show/${enc(s.name)}"><div class="thumb"><span class="ph">${ic('tv', 40)}</span>${imgTag(s.poster || (s.thumbId ? `/api/media/${s.thumbId}/thumb` : ''))}</div><div class="t" title="${esc(s.name)}">${esc(s.name)}</div><div class="s">${s.episodes} episode${s.episodes === 1 ? '' : 's'}</div></a>`;
+  ? `<a class="card w" href="#/show/${enc(s.name)}" title="${esc(s.name)}"><div class="thumb">${phArt(s.name)}${imgTag(showArt(s))}<div class="shade"></div><div class="cap"><div class="t">${esc(s.name)}</div><div class="s">${s.episodes} episode${s.episodes === 1 ? '' : 's'}</div></div></div></a>`
+  : `<a class="card" href="#/show/${enc(s.name)}"><div class="thumb">${phArt(s.name, true)}${imgTag(s.poster || (s.thumbId ? `/api/media/${s.thumbId}/thumb` : ''))}</div><div class="t" title="${esc(s.name)}">${esc(s.name)}</div><div class="s">${s.episodes} episode${s.episodes === 1 ? '' : 's'}</div></a>`;
 
 /* ---------- My List ---------- */
 async function loadMyList() { try { myList = new Set((await api('/mylist')).map(e => e.kind + ':' + e.ref)); } catch { myList = new Set(); } }
@@ -194,7 +196,7 @@ async function route() {
     else if (h === '/live/guide') html = await pageGuide();
     else if (h === '/live/recordings') html = await pageRecordings();
     else if ((m = h.match(/^\/search\/(.+)$/))) html = await pageSearch(m[1]);
-    else if ((m = h.match(/^\/admin(?:\/(\w+))?(?:\/\w+)?$/))) html = await pageAdmin(m[1] || (me.admin ? 'overview' : 'home'), id);
+    else if ((m = h.match(/^\/admin(?:\/(\w+))?(?:\/\w+)?$/))) html = await pageAdmin(m[1], id);
     else html = empty('search', 'Page not found');
     if (id !== navId) return; // a newer navigation superseded this one
     if (html != null) app.innerHTML = html;
@@ -217,7 +219,7 @@ async function pageHome() {
   for (let i = 0; feats.length < 5 && (i < fm.length || i < fs.length); i++) { if (fm[i]) feats.push(fm[i]); if (fs[i] && feats.length < 5) feats.push(fs[i]); }
   let out = ''; const hid = new Set(prefs.hideRows || []);
   if (hid.has('featured')) feats.length = 0;
-  if (feats.length) out += `<section class="feat" id="feat"><div class="fbg"></div><div class="fbg"></div><div class="fshade"></div><div class="fin" id="fin"></div>
+  if (feats.length) out += `<section class="feat" id="feat"><div class="fart" id="fart"></div><div class="fbg"></div><div class="fbg"></div><div class="fshade"></div><div class="fin" id="fin"></div>
     <div class="fdots">${feats.map((_, i) => `<button data-feat="${i}" aria-label="Featured ${i + 1}"></button>`).join('')}</div></section>`;
   if (cont.length && !hid.has('continue')) out += row('Continue Watching', cont.map(m => cardItem(m, { ratio: 'w', play: true })).join(''));
   if (next.length && !hid.has('nextup')) out += row('Next Up', next.map(m => cardItem(m, { ratio: 'w' })).join(''));
@@ -226,7 +228,7 @@ async function pageHome() {
   if (eps.length && !hid.has('episodes')) out += row('Recently Added Episodes', eps.map(m => cardItem(m, { ratio: 'w' })).join(''), href('show'));
   if (libs.length && !hid.has('browse')) {
     const kindIcon = { movie: 'film', show: 'tv', music: 'music' };
-    out += `<div class="rowhead"><h2>Browse</h2></div><div class="tiles">${libs.map(l => `<a class="tile" href="#/lib/${l.id}">${ic(kindIcon[l.kind] || 'film', 34)}<span>${esc(l.name)}</span></a>`).join('')}<a class="tile" href="#/mylist">${ic('bookmark', 34)}<span>My List</span></a></div>`;
+    out += `<div class="rowhead"><h2>Browse</h2></div><div class="tiles">${libs.map(l => `<a class="tile" href="#/lib/${l.id}">${artFor(l.name)}<small>${esc({ movie: 'Movies', show: 'TV shows', music: 'Music' }[l.kind] || '')}</small><span>${esc(l.name)}</span></a>`).join('')}<a class="tile" href="#/mylist">${artFor('My List')}<small>Saved</small><span>My List</span></a></div>`;
   }
   if (!out && hid.size) return empty('home', 'Every home screen row is turned off.', '<p><a href="#/admin/home"><button>Choose rows</button></a></p>');
   if (!out) return empty('film', 'Your library is empty.', me.admin ? '<p><a href="#/admin/libraries"><button>Add your first library</button></a></p>' : '<p>Ask your admin to add a library.</p>');
@@ -236,7 +238,7 @@ async function pageHome() {
     const show = i => {
       cur = (i + feats.length) % feats.length; const f = feats[cur], bgs = $$('#feat .fbg');
       const back = bgs.find(b => !b.classList.contains('on')) || bgs[0];
-      back.style.backgroundImage = `url("${f.art.replace(/"/g, '%22')}")`; back.classList.toggle('soft', !f.real);
+      back.style.backgroundImage = `url("${f.art.replace(/"/g, '%22')}")`; $('#fart').innerHTML = artFor(f.title); back.classList.toggle('soft', !f.real);
       bgs.forEach(b => b.classList.toggle('on', b === back));
       $('#fin').innerHTML = `<div class="ftag">FEATURED</div><h1 class="ftitle">${esc(f.title)}</h1>
         <div class="fmeta">${f.tags.map((t, n) => n ? `<span>${esc(t)}</span>` : `<span class="tag">${esc(t)}</span>`).join('')}</div>
@@ -321,7 +323,7 @@ async function pageItem(id) {
     }).catch(() => { });
   };
   return `<div class="hero"><div class="bd ${m.backdrop ? 'clear' : ''}" style="background-image:url('${esc(m.backdrop || src)}')"></div><div class="in">
-    <div class="pic ${m.poster ? '' : 'w'}">${imgTag(m.poster || m.backdrop || src)}</div>
+    <div class="pic ${m.poster ? '' : 'w'}">${phArt(title, !!m.poster)}${imgTag(m.poster || m.backdrop || src)}</div>
     <div class="info"><h1>${esc(title)}</h1>
     <div class="chips">${m.kind === 'show' ? `<span class="chip">Season ${m.season}</span><span class="chip">Episode ${m.episode}</span>` : ''}${m.year ? `<span class="chip">${m.year}</span>` : ''}${m.duration ? `<span class="chip">${dur(m.duration)}</span>` : ''}${m.watched ? '<span class="chip">✓ Watched</span>' : ''}</div>
     <p class="overview">${esc(m.overview || '')}</p>
@@ -347,7 +349,7 @@ async function pageShow(name) {
     if ($('#a-fix')) $('#a-fix').onclick = () => fixMatch(first.id, 'show', name);
     $$('.chips.tabs .chip').forEach(c => c.onclick = () => { store.set('season:' + name, +c.dataset.s); $$('.chips.tabs .chip').forEach(x => x.classList.toggle('sel', x === c)); $('#eps').innerHTML = rows(+c.dataset.s); });
   };
-  return `<div class="hero"><div class="bd ${first.backdrop ? 'clear' : ''}" style="background-image:url('${esc(first.backdrop || first.poster || thumbOf(first))}')"></div><div class="in"><div class="pic">${imgTag(first.poster || thumbOf(first))}</div>
+  return `<div class="hero"><div class="bd ${first.backdrop ? 'clear' : ''}" style="background-image:url('${esc(first.backdrop || first.poster || thumbOf(first))}')"></div><div class="in"><div class="pic">${phArt(name, true)}${imgTag(first.poster || thumbOf(first))}</div>
     <div class="info"><h1>${esc(name)}</h1><div class="chips"><span class="chip">${seasons.length} season${seasons.length > 1 ? 's' : ''}</span><span class="chip">${eps.length} episodes</span>${left === 0 ? '<span class="chip">✓ All watched</span>' : `<span class="chip">${left} unwatched</span>`}</div>
     <p class="overview">${esc(first.overview || '')}</p>
     <div class="actions"><button id="a-play">${ic('play', 18)}&nbsp;${next.position > 10 ? 'Resume' : left === eps.length ? 'Play' : 'Play next'} S${next.season}E${next.episode}</button>${listBtn('show:' + name, 'ghost')}${me.admin ? '<button id="a-fix" class="ghost">Fix match…</button>' : ''}</div></div></div></div>
@@ -942,6 +944,30 @@ async function liveRecPick(k) {
 }
 
 /* ---------- admin ---------- */
+/* ---------- Settings front page: topics as tiles, with search ---------- */
+const GROUP_HUE = { 'My preferences': 170, Server: 255, Devices: 205, Advanced: 35 };
+const ADMIN_BLURB = { overview: 'How your server is doing right now: version, alerts, who is watching and what happened lately.' };
+function adminHub(groups) {
+  document.title = 'Settings · Aurora';
+  const chips = me.admin ? `<span class="hubchip"><i class="ok"></i>Server online · v${esc(status.version || '')}</span>
+    <span class="hubchip">${ic('key', 15)}Aurora Pass: ${status.pass ? 'active' : 'not added'}</span><span class="hubchip">${ic('folder', 15)}${libs.length} ${libs.length === 1 ? 'library' : 'libraries'}</span>` : '';
+  afterRender = () => {
+    const q = $('#hubq'); if (!q) return;
+    q.oninput = () => {
+      const t = q.value.trim().toLowerCase();
+      $$('.hubtile').forEach(a => a.hidden = !!t && !a.dataset.k.includes(t));
+      $$('.hubgroup').forEach(g => g.hidden = !$$('.hubtile', g).some(a => !a.hidden));
+      $('#hubnone').hidden = !!$$('.hubtile').some(a => !a.hidden);
+    };
+    q.onkeydown = e => { if (e.key === 'Enter') { const a = $$('.hubtile').find(x => !x.hidden); if (a) location.hash = a.getAttribute('href').slice(1); } };
+  };
+  return `<div class="hub"><div class="hubhead"><div class="hubtxt"><h1>Settings</h1><p>${me.admin ? 'Set up your server, your libraries and your devices.' : 'Your own preferences. They follow you to every device.'}</p><div class="hubchips">${chips}</div></div>
+    <label class="hubsearch">${ic('search', 20)}<input id="hubq" type="search" placeholder="Find a setting" autocomplete="off" spellcheck="false" aria-label="Find a setting"></label></div>
+    ${groups.map(([cap, list]) => `<section class="hubgroup"><h2 class="hubcap">${esc(cap)}</h2><div class="hubgrid">${list.map(([k, n, i, d]) => {
+      const desc = d || ADMIN_BLURB[k] || '';
+      return `<a class="hubtile" href="#/admin/${k}" style="--h:${GROUP_HUE[cap] || 170}" data-k="${esc((n + ' ' + desc).toLowerCase())}"><span class="hubic">${ic(i, 26)}</span><b>${esc(n)}</b><small>${esc(desc)}</small><span class="hubgo">${ic('right', 20)}</span></a>`;
+    }).join('')}</div></section>`).join('')}<div id="hubnone" hidden>${empty('search', 'No setting matches that.')}</div></div>`;
+}
 async function pageAdmin(tab, nid) {
   if (tab === 'casting') tab = 'remote';
   if (tab === 'settings') tab = 'general';
@@ -973,10 +999,13 @@ async function pageAdmin(tab, nid) {
     ['apikeys', 'API keys', 'key', 'Let scripts and other programs talk to Aurora.'],
     ['metadata', 'Metadata manager', 'edit', 'Check and correct titles, posters and descriptions in one place.']]]];
   const tabs = groups.flatMap(g => g[1]);
-  const cur = tabs.find(t => t[0] === tab) || tabs.find(t => t[0] === (me.admin ? 'overview' : 'home')); tab = cur[0];
+  if (!tab || !tabs.some(t => t[0] === tab)) return adminHub(groups);
+  const cur = tabs.find(t => t[0] === tab);
   document.title = cur[1] + ' · Settings · Aurora';
-  const jump = `<select id="admjump" aria-label="Settings page">${groups.map(([cap, list]) => `<optgroup label="${cap}">${list.map(([k, n]) => `<option value="${k}" ${k === tab ? 'selected' : ''}>${n}</option>`).join('')}</optgroup>`).join('')}</select>`;
-  const head = `<div class="adm"><div class="tabs2 admnav">${groups.map(([cap, list]) => `<div class="admcap">${cap}</div>` + list.map(([k, n, i]) => `<a href="#/admin/${k}" class="${k === tab ? 'on' : ''}">${ic(i, 20)}<span>${n}</span></a>`).join('')).join('')}</div><div class="admbody">${jump}<div class="admhead"><h1>${cur[1]}</h1><p class="mut">${cur[3]}</p></div>`, foot = '</div></div>';
+  const grp = groups.find(g => g[1].includes(cur));
+  const head = `<div class="admp"><div class="admtop"><a class="admback" href="#/admin">${ic('left', 18)}<span>Settings</span></a><span class="admcrumb">${esc(grp[0])}</span></div>
+    <div class="admpills" role="tablist">${grp[1].map(([k, n, i]) => `<a href="#/admin/${k}" class="${k === tab ? 'on' : ''}" ${k === tab ? 'aria-current="page"' : ''}>${ic(i, 16)}<span>${n}</span></a>`).join('')}</div>
+    <div class="admbody"><div class="admhead"><span class="hubic" style="--h:${GROUP_HUE[grp[0]] || 170}">${ic(cur[2], 26)}</span><div><h1>${cur[1]}</h1><p class="mut">${cur[3] || ADMIN_BLURB[cur[0]] || ''}</p></div></div>`, foot = '</div></div>';
   const ago = t => { if (!t) return 'never'; const d = Date.now() / 1000 - t; return d < 90 ? 'just now' : d < 5400 ? Math.round(d / 60) + ' minutes ago' : d < 86400 * 2 ? Math.round(d / 3600) + ' hours ago' : Math.round(d / 86400) + ' days ago'; };
   const bytes = b => b >= 2 ** 30 ? (b / 2 ** 30).toFixed(1) + ' GB' : b >= 2 ** 20 ? (b / 2 ** 20).toFixed(1) + ' MB' : Math.max(b ? 1 : 0, Math.round(b / 1024)) + ' KB';
   const ini = n => n.trim().split(/\s+/).map(w => w[0]).join('').slice(0, 2).toUpperCase();
