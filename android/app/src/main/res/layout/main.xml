@@ -27,10 +27,12 @@
             android:padding="24dp">
 
             <LinearLayout
+                android:id="@+id/card"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:maxWidth="440dp"
-                android:orientation="vertical">
+                android:background="@drawable/card"
+                android:orientation="vertical"
+                android:padding="28dp">
 
                 <ImageView
                     android:layout_width="72dp"
@@ -44,9 +46,11 @@
                     android:layout_height="wrap_content"
                     android:layout_marginTop="10dp"
                     android:gravity="center"
-                    android:text="Aurora"
+                    android:fontFamily="serif"
+                    android:letterSpacing="0.18"
+                    android:text="AURORA"
                     android:textColor="@color/fg"
-                    android:textSize="28sp"
+                    android:textSize="30sp"
                     android:textStyle="bold" />
 
                 <TextView
@@ -80,14 +84,14 @@
                     android:paddingRight="14dp"
                     android:singleLine="true"
                     android:textColor="@color/fg"
-                    android:textColorHint="#5A6076" />
+                    android:textColorHint="#5F6680" />
 
                 <TextView
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="4dp"
                     android:text="The address shown in Aurora on your PC under Settings → Phones &amp; TVs. Just the numbers is enough at home."
-                    android:textColor="#6E7489"
+                    android:textColor="#7A8199"
                     android:textSize="12sp" />
 
                 <TextView
@@ -149,8 +153,9 @@
                     android:background="@drawable/button"
                     android:text="Connect"
                     android:textAllCaps="false"
-                    android:textColor="#FFFFFF"
-                    android:textSize="16sp" />
+                    android:textColor="#0A0B10"
+                    android:textSize="16sp"
+                    android:textStyle="bold" />
 
                 <ProgressBar
                     android:id="@+id/busy"
@@ -166,7 +171,7 @@
                     android:layout_height="wrap_content"
                     android:layout_marginTop="18dp"
                     android:gravity="center"
-                    android:textColor="#5A6076"
+                    android:textColor="#6B7390"
                     android:textSize="12sp" />
             </LinearLayout>
         </LinearLayout>

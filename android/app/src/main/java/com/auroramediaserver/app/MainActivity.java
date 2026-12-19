@@ -72,6 +72,10 @@ public class MainActivity extends Activity {
         passBox = findViewById(R.id.pass);
         errorBox = findViewById(R.id.error);
         goBtn = findViewById(R.id.go);
+        // The sign-in card is at most 440 dp wide and always leaves a margin, so it also looks right on tablets and TVs.
+        View card = findViewById(R.id.card);
+        int cardWidth = Math.min((int) (440 * getResources().getDisplayMetrics().density), getResources().getDisplayMetrics().widthPixels - (int) (32 * getResources().getDisplayMetrics().density));
+        card.getLayoutParams().width = cardWidth;
         ((TextView) findViewById(R.id.version)).setText("Aurora for Android " + Updater.installedVersion(this));
 
         // Keep the form a comfortable width on tablets and TVs.
@@ -229,7 +233,7 @@ public class MainActivity extends Activity {
         ws.setMediaPlaybackRequiresUserGesture(false);
         ws.setUserAgentString(ws.getUserAgentString() + " AuroraAndroid/" + Updater.installedVersion(this));
         CookieManager.getInstance().setAcceptCookie(true);
-        web.setBackgroundColor(0xFF0B0C12);
+        web.setBackgroundColor(0xFF07080C);
         web.addJavascriptInterface(new Bridge(), "AuroraApp");
 
         web.setWebViewClient(new WebViewClient() {
