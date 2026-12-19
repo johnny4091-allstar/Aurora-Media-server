@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <style name="Aurora" parent="android:Theme.Material.NoActionBar">
+    <style name="AuroraBase" parent="android:Theme.Material.NoActionBar">
         <item name="android:colorAccent">#5EEAD4</item>
         <item name="android:colorControlActivated">#5EEAD4</item>
         <item name="android:colorPrimary">#07080C</item>
@@ -9,6 +9,7 @@
         <item name="android:navigationBarColor">@color/bg</item>
         <item name="android:alertDialogTheme">@style/AuroraDialog</item>
     </style>
+    <style name="Aurora" parent="AuroraBase" />
     <style name="AuroraDialog" parent="android:Theme.Material.Dialog.Alert">
         <item name="android:colorAccent">#5EEAD4</item>
         <item name="android:colorBackground">#0F1118</item>

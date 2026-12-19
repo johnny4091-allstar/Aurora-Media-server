@@ -11,6 +11,8 @@
 //   evt/<id>             Stripe events already handled
 //   sys/signing          the signing key pair (the private half never leaves)
 //   sys/fail/<ip>        wrong admin passwords, for the lockout
+//   upd/policy           the update controller's rules for each app
+//   upd/seen/<app>/<id>  the version one install last reported (anonymous id)
 import crypto from "node:crypto";
 
 const DAY = 86400e3;
@@ -189,6 +191,89 @@ async function stripeEvent(store, ev, now) {
   return did;
 }
 
+// ------------------------------------------------------------- updates
+// The update controller. Aurora servers and the Android app ask /api/updates/check before
+// they update. The owner sets, per app: follow the newest release, hold at one version, or
+// pause; how many installs get it so far (a gradual rollout); a version everyone below must
+// leave (a required update); and a message shown with the update.
+export const APPS = ["server", "android"];
+const VER = /^\d{1,4}\.\d{1,4}\.\d{1,4}$/;
+const DEFAULT_RULE = { mode: "latest", version: "", rollout: 100, minimum: "", message: "" };
+export function cmpVer(a, b) {
+  const x = String(a || "0").replace(/^v/, "").split("."), y = String(b || "0").replace(/^v/, "").split(".");
+  for (let i = 0; i < 3; i++) { const d = (parseInt(x[i], 10) || 0) - (parseInt(y[i], 10) || 0); if (d) return d; }
+  return 0;
+}
+async function policy(store) {
+  const p = (await store.get("upd/policy")) || {};
+  return Object.fromEntries(APPS.map((a) => [a, { ...DEFAULT_RULE, ...(p[a] || {}) }]));
+}
+// Which of 100 buckets an install falls in. The same install always lands in the same one,
+// so raising the rollout from 10% to 50% only adds installs, never swaps them.
+export const bucket = (id) => crypto.createHash("sha256").update(String(id)).digest().readUInt32BE(0) % 100;
+
+async function updateCheck(store, url, now) {
+  const app = url.searchParams.get("app") || "";
+  const version = (url.searchParams.get("version") || "").replace(/^v/, "");
+  const id = (url.searchParams.get("id") || "").slice(0, 64);
+  if (!APPS.includes(app)) return fail(400, "bad_app", "Unknown app.");
+  const rule = (await policy(store))[app];
+  // remember what this install runs, at most twice a day per install, for the version counts
+  if (/^[A-Za-z0-9_-]{8,64}$/.test(id) && VER.test(version)) {
+    const k = "upd/seen/" + app + "/" + crypto.createHash("sha256").update(id).digest("hex").slice(0, 32);
+    const was = await store.get(k);
+    if (!was || was.v !== version || now - was.at > 12 * 3600e3) await store.set(k, { v: version, at: now });
+  }
+  const inRollout = !id || bucket(id) < rule.rollout;
+  const required = !!(rule.minimum && VER.test(version) && cmpVer(version, rule.minimum) < 0);
+  let mode = rule.mode;
+  // a required update reaches everyone, whatever the rollout says
+  if (mode !== "paused" && !inRollout && !required) mode = "wait";
+  return json(200, {
+    ok: true, app, mode,                       // latest | hold | paused | wait
+    version: mode === "hold" ? rule.version : "",
+    required, minimum: rule.minimum || "", message: rule.message || "",
+  });
+}
+
+async function updateAdmin(store, req, now) {
+  if (req.method === "GET") {
+    const p = await policy(store);
+    const keys = (await store.list("upd/seen/")).slice(0, 20000);
+    const seen = (await Promise.all(keys.map(async (k) => [k.split("/")[2], await store.get(k)]))).filter((x) => x[1]);
+    const stats = {};
+    for (const a of APPS) {
+      const recent = seen.filter(([app, r]) => app === a && now - r.at < 30 * DAY);
+      const by = {};
+      for (const [, r] of recent) by[r.v] = (by[r.v] || 0) + 1;
+      stats[a] = { installs: recent.length, week: recent.filter(([, r]) => now - r.at < 7 * DAY).length,
+        versions: Object.entries(by).sort((x, y) => cmpVer(y[0], x[0])).map(([v, n]) => ({ v, n })) };
+    }
+    const saved = (await store.get("upd/policy")) || {};
+    return json(200, { ok: true, policy: p, stats, updated: saved.updated || 0 });
+  }
+  if (req.method === "POST") {
+    const b = await req.json().catch(() => ({}));
+    const app = b.app;
+    if (!APPS.includes(app)) return fail(400, "bad_app", "Unknown app.");
+    const r = b.rule || {};
+    if (!["latest", "hold", "paused"].includes(r.mode)) return fail(400, "bad_mode", "Choose newest, hold or pause.");
+    const version = String(r.version || "").replace(/^v/, "").trim();
+    if (r.mode === "hold" && !VER.test(version)) return fail(400, "bad_version", "Pick the version to hold at.");
+    const minimum = String(r.minimum || "").replace(/^v/, "").trim();
+    if (minimum && !VER.test(minimum)) return fail(400, "bad_minimum", "The required version should look like 1.0.20.");
+    if (minimum && r.mode === "hold" && cmpVer(minimum, version) > 0) return fail(400, "bad_minimum", "The required version cannot be newer than the version you hold at.");
+    const rollout = Math.min(100, Math.max(0, Math.round(Number(r.rollout))));
+    if (!Number.isFinite(rollout)) return fail(400, "bad_rollout", "Rollout is a percentage from 0 to 100.");
+    const saved = (await store.get("upd/policy")) || {};
+    saved[app] = { mode: r.mode, version: r.mode === "hold" ? version : "", rollout, minimum, message: String(r.message || "").slice(0, 300).trim() };
+    saved.updated = now;
+    await store.set("upd/policy", saved);
+    return json(200, { ok: true, rule: saved[app] });
+  }
+  return fail(405, "bad_method", "Not allowed.");
+}
+
 // ------------------------------------------------------------- admin
 async function adminOK(store, req, env, ip, now) {
   const want = env.AURORA_ADMIN_PASSWORD || "";
@@ -258,6 +343,7 @@ async function admin(store, req, path, now) {
     await store.set("lic/" + rec.key, rec);
     return json(200, { ok: true, license: view(rec, now) });
   }
+  if (path === "updates") return updateAdmin(store, req, now);
   return fail(404, "not_found", "No such page.");
 }
 
@@ -271,6 +357,8 @@ export async function handle(req, ctx) {
       return json(200, { ok: true, algorithm: "ed25519", publicKey: (await signing(store, now)).public });
     if (path === "license/status" && req.method === "GET")
       return json(200, { ok: true, onSale: /^(1|yes|true|on)$/i.test(env.AURORA_PASS_ON_SALE || "") });
+    if (path === "updates/check" && req.method === "GET")
+      return updateCheck(store, new URL(req.url), now);
     if (path === "license/activate" && req.method === "POST")
       return activate(store, await req.json().catch(() => ({})), now);
     if (path === "license/deactivate" && req.method === "POST")

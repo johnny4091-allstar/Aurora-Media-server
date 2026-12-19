@@ -1,5 +1,10 @@
 // Package updater checks GitHub Releases and replaces the running executable in place.
 //
+// Before it looks, it asks the update controller on the Aurora website which version this
+// install may have: the newest release, one held version, or none for now (paused, or not
+// yet in a gradual rollout); and whether the update is required. If the website cannot be
+// reached it follows the newest release, as before.
+//
 // Release contract: each release carries an asset named aurora-<goos>-<goarch>[.exe]
 // plus a "<asset>.sha256" file whose first field is the hex SHA-256. Updates without a
 // matching checksum are refused.
@@ -14,6 +19,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"net/url"
 	"os"
 	"runtime"
 	"strings"
@@ -27,6 +33,9 @@ type Updater struct {
 	APIBase string // default https://api.github.com
 	Client  *http.Client
 	ExePath string // default os.Executable()
+
+	Controller string // the Aurora website, e.g. https://aurora-media-server.netlify.app ("" = none)
+	InstallID  string // anonymous id of this install, for gradual rollouts and version counts
 }
 
 type Release struct {
@@ -35,6 +44,9 @@ type Release struct {
 	URL       string `json:"url"`
 	Available bool   `json:"available"`
 	Current   string `json:"current"`
+	Required  bool   `json:"required"` // the owner made this update required: it installs by itself
+	Waiting   bool   `json:"waiting"`  // updates are paused, or this install is not in the rollout yet
+	Message   string `json:"message"`  // the owner's note about the update
 	assetURL  string
 	sumURL    string
 }
@@ -51,8 +63,64 @@ func AssetName() string {
 	return n
 }
 
+// Policy is the update controller's answer for this install.
+type Policy struct {
+	Mode     string `json:"mode"`    // latest | hold | paused | wait
+	Version  string `json:"version"` // with hold: the version to have
+	Required bool   `json:"required"`
+	Message  string `json:"message"`
+}
+
+// policy asks the update controller. nil means "no answer": follow the newest release.
+func (u *Updater) policy(ctx context.Context) *Policy {
+	if u.Controller == "" {
+		return nil
+	}
+	c, cancel := context.WithTimeout(ctx, 15*time.Second)
+	defer cancel()
+	q := url.Values{"app": {"server"}, "version": {strings.TrimPrefix(version.Current, "v")}, "id": {u.InstallID}}
+	req, _ := http.NewRequestWithContext(c, "GET", strings.TrimRight(u.Controller, "/")+"/api/updates/check?"+q.Encode(), nil)
+	req.Header.Set("User-Agent", "aurora-media-server")
+	resp, err := u.Client.Do(req)
+	if err != nil {
+		return nil
+	}
+	defer resp.Body.Close()
+	var p struct {
+		OK bool `json:"ok"`
+		Policy
+	}
+	if resp.StatusCode != 200 || json.NewDecoder(io.LimitReader(resp.Body, 1<<16)).Decode(&p) != nil || !p.OK {
+		return nil
+	}
+	switch p.Mode {
+	case "latest", "paused", "wait":
+	case "hold":
+		if version.Compare("v"+strings.TrimPrefix(p.Version, "v"), "v0.0.1") < 0 {
+			return nil
+		}
+	default:
+		return nil
+	}
+	return &p.Policy
+}
+
 func (u *Updater) Check(ctx context.Context) (*Release, error) {
-	req, _ := http.NewRequestWithContext(ctx, "GET", fmt.Sprintf("%s/repos/%s/releases/latest", u.APIBase, u.Repo), nil)
+	pol := u.policy(ctx)
+	endpoint := "releases/latest"
+	if pol != nil {
+		switch pol.Mode {
+		case "paused", "wait":
+			return &Release{Current: version.Current, Waiting: true, Message: pol.Message}, nil
+		case "hold":
+			tag := "v" + strings.TrimPrefix(pol.Version, "v")
+			if version.Compare(tag, version.Current) <= 0 {
+				return &Release{Tag: tag, Current: version.Current, Message: pol.Message}, nil // already there (or newer)
+			}
+			endpoint = "releases/tags/" + url.PathEscape(tag)
+		}
+	}
+	req, _ := http.NewRequestWithContext(ctx, "GET", fmt.Sprintf("%s/repos/%s/%s", u.APIBase, u.Repo, endpoint), nil)
 	req.Header.Set("Accept", "application/vnd.github+json")
 	req.Header.Set("User-Agent", "aurora-media-server")
 	resp, err := u.Client.Do(req)
@@ -89,6 +157,10 @@ func (u *Updater) Check(ctx context.Context) (*Release, error) {
 		}
 	}
 	r.Available = version.Compare(gh.Tag, version.Current) > 0 && r.assetURL != "" && r.sumURL != ""
+	if pol != nil {
+		r.Required = pol.Required && r.Available
+		r.Message = pol.Message
+	}
 	return r, nil
 }
 

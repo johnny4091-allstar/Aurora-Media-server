@@ -53,13 +53,10 @@ func ParseVideo(path, libKind string) Info {
 		if m != nil {
 			season, _ := strconv.Atoi(m[2])
 			ep, _ := strconv.Atoi(m[3])
-			show := clean(m[1])
-			if show == "" { // "Season 1/S01E02.mkv" -> take show from grandparent dir
-				show = clean(filepath.Base(filepath.Dir(filepath.Dir(path))))
-			}
+			show := showFromFolder(path, CanonShow(clean(reTag.ReplaceAllString(m[1], ""))))
 			return Info{Show: show, Season: season, Episode: ep, Title: show + " S" + pad(season) + "E" + pad(ep)}
 		}
-		return Info{Show: clean(filepath.Base(filepath.Dir(path))), Title: clean(base)}
+		return Info{Show: showFromFolder(path, ""), Title: clean(base)}
 	}
 	info := parseMovieName(base)
 	// "Inception (2010)/movie.mkv": when the file name alone carries no year, the folder
@@ -114,4 +111,67 @@ func pad(n int) string {
 		return "0" + strconv.Itoa(n)
 	}
 	return strconv.Itoa(n)
+}
+
+var (
+	reSeasonDir = regexp.MustCompile(`(?i)^(season|series|staffel|saison|temporada)?[ ._-]*\d{1,3}$|^s\d{1,3}$|^specials?$|^extras?$`)
+	reShowYear  = regexp.MustCompile(`^(.+?)[ ._-]*[\(\[]?((?:19[3-9]|20\d)\d)[\)\]]?$`)
+	reShowLand  = regexp.MustCompile(`(?i)^(.+?)[ ._-]*[\(\[]?(US|UK|AU|CA|NZ|IE)[\)\]]?$`)
+)
+
+// CanonShow writes the different ways people name the same show one way, so episodes named
+// "Ghosts.US", "Ghosts (US)" and "Ghosts us" land in "Ghosts (US)", and "Ghosts 2021" and
+// "Ghosts (2021)" both in "Ghosts (2021)". A name that is only a year ("1923") stays as it is.
+func CanonShow(s string) string {
+	s = clean(s)
+	if m := reShowLand.FindStringSubmatch(s); m != nil && strings.TrimSpace(m[1]) != "" {
+		return CanonShow(m[1]) + " (" + strings.ToUpper(m[2]) + ")"
+	}
+	if m := reShowYear.FindStringSubmatch(s); m != nil && strings.TrimSpace(clean(m[1])) != "" {
+		if y, _ := strconv.Atoi(m[2]); y <= time.Now().Year()+1 {
+			return clean(m[1]) + " (" + m[2] + ")"
+		}
+	}
+	return s
+}
+
+// ShowKey is a show's name without year or country, letters and digits only: the part every
+// spelling of one show has in common.
+func ShowKey(s string) string {
+	s = CanonShow(s)
+	for {
+		t := strings.TrimSpace(regexp.MustCompile(`\s*\([^()]*\)$`).ReplaceAllString(s, ""))
+		if t == s || t == "" {
+			break
+		}
+		s = t
+	}
+	var b strings.Builder
+	for _, r := range strings.ToLower(s) {
+		if (r >= 'a' && r <= 'z') || (r >= '0' && r <= '9') || r > 127 {
+			b.WriteRune(r)
+		}
+	}
+	return strings.TrimPrefix(b.String(), "the")
+}
+
+// showFromFolder prefers the show's folder ("Ghosts (US)/Season 1/Ghosts.2021.S01E01.mkv"),
+// as people name folders with care and files often not. The folder only wins when it is
+// clearly the same show as the file name says, so a "New downloads" folder never does.
+func showFromFolder(path, fromFile string) string {
+	dir := filepath.Dir(path)
+	for i := 0; i < 3 && reSeasonDir.MatchString(clean(filepath.Base(dir))); i++ {
+		dir = filepath.Dir(dir)
+	}
+	folder := CanonShow(reTag.ReplaceAllString(filepath.Base(dir), ""))
+	if d := filepath.Base(dir); d == "." || d == string(filepath.Separator) || d == "" || strings.HasSuffix(d, ":") {
+		folder = ""
+	}
+	if fromFile == "" {
+		return folder
+	}
+	if folder != "" && ShowKey(folder) == ShowKey(fromFile) {
+		return folder
+	}
+	return fromFile
 }

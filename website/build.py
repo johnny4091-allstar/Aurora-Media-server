@@ -5,7 +5,7 @@ import os
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "public")
 REPO = "https://github.com/johnny4091-allstar/Aurora-Media-server"
 DL = REPO + "/releases/latest/download/"
-UPDATED = "December 16, 2026"
+UPDATED = "December 19, 2026"
 
 
 def svg(d):
@@ -57,7 +57,7 @@ def page(name, title, desc, body, active=""):
 </head>
 <body>
 <header class="top"><div class="wrap">
-  <a class="brand" href="./"><img src="img/icon.svg" alt="" width="34" height="34">Aurora</a>
+  <a class="brand" href="./"><img class="wm" src="img/wordmark.svg" alt="Aurora Media Server" height="30"></a>
   <nav class="nav" id="nav">{nav}</nav>
   <a class="btn pri sm" href="download.html">Download free</a>
   <button class="menu" aria-label="Menu" aria-controls="nav" aria-expanded="false">{menu}</button>
@@ -68,7 +68,7 @@ def page(name, title, desc, body, active=""):
 <footer><div class="wrap">
   <div class="cols">
     <div>
-      <a class="brand" href="./"><img src="img/icon.svg" alt="" width="34" height="34">Aurora</a>
+      <a class="brand" href="./"><img class="wm" src="img/wordmark.svg" alt="Aurora Media Server" height="30"></a>
       <p>Your movies, shows, music and live TV, streamed from your own computer to every screen you own.</p>
     </div>
     <div><h4>Product</h4><a href="features.html">Features</a><a href="features.html#live">Live TV &amp; recording</a><a href="pricing.html">Pricing</a><a href="download.html">Download</a></div>
@@ -423,7 +423,7 @@ privacy = """<section class="pagehero"><div class="wrap"><h1>Privacy</h1><p clas
 <p>Your media files, your library, user accounts, passwords, watch history and settings are stored only on the computer where you installed Aurora. They are not sent to us.</p>
 <h2>What Aurora connects to</h2>
 <ul>
-<li><b>Updates:</b> Aurora asks GitHub whether a newer version exists and downloads it from there.</li>
+<li><b>Updates:</b> Aurora and the Android app ask this website which version they should have, sending only their version number and a random install number (made on your device, not linked to you or your Aurora Pass). We use it to roll updates out step by step and to count which versions are in use. The update itself is downloaded from GitHub.</li>
 <li><b>Posters and descriptions:</b> if you add a film database key, Aurora sends the titles in your library to TMDb to find matching artwork.</li>
 <li><b>Live TV:</b> Aurora connects to the channel and guide sources that you enter.</li>
 <li><b>Chromecast:</b> casting loads Google's casting component in your browser.</li>
@@ -454,7 +454,7 @@ page("thanks.html", "Your Aurora Pass key | Aurora Media Server", "Your Aurora P
 with open(os.path.join(OUT, "admin.html"), "w") as f:
     f.write("""<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="robots" content="noindex,nofollow"><title>Aurora Pass licences</title>
+<meta name="robots" content="noindex,nofollow"><title>Aurora admin</title>
 <link rel="icon" href="img/icon.svg" type="image/svg+xml"><link rel="stylesheet" href="site.css"></head>
 <body><div id="app"></div><script src="admin.js"></script></body></html>
 """)

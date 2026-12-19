@@ -180,3 +180,58 @@ test("admin: search, free up a server, delete", async () => {
   assert.equal((await call("POST", "license/activate", { key: a, server: S2 })).error, "unknown_key");
   assert.equal((await adm("POST", "licenses", { plan: "weekly" })).error, "bad_plan");
 });
+
+test("update controller: newest by default, then hold, pause, rollout and required updates", async () => {
+  const { call, adm, ctx } = rig();
+  const chk = (app, version, id) => call("GET", `updates/check?app=${app}&version=${version}&id=${id}`);
+  let r = await chk("server", "1.0.19", "install-0001");
+  assert.equal(r.ok, true);
+  assert.equal(r.mode, "latest");
+  assert.equal(r.required, false);
+  assert.equal((await call("GET", "updates/check?app=toaster&version=1.0.0")).status, 400);
+
+  // only the owner may change the rules
+  assert.equal((await call("POST", "admin/updates", { app: "server", rule: { mode: "paused" } })).status, 401);
+  assert.equal((await adm("POST", "updates", { app: "server", rule: { mode: "hold", version: "" } })).status, 400);
+  assert.equal((await adm("POST", "updates", { app: "server", rule: { mode: "hold", version: "1.0.20", rollout: 100, minimum: "1.0.21" } })).status, 400);
+  r = await adm("POST", "updates", { app: "server", rule: { mode: "hold", version: "v1.0.20", rollout: 100, message: " Fixes playback " } });
+  assert.equal(r.ok, true);
+  assert.deepEqual(r.rule, { mode: "hold", version: "1.0.20", rollout: 100, minimum: "", message: "Fixes playback" });
+  r = await chk("server", "1.0.19", "install-0001");
+  assert.equal(r.mode, "hold");
+  assert.equal(r.version, "1.0.20");
+  assert.equal(r.message, "Fixes playback");
+  // the Android app has its own rules
+  assert.equal((await chk("android", "1.0.19", "phone-0001")).mode, "latest");
+
+  await adm("POST", "updates", { app: "server", rule: { mode: "paused", rollout: 100 } });
+  assert.equal((await chk("server", "1.0.19", "install-0001")).mode, "paused");
+
+  // a 30% rollout: about 30 of 100 installs get it, and raising it only adds installs
+  await adm("POST", "updates", { app: "server", rule: { mode: "latest", rollout: 30 } });
+  const ids = Array.from({ length: 200 }, (_, i) => "install-" + String(i).padStart(4, "0"));
+  const at30 = new Set();
+  for (const id of ids) if ((await chk("server", "1.0.19", id)).mode === "latest") at30.add(id);
+  assert.ok(at30.size > 30 && at30.size < 100, "rollout 30% gave " + at30.size + " of 200");
+  await adm("POST", "updates", { app: "server", rule: { mode: "latest", rollout: 60 } });
+  for (const id of at30) assert.equal((await chk("server", "1.0.19", id)).mode, "latest");
+
+  // a required update reaches installs outside the rollout too
+  await adm("POST", "updates", { app: "server", rule: { mode: "latest", rollout: 0, minimum: "1.0.20" } });
+  r = await chk("server", "1.0.18", "install-0001");
+  assert.equal(r.mode, "latest");
+  assert.equal(r.required, true);
+  r = await chk("server", "1.0.20", "install-0001");
+  assert.equal(r.mode, "wait");
+  assert.equal(r.required, false);
+
+  // the owner sees how many installs run which version (last 30 days)
+  ctx.now += 40 * DAY;
+  await chk("android", "1.0.20", "phone-0002");
+  const g = await adm("GET", "updates");
+  assert.equal(g.ok, true);
+  assert.equal(g.policy.server.minimum, "1.0.20");
+  assert.equal(g.stats.android.installs, 1);
+  assert.deepEqual(g.stats.android.versions, [{ v: "1.0.20", n: 1 }]);
+  assert.equal(g.stats.server.installs, 0);
+});

@@ -11,7 +11,7 @@ jobs:
       - uses: actions/setup-go@v5
         with: { go-version-file: go.mod }
       - if: runner.os == 'Linux'
-        run: sudo apt-get update && sudo apt-get install -y ffmpeg
+        run: (sudo apt-get update || echo 'some package sources could not be read; going on') && sudo apt-get install -y ffmpeg
       - run: go vet ./...
       - run: go test ./...
       - run: go build ./cmd/aurora
@@ -177,7 +177,7 @@ jobs:
           grep -q "^launchable-activity" badging.txt
           grep -q "^leanback-launchable-activity" badging.txt   # shows up on the Android TV home screen
       - name: Install ffmpeg
-        run: sudo apt-get update && sudo apt-get install -y ffmpeg
+        run: (sudo apt-get update || echo 'some package sources could not be read; going on') && sudo apt-get install -y ffmpeg
       - name: Start an Aurora server with an administrator
         run: |
           go build -o aurora ./cmd/aurora

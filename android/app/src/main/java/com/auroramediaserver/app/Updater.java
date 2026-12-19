@@ -28,10 +28,15 @@ import java.net.URL;
  * Keeps the app up to date from the project's GitHub releases, like the server's own updater:
  * finds the newest release, downloads its APK and hands it to Android to install. Android only
  * accepts it if it is signed with the same key as the installed app.
+ *
+ * First it asks the update controller on the Aurora website which version this install may
+ * have (the newest, one held version, or none for now) and whether the update is required.
+ * If the website cannot be reached, it follows the newest release.
  */
 class Updater {
     static final String ACTION_INSTALL_STATUS = "com.auroramediaserver.app.INSTALL_STATUS";
-    private static final String LATEST = "https://api.github.com/repos/johnny4091-allstar/Aurora-Media-server/releases/latest";
+    private static final String RELEASES = "https://api.github.com/repos/johnny4091-allstar/Aurora-Media-server/releases/";
+    private static final String CONTROLLER = "https://aurora-media-server.netlify.app/api/updates/check";
     private static final String ASSET = "Aurora-android.apk";
     private static final long CHECK_EVERY_MS = 12L * 60 * 60 * 1000;
 
@@ -81,10 +86,50 @@ class Updater {
         check(true);
     }
 
+    /** Anonymous number for this install, so a gradual rollout always picks the same phones. */
+    private String installId() {
+        String id = prefs.getString("install_id", "");
+        if (id.isEmpty()) {
+            id = java.util.UUID.randomUUID().toString().replace("-", "");
+            prefs.edit().putString("install_id", id).apply();
+        }
+        return id;
+    }
+
+    /** The update controller's answer, or null when the website cannot be reached. */
+    private JSONObject policy() {
+        try {
+            String q = "?app=android&version=" + Uri.encode(installedVersion(act)) + "&id=" + installId();
+            JSONObject p = new JSONObject(new String(fetch(CONTROLLER + q), "UTF-8"));
+            return p.optBoolean("ok") ? p : null;
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
     private void check(final boolean loud) {
         new Thread(() -> {
             try {
-                JSONObject rel = new JSONObject(new String(fetch(LATEST), "UTF-8"));
+                JSONObject pol = policy();
+                String mode = pol == null ? "latest" : pol.optString("mode", "latest");
+                final String message = pol == null ? "" : pol.optString("message", "");
+                final boolean required = pol != null && pol.optBoolean("required");
+                String endpoint = RELEASES + "latest";
+                if (mode.equals("paused") || mode.equals("wait")) {
+                    prefs.edit().putLong("update_checked", System.currentTimeMillis()).apply();
+                    if (loud) act.runOnUiThread(() -> toast("Aurora is up to date (" + installedVersion(act) + ")."));
+                    return;
+                }
+                if (mode.equals("hold")) {
+                    String held = pol.optString("version", "");
+                    if (held.isEmpty() || compare(held, installedVersion(act)) <= 0) {
+                        prefs.edit().putLong("update_checked", System.currentTimeMillis()).apply();
+                        if (loud) act.runOnUiThread(() -> toast("Aurora is up to date (" + installedVersion(act) + ")."));
+                        return;
+                    }
+                    endpoint = RELEASES + "tags/v" + held.replaceFirst("^v", "");
+                }
+                JSONObject rel = new JSONObject(new String(fetch(endpoint), "UTF-8"));
                 final String tag = rel.getString("tag_name");
                 String url = null;
                 JSONArray assets = rel.optJSONArray("assets");
@@ -97,7 +142,7 @@ class Updater {
                 final boolean newer = apk != null && compare(tag, installedVersion(act)) > 0;
                 act.runOnUiThread(() -> {
                     if (act.isFinishing()) return;
-                    if (newer) offer(tag, apk);
+                    if (newer) offer(tag, apk, required, message);
                     else if (loud) toast("Aurora is up to date (" + installedVersion(act) + ").");
                 });
             } catch (Exception e) {
@@ -106,13 +151,21 @@ class Updater {
         }).start();
     }
 
-    private void offer(final String tag, final String url) {
-        new AlertDialog.Builder(act)
-                .setTitle("Update available")
-                .setMessage("Aurora " + tag + " is available. You have " + installedVersion(act) + ".")
-                .setPositiveButton("Update", (d, w) -> download(url))
-                .setNegativeButton("Later", null)
-                .show();
+    private void offer(final String tag, final String url, boolean required, String message) {
+        String text = "Aurora " + tag + " is available. You have " + installedVersion(act) + ".";
+        if (!message.isEmpty()) text += "\n\n" + message;
+        if (required) text += "\n\nThis update is required to keep using Aurora.";
+        AlertDialog.Builder b = new AlertDialog.Builder(act)
+                .setTitle(required ? "Update required" : "Update available")
+                .setMessage(text)
+                .setPositiveButton("Update", (d, w) -> download(url));
+        if (required) {
+            b.setCancelable(false);
+            prefs.edit().putLong("update_checked", 0).apply(); // ask again at every start until it is installed
+        } else {
+            b.setNegativeButton("Later", null);
+        }
+        b.show();
     }
 
     private void download(final String url) {
