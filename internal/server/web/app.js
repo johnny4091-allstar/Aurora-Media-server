@@ -124,6 +124,8 @@ $('#usermenu').onclick = e => { e.stopPropagation(); popup($('#usermenu'), [
 
 /* ---------- cards ---------- */
 const thumbOf = m => m.kind === 'music' ? '' : `/api/media/${m.id}/thumb`;
+/* cover picture shown under (and instead of) a missing poster */
+const phArt = (title, poster) => `<div class="ph gen">${artFor(title)}${poster ? `<div class="gtt"><b>${esc(title)}</b></div>` : ''}</div>`;
 const imgTag = src => src ? `<img loading="lazy" src="${esc(src)}" alt="" onload="this.classList.add('in')" onerror="this.remove()">` : '';
 const wideArt = m => m.backdrop || thumbOf(m) || m.poster || '';
 const minsLeft = m => m.duration && m.position ? Math.max(1, Math.round((m.duration - m.position) / 60)) + ' min left' : '';
@@ -137,21 +139,21 @@ function cardItem(m, o = {}) {
   if (wide) { // artwork card: title and details sit on the picture
     const sub = [m.kind === 'show' ? `S${m.season} · E${m.episode}` : (m.year || ''), o.play && pct ? minsLeft(m) : (m.kind === 'show' ? '' : dur(m.duration))].filter(Boolean).join('&nbsp;&nbsp;');
     return `<a class="card w" ${target} title="${esc(title)}">
-      <div class="thumb"><span class="ph">▶</span>${imgTag(wideArt(m))}<div class="shade"></div>${watched}
+      <div class="thumb">${phArt(title)}${imgTag(wideArt(m))}<div class="shade"></div>${watched}
       <div class="cap"><div class="t">${esc(title)}</div><div class="s">${sub}</div></div>
       <button class="pbtn" data-play="${m.id}" aria-label="Play ${esc(title)}">${ic('play', 22)}</button>${bar}</div></a>`;
   }
   const src = m.poster || thumbOf(m);
   const sub = m.kind === 'show' ? `S${m.season} · E${m.episode}` : m.kind === 'music' ? esc(m.artist) : (m.year || dur(m.duration));
   return `<a class="card" ${target}>
-    <div class="thumb"><span class="ph">${m.kind === 'music' ? '♪' : '▶'}</span>${imgTag(src)}${watched}
+    <div class="thumb">${phArt(title, true)}${imgTag(src)}${watched}
     <button class="pbtn" data-play="${m.id}" aria-label="Play">${ic('play', 28)}</button>${bar}</div>
     <div class="t" title="${esc(title)}">${esc(title)}</div><div class="s">${sub}</div></a>`;
 }
 const showArt = s => s.backdrop || (s.thumbId ? `/api/media/${s.thumbId}/thumb` : '') || s.poster || '';
 const cardShow = (s, wide) => wide === true
-  ? `<a class="card w" href="#/show/${enc(s.name)}" title="${esc(s.name)}"><div class="thumb"><span class="ph">${ic('tv', 40)}</span>${imgTag(showArt(s))}<div class="shade"></div><div class="cap"><div class="t">${esc(s.name)}</div><div class="s">${s.episodes} episode${s.episodes === 1 ? '' : 's'}</div></div></div></a>`
-  : `<a class="card" href="#/show/${enc(s.name)}"><div class="thumb"><span class="ph">${ic('tv', 40)}</span>${imgTag(s.poster || (s.thumbId ? `/api/media/${s.thumbId}/thumb` : ''))}</div><div class="t" title="${esc(s.name)}">${esc(s.name)}</div><div class="s">${s.episodes} episode${s.episodes === 1 ? '' : 's'}</div></a>`;
+  ? `<a class="card w" href="#/show/${enc(s.name)}" title="${esc(s.name)}"><div class="thumb">${phArt(s.name)}${imgTag(showArt(s))}<div class="shade"></div><div class="cap"><div class="t">${esc(s.name)}</div><div class="s">${s.episodes} episode${s.episodes === 1 ? '' : 's'}</div></div></div></a>`
+  : `<a class="card" href="#/show/${enc(s.name)}"><div class="thumb">${phArt(s.name, true)}${imgTag(s.poster || (s.thumbId ? `/api/media/${s.thumbId}/thumb` : ''))}</div><div class="t" title="${esc(s.name)}">${esc(s.name)}</div><div class="s">${s.episodes} episode${s.episodes === 1 ? '' : 's'}</div></a>`;
 
 /* ---------- My List ---------- */
 async function loadMyList() { try { myList = new Set((await api('/mylist')).map(e => e.kind + ':' + e.ref)); } catch { myList = new Set(); } }
@@ -217,7 +219,7 @@ async function pageHome() {
   for (let i = 0; feats.length < 5 && (i < fm.length || i < fs.length); i++) { if (fm[i]) feats.push(fm[i]); if (fs[i] && feats.length < 5) feats.push(fs[i]); }
   let out = ''; const hid = new Set(prefs.hideRows || []);
   if (hid.has('featured')) feats.length = 0;
-  if (feats.length) out += `<section class="feat" id="feat"><div class="fbg"></div><div class="fbg"></div><div class="fshade"></div><div class="fin" id="fin"></div>
+  if (feats.length) out += `<section class="feat" id="feat"><div class="fart" id="fart"></div><div class="fbg"></div><div class="fbg"></div><div class="fshade"></div><div class="fin" id="fin"></div>
     <div class="fdots">${feats.map((_, i) => `<button data-feat="${i}" aria-label="Featured ${i + 1}"></button>`).join('')}</div></section>`;
   if (cont.length && !hid.has('continue')) out += row('Continue Watching', cont.map(m => cardItem(m, { ratio: 'w', play: true })).join(''));
   if (next.length && !hid.has('nextup')) out += row('Next Up', next.map(m => cardItem(m, { ratio: 'w' })).join(''));
@@ -226,7 +228,7 @@ async function pageHome() {
   if (eps.length && !hid.has('episodes')) out += row('Recently Added Episodes', eps.map(m => cardItem(m, { ratio: 'w' })).join(''), href('show'));
   if (libs.length && !hid.has('browse')) {
     const kindIcon = { movie: 'film', show: 'tv', music: 'music' };
-    out += `<div class="rowhead"><h2>Browse</h2></div><div class="tiles">${libs.map(l => `<a class="tile" href="#/lib/${l.id}">${ic(kindIcon[l.kind] || 'film', 34)}<span>${esc(l.name)}</span></a>`).join('')}<a class="tile" href="#/mylist">${ic('bookmark', 34)}<span>My List</span></a></div>`;
+    out += `<div class="rowhead"><h2>Browse</h2></div><div class="tiles">${libs.map(l => `<a class="tile" href="#/lib/${l.id}">${artFor(l.name)}<small>${esc({ movie: 'Movies', show: 'TV shows', music: 'Music' }[l.kind] || '')}</small><span>${esc(l.name)}</span></a>`).join('')}<a class="tile" href="#/mylist">${artFor('My List')}<small>Saved</small><span>My List</span></a></div>`;
   }
   if (!out && hid.size) return empty('home', 'Every home screen row is turned off.', '<p><a href="#/admin/home"><button>Choose rows</button></a></p>');
   if (!out) return empty('film', 'Your library is empty.', me.admin ? '<p><a href="#/admin/libraries"><button>Add your first library</button></a></p>' : '<p>Ask your admin to add a library.</p>');
@@ -236,7 +238,7 @@ async function pageHome() {
     const show = i => {
       cur = (i + feats.length) % feats.length; const f = feats[cur], bgs = $$('#feat .fbg');
       const back = bgs.find(b => !b.classList.contains('on')) || bgs[0];
-      back.style.backgroundImage = `url("${f.art.replace(/"/g, '%22')}")`; back.classList.toggle('soft', !f.real);
+      back.style.backgroundImage = `url("${f.art.replace(/"/g, '%22')}")`; $('#fart').innerHTML = artFor(f.title); back.classList.toggle('soft', !f.real);
       bgs.forEach(b => b.classList.toggle('on', b === back));
       $('#fin').innerHTML = `<div class="ftag">FEATURED</div><h1 class="ftitle">${esc(f.title)}</h1>
         <div class="fmeta">${f.tags.map((t, n) => n ? `<span>${esc(t)}</span>` : `<span class="tag">${esc(t)}</span>`).join('')}</div>
@@ -321,7 +323,7 @@ async function pageItem(id) {
     }).catch(() => { });
   };
   return `<div class="hero"><div class="bd ${m.backdrop ? 'clear' : ''}" style="background-image:url('${esc(m.backdrop || src)}')"></div><div class="in">
-    <div class="pic ${m.poster ? '' : 'w'}">${imgTag(m.poster || m.backdrop || src)}</div>
+    <div class="pic ${m.poster ? '' : 'w'}">${phArt(title, !!m.poster)}${imgTag(m.poster || m.backdrop || src)}</div>
     <div class="info"><h1>${esc(title)}</h1>
     <div class="chips">${m.kind === 'show' ? `<span class="chip">Season ${m.season}</span><span class="chip">Episode ${m.episode}</span>` : ''}${m.year ? `<span class="chip">${m.year}</span>` : ''}${m.duration ? `<span class="chip">${dur(m.duration)}</span>` : ''}${m.watched ? '<span class="chip">✓ Watched</span>' : ''}</div>
     <p class="overview">${esc(m.overview || '')}</p>
@@ -347,7 +349,7 @@ async function pageShow(name) {
     if ($('#a-fix')) $('#a-fix').onclick = () => fixMatch(first.id, 'show', name);
     $$('.chips.tabs .chip').forEach(c => c.onclick = () => { store.set('season:' + name, +c.dataset.s); $$('.chips.tabs .chip').forEach(x => x.classList.toggle('sel', x === c)); $('#eps').innerHTML = rows(+c.dataset.s); });
   };
-  return `<div class="hero"><div class="bd ${first.backdrop ? 'clear' : ''}" style="background-image:url('${esc(first.backdrop || first.poster || thumbOf(first))}')"></div><div class="in"><div class="pic">${imgTag(first.poster || thumbOf(first))}</div>
+  return `<div class="hero"><div class="bd ${first.backdrop ? 'clear' : ''}" style="background-image:url('${esc(first.backdrop || first.poster || thumbOf(first))}')"></div><div class="in"><div class="pic">${phArt(name, true)}${imgTag(first.poster || thumbOf(first))}</div>
     <div class="info"><h1>${esc(name)}</h1><div class="chips"><span class="chip">${seasons.length} season${seasons.length > 1 ? 's' : ''}</span><span class="chip">${eps.length} episodes</span>${left === 0 ? '<span class="chip">✓ All watched</span>' : `<span class="chip">${left} unwatched</span>`}</div>
     <p class="overview">${esc(first.overview || '')}</p>
     <div class="actions"><button id="a-play">${ic('play', 18)}&nbsp;${next.position > 10 ? 'Resume' : left === eps.length ? 'Play' : 'Play next'} S${next.season}E${next.episode}</button>${listBtn('show:' + name, 'ghost')}${me.admin ? '<button id="a-fix" class="ghost">Fix match…</button>' : ''}</div></div></div></div>
