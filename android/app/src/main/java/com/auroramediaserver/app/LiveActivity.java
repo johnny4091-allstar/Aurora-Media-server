@@ -193,7 +193,7 @@ public class LiveActivity extends Activity {
         b.setAllCaps(false);
         b.setTextColor(Color.WHITE);
         b.setTextSize(16);
-        b.setBackgroundResource(R.drawable.button);
+        b.setBackgroundResource(R.drawable.button_glass);
         b.setPadding(dp(18), dp(8), dp(18), dp(8));
         b.setFocusable(true);
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);

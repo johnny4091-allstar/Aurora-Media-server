@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Window background: near-black with a soft teal glow top left and a violet glow top right. -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item><shape><solid android:color="#07080C" /></shape></item>
+    <item>
+        <shape>
+            <gradient android:type="radial" android:centerX="0.05" android:centerY="0.0" android:gradientRadius="75%p"
+                android:startColor="#335EEAD4" android:endColor="#005EEAD4" />
+        </shape>
+    </item>
+    <item>
+        <shape>
+            <gradient android:type="radial" android:centerX="0.95" android:centerY="0.0" android:gradientRadius="75%p"
+                android:startColor="#388B7BFF" android:endColor="#008B7BFF" />
+        </shape>
+    </item>
+</layer-list>
