@@ -472,3 +472,34 @@ header{background:linear-gradient(#07080cd0,#07080c00)}
 .admhead .hubic{width:58px;height:58px;border-radius:18px}
 @media(max-width:900px){.hubhead{padding:24px 20px;border-radius:20px}.hubgrid{grid-template-columns:1fr 1fr}.hubtile{padding:16px}.hubtile small{display:none}.admhead .hubic{display:none}}
 @media(max-width:520px){.hubgrid{grid-template-columns:1fr}.hubtile small{display:-webkit-box}}
+
+/* ---------- Control room (admin overview) and admin panels: Aurora's own ---------- */
+.crhero{position:relative;display:flex;flex-wrap:wrap;gap:22px;align-items:flex-end;justify-content:space-between;padding:34px 36px;border-radius:26px;overflow:hidden;margin-bottom:18px;border:1px solid #ffffff17;background:radial-gradient(900px 340px at 0% 0%,#5eead424,transparent 60%),radial-gradient(700px 320px at 100% 100%,#8b7bff2b,transparent 60%),#0d0f16}
+.crkick{font-size:11.5px;letter-spacing:3px;text-transform:uppercase;color:var(--acc);font-weight:700}
+.crhero h1{margin:6px 0 10px;font:600 clamp(30px,4.4vw,52px)/1.05 var(--serif);letter-spacing:.5px}
+.crline{margin:0 0 14px;font-size:17px;color:#d8dbe8;display:flex;align-items:center;gap:10px}
+.crdot{width:11px;height:11px;border-radius:50%;background:var(--ok);box-shadow:0 0 14px var(--ok);flex:none}.crhero.warn .crdot{background:#ffc53d;box-shadow:0 0 14px #ffc53d}.crhero.bad .crdot{background:#ff5c6c;box-shadow:0 0 14px #ff5c6c}
+.crmeta{display:flex;gap:10px;flex-wrap:wrap;font-size:13.5px;color:var(--mut)}.crmeta>span{background:#ffffff0f;border-radius:20px;padding:5px 13px}.crmeta b{color:var(--fg)}
+.crmeta .tick{color:var(--ok);font-weight:700}.crmeta .tick.warn{color:#ffc53d}.crmeta a{color:var(--acc)}
+.cract{display:flex;gap:10px;flex-wrap:wrap}.cract button{display:inline-flex;align-items:center}
+.crtiles{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:18px}
+.crt{display:flex;flex-direction:column;gap:2px;padding:20px 22px;border-radius:20px;background:var(--panel);border:1px solid #ffffff14;transition:transform .15s,border-color .15s}
+.crt:hover{transform:translateY(-3px);border-color:#5eead455}.crt b{font:600 40px/1.1 var(--serif)}.crt span{color:var(--mut);font-size:13.5px}
+.crneed{margin-bottom:18px}.crneed h2{font-size:13px;letter-spacing:2px;text-transform:uppercase;color:var(--mut);margin:0 0 10px}
+.crn{display:flex;align-items:center;gap:14px;padding:13px 18px;border-radius:16px;background:#ffffff0a;margin-bottom:8px;border-left:4px solid #ffc53d}.crn.bad{border-left-color:#ff5c6c}.crn span{flex:1;line-height:1.4}.crn i{display:none}
+.crgrid{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:22px;align-items:start}
+.crcard{background:var(--panel);border:1px solid #ffffff14;border-radius:22px;padding:22px;position:sticky;top:18px}.crcard h2{font:600 20px var(--serif);margin:0 0 14px}
+.crway{display:flex;flex-direction:column;gap:6px;margin-bottom:16px;align-items:flex-start}.crway label{font-size:11.5px;letter-spacing:1.6px;text-transform:uppercase;color:var(--mut)}
+.crchip{display:inline-flex;align-items:center;gap:8px;background:#ffffff10!important;color:var(--fg);border:1px solid #ffffff1c;border-radius:12px;padding:7px 12px;font-weight:500;font-size:13.5px;overflow-wrap:anywhere;text-align:left}
+.crmain .sec:first-child{margin-top:0}.crmain .sec>h2{font:600 22px var(--serif)}
+/* timeline instead of icon circles */
+.crmain .ev{position:relative;padding:14px 20px 14px 52px;border-top:0}.crmain .ev>i{position:absolute;left:18px;top:50%;margin-top:-6px;width:12px;height:12px;background:#5eead4;box-shadow:0 0 0 4px #5eead41f;font-size:0}.crmain .ev>i svg{display:none}
+.crmain .ev::before{content:"";position:absolute;left:23px;top:0;bottom:0;width:2px;background:#ffffff14}.crmain .ev:first-child::before{top:50%}.crmain .ev:last-child::before{bottom:50%}.crmain .ev>i{z-index:1}
+.crmain .ev.alert>i{background:#ff5c6c;box-shadow:0 0 0 4px #ff5c6c26}
+/* shared admin panels: soft cards with a glowing top edge, stacked field labels */
+.admbody .panel{background:linear-gradient(180deg,#5eead40d,transparent 90px),var(--panel);border-radius:22px;border:1px solid #ffffff14;position:relative}
+.admbody .panel h2{font:600 20px var(--serif);letter-spacing:.2px}
+.admbody .frow>label:first-child{font-size:12px;letter-spacing:1.4px;text-transform:uppercase;color:var(--mut)}
+.admbody .hrow{border-top-color:#ffffff10}.admbody .note,.admbody .banner{border-radius:18px;border-left-width:4px}
+.admbody .seg{background:#ffffff0d;border:1px solid #ffffff14}.admbody .seg a.on{background:#fff;color:#0a0b10}
+@media(max-width:900px){.crtiles{grid-template-columns:repeat(2,1fr)}.crgrid{grid-template-columns:1fr}.crcard{position:static}.crhero{padding:24px 20px;border-radius:20px}}

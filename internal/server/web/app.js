@@ -17,6 +17,7 @@ const IC = {
   livetv: 'M21 6h-7.59l3.29-3.29L16 2l-4 4-4-4-.71.71L10.59 6H3a2 2 0 0 0-2 2v12c0 1.1.9 2 2 2h18c1.1 0 2-.9 2-2V8a2 2 0 0 0-2-2zm0 14H3V8h18v12zM9 10v8l7-4z',
   star: 'M12 17.27L18.18 21l-1.64-7.03L22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21z',
   chev: 'M10 6L8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z',
+  copy: 'M16 1H4c-1.1 0-2 .9-2 2v14h2V3h12V1zm3 4H8c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h11c1.1 0 2-.9 2-2V7c0-1.1-.9-2-2-2zm0 16H8V7h11v14z',
   power: 'M13 3h-2v10h2V3zm4.83 2.17l-1.42 1.42C17.99 7.86 19 9.81 19 12c0 3.87-3.13 7-7 7s-7-3.13-7-7c0-2.19 1.01-4.14 2.58-5.42L6.17 5.17C4.23 6.82 3 9.26 3 12c0 4.97 4.03 9 9 9s9-4.03 9-9c0-2.74-1.23-5.18-3.17-6.83z',
   dash: 'M3 13h8V3H3v10zm0 8h8v-6H3v6zm10 0h8V11h-8v10zm0-18v6h8V3h-8z',
   folder: 'M10 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2h-8l-2-2z',
@@ -977,7 +978,7 @@ async function pageAdmin(tab, nid) {
     ['subtitles', 'Subtitles', 'cc', 'How subtitles look when you watch in a web browser.'],
     ['profile', 'Profile', 'person', 'Your account and password.']]];
   const groups = !me.admin ? [mine] : [mine, ['Server', [
-    ['overview', 'Dashboard', 'dash', ''],
+    ['overview', 'Overview', 'dash', ''],
     ['general', 'General', 'gear', 'The server\'s name, posters and how often Aurora looks for new files.'],
     ['pass', 'Aurora Pass', 'key', 'Your key for live TV and recording, watching away from home and faster conversion.'],
     ['users', 'Users', 'users', 'Who can sign in. Each person gets their own watch history and My List.'],
@@ -986,18 +987,18 @@ async function pageAdmin(tab, nid) {
     ['network', 'Network', 'net', 'The addresses and ports people use to reach this server.'],
     ['transcoding', 'Transcoding', 'tune', 'How Aurora converts sound and video for devices that cannot play a file as it is.'],
     ['database', 'Database', 'db', 'Where Aurora keeps its records, and how big they are.'],
-    ['tasks', 'Scheduled tasks', 'clock', 'Jobs Aurora does by itself in the background. Choose how often, or at what time of day, each one runs, or start one now.'],
-    ['logs', 'Logs', 'logs', 'A running record of what the server is doing. Useful when something goes wrong.'],
-    ['backup', 'Backup & restore', 'backup', 'Save a copy of your users, watch history and settings, and bring it back later.'],
+    ['tasks', 'Automations', 'clock', 'Jobs Aurora does by itself in the background. Choose how often, or at what time of day, each one runs, or start one now.'],
+    ['logs', 'Server log', 'logs', 'A running record of what the server is doing. Useful when something goes wrong.'],
+    ['backup', 'Backups', 'backup', 'Save a copy of your users, watch history and settings, and bring it back later.'],
     ['updates', 'Updates', 'update', 'Keep Aurora up to date.'],
-    ['activity', 'Activity', 'info', 'Sign-ins, playback and other things that happened on this server.']]],
+    ['activity', 'History', 'info', 'Sign-ins, playback and other things that happened on this server.']]],
   ['Devices', [
     ['devices', 'Devices', 'devices', 'Browsers, phones and TVs that are signed in right now.'],
     ['remote', 'Phones & TVs', 'tv', 'How to watch on phones, tablets and TVs, at home and away.'],
     ['dlna', 'DLNA', 'castic', 'Let smart TVs, consoles and VLC find Aurora without the app.']]],
   ['Advanced', [
-    ['apikeys', 'API keys', 'key', 'Let scripts and other programs talk to Aurora.'],
-    ['metadata', 'Metadata manager', 'edit', 'Check and correct titles, posters and descriptions in one place.']]]];
+    ['apikeys', 'Access keys', 'key', 'Let scripts and other programs talk to Aurora.'],
+    ['metadata', 'Fix titles & artwork', 'edit', 'Check and correct titles, posters and descriptions in one place.']]]];
   const tabs = groups.flatMap(g => g[1]);
   if (!tab || !tabs.some(t => t[0] === tab)) return adminHub(groups);
   const cur = tabs.find(t => t[0] === tab);
@@ -1060,16 +1061,16 @@ async function pageAdmin(tab, nid) {
     const evRow = e => `<div class="ev ${e.level}"><i>${ic(evIcon[e.kind] || 'info', 20)}</i><div class="g"><b>${esc(e.text)}</b><span>${when(e.at)}${e.detail ? ' · ' + esc(e.detail) : ''}</span></div></div>`;
     const how = h => `<span class="how ${/^Convert/.test(h) ? 'conv' : ''}">→ ${esc(h)}</span>`;
     const live = x => `
-      <div class="sec"><h2><a href="#/admin/activity/alert">Alerts ${ic('chev', 18)}</a></h2>
-      ${x.alerts.length ? `<div class="panel flush">${x.alerts.map(evRow).join('')}</div>` : '<div class="panel quiet">No alerts. Failed sign-in attempts and problems show up here.</div>'}</div>
-      <div class="sec"><h2>Now Playing${x.nowPlaying.length ? ` <span class="count">${x.nowPlaying.length}</span>` : ''}</h2>
+      <div class="sec"><h2><a href="#/admin/activity/alert">Recent alerts ${ic('chev', 18)}</a></h2>
+      ${x.alerts.length ? `<div class="panel flush">${x.alerts.map(evRow).join('')}</div>` : '<div class="panel quiet">All clear. Failed sign-ins and problems will show up here.</div>'}</div>
+      <div class="sec"><h2>Watching now${x.nowPlaying.length ? ` <span class="count">${x.nowPlaying.length}</span>` : ''}</h2>
       ${x.nowPlaying.length ? `<div class="nplist">${x.nowPlaying.map(n => `<div class="np">
         <div class="nptop"><img src="${esc(n.poster || `/api/media/${n.mediaId}/thumb`)}" alt="" onerror="this.style.visibility='hidden'"><div class="g"><b>${esc(n.title)}</b>${n.sub ? `<span>${esc(n.sub)}</span>` : ''}<span>${clock(n.position)} / ${clock(n.duration)}${n.paused ? ' · Paused' : ''}</span></div></div>
         <div class="npbar"><i style="width:${n.duration ? Math.min(100, n.position / n.duration * 100) : 0}%"></i></div>
         <div class="npdev">${ic('tv', 26)}<div><b>${esc(n.app)}</b><span>${esc(n.device)}</span><span>${esc(n.ip)}</span></div></div>
         ${[['Stream', n.stream, n.streamHow], ['Video', n.video, n.videoHow], ['Audio', n.audio, n.audioHow]].filter(r => r[1] || r[2]).map(r => `<div class="nprow"><label>${r[0]}</label><div><span>${esc(r[1] || '')}</span>${r[2] ? how(r[2]) : ''}</div></div>`).join('')}
-        <div class="npuser">${esc(n.user)}</div></div>`).join('')}</div>` : '<div class="panel quiet">Nothing is playing right now.</div>'}</div>
-      <div class="sec"><h2><a href="#/admin/activity">Activity ${ic('chev', 18)}</a></h2>
+        <div class="npuser">${esc(n.user)}</div></div>`).join('')}</div>` : '<div class="panel quiet">Nobody is watching right now.</div>'}</div>
+      <div class="sec"><h2><a href="#/admin/activity">Recent events ${ic('chev', 18)}</a></h2>
       ${x.activity.length ? `<div class="panel flush">${x.activity.map(evRow).join('')}</div>` : '<div class="panel quiet">Nothing has happened yet.</div>'}</div>`;
     afterRender = () => {
       const t = setInterval(async () => {
@@ -1080,18 +1081,36 @@ async function pageAdmin(tab, nid) {
       api('/update/check').then(r => { const el = $('#dashup'); if (!el) return; el.innerHTML = r.available ? `<span class="tick warn">!</span> Version ${esc(r.tag)} is available. <a href="#/admin/updates"><u>Update</u></a>` : '<span class="tick">✓</span> Aurora Server is up to date'; }).catch(() => { const el = $('#dashup'); if (el) el.innerHTML = '<span class="mut">Could not check for updates right now.</span>'; });
       const rb = $('#dashrestart'); if (rb) rb.onclick = async () => { if (!confirm('Restart the Aurora server now? Anything playing stops for a few seconds.')) return; try { await api('/restart', 'POST'); toast('Restarting…'); setTimeout(() => location.reload(), 6000); } catch (e) { toast(e.message, { type: 'error' }); } };
     };
-    const ra = d.remote;
-    return head.replace(/<div class="admhead">.*$/s, '') + `<div class="dashtitle"><h1>${esc(d.name)}</h1>${d.canRestart ? `<button class="ib" id="dashrestart" title="Restart the server">${ic('power', 22)}</button>` : ''}</div>
-    ${notices.map(([st, t, to, btn]) => `<div class="notice ${st}">${ic('info', 20)}<span>${t}</span><a href="#/admin/${to}"><button class="ghost sm">${btn}</button></a></div>`).join('')}
-    <div class="panel srvcard">
-      <div>Version <b class="acc">${esc(d.version)}</b></div>
-      <div id="dashup"><span class="mut">Checking for updates…</span></div>
-      <div>Running on http port ${d.httpPort}${d.httpsPort ? `, and https port ${d.httpsPort}` : ''}</div>
-      <div>Home (Wi-Fi) access: ${d.lan.length ? d.lan.map(t => `<a class="acc" href="${esc(t)}">${esc(t)}</a>`).join(', ') : '<span class="err">no home-network address found</span>'}</div>
-      <div>Away-from-home access: ${!ra.enabled ? '<span class="mut">off</span>' : ra.state === 'ok' ? `<a class="acc" href="${esc(ra.url)}">${esc(ra.url)}</a>` : ra.state === 'error' ? '<span class="err">not working</span>' : '<span class="mut">setting up…</span>'}</div>
-      <a href="#/admin/remote"><button class="pillbtn">${ic('devices', 18)}&nbsp; Connection Help</button></a>
-    </div>
-    <div id="dashlive">${live(d)}</div>` + foot;
+    const ra = d.remote, ulist = await api('/users').catch(() => []);
+    const hr = new Date().getHours(), greet = hr < 5 ? 'Still up' : hr < 12 ? 'Good morning' : hr < 18 ? 'Good afternoon' : 'Good evening';
+    const bad = notices.length + d.alerts.length, state = notices.some(n => n[0] === 'bad') ? 'bad' : bad ? 'warn' : 'ok';
+    const line = state === 'ok' ? 'Everything is running smoothly.' : bad + (bad === 1 ? ' thing needs' : ' things need') + ' your attention.';
+    const tile = (n, l, to) => `<a class="crt" href="#/admin/${to}"><b>${n}</b><span>${l}</span></a>`;
+    const copyAddr = t => `<button class="crchip" data-copy="${esc(t)}" title="Copy this address">${esc(t.replace(/^https?:\/\//, ''))}${ic('copy', 14)}</button>`;
+    afterRender = ((prev) => () => {
+      prev();
+      $$('[data-copy]').forEach(b => b.onclick = async () => { try { await navigator.clipboard.writeText(b.dataset.copy); toast('Address copied'); } catch { toast(b.dataset.copy); } });
+      $$('[data-act]').forEach(b => b.onclick = async () => {
+        if (b.dataset.act === 'scan') { try { await Promise.all(ls.map(l => api(`/libraries/${l.id}/scan`, 'POST'))); toast(ls.length ? 'Looking for new files…' : 'Add a library first'); } catch (e) { toast(e.message, { type: 'error' }); } }
+      });
+    })(afterRender);
+    return head.replace(/<div class="admhead">.*$/s, '') + `<div class="crhero ${state}">
+      <div class="crtxt"><span class="crkick">Control room</span><h1>${esc(d.name)}</h1>
+        <p class="crline"><i class="crdot"></i>${greet}. ${line}</p>
+        <div class="crmeta"><span>Version <b>${esc(d.version)}</b></span><span id="dashup"><span class="mut">Checking for updates…</span></span></div></div>
+      <div class="cract">
+        <a href="#/admin/libraries"><button class="ghost">${ic('folder', 16)}&nbsp; Add a library</button></a>
+        <button class="ghost" data-act="scan">${ic('update', 16)}&nbsp; Look for new files</button>
+        ${d.canRestart ? `<button class="ghost" id="dashrestart" title="Restart the server">${ic('power', 16)}&nbsp; Restart</button>` : ''}
+      </div></div>
+    <div class="crtiles">${tile(d.nowPlaying.length, 'watching now', 'devices')}${tile(ls.length, ls.length === 1 ? 'library' : 'libraries', 'libraries')}${tile(ulist.length || 1, ulist.length === 1 ? 'person' : 'people', 'users')}${tile(d.alerts.length, 'alerts this fortnight', 'activity/alert')}</div>
+    ${notices.length ? `<div class="crneed"><h2>Needs attention</h2>${notices.map(([st, t, to, btn]) => `<div class="crn ${st}"><i></i><span>${t}</span><a href="#/admin/${to}"><button class="ghost sm">${btn}</button></a></div>`).join('')}</div>` : ''}
+    <div class="crgrid"><div class="crmain"><div id="dashlive">${live(d)}</div></div>
+      <aside class="crside"><div class="crcard"><h2>Ways to connect</h2>
+        <div class="crway"><label>At home, on Wi-Fi</label>${d.lan.length ? d.lan.map(copyAddr).join('') : '<span class="err">No home-network address found</span>'}</div>
+        <div class="crway"><label>Away from home</label>${!ra.enabled ? '<span class="mut">Switched off</span>' : ra.state === 'ok' ? copyAddr(ra.url) : ra.state === 'error' ? '<span class="err">Not working</span>' : '<span class="mut">Setting up…</span>'}</div>
+        <div class="crway"><label>Ports</label><span>Web ${d.httpPort}${d.httpsPort ? ' · Secure ' + d.httpsPort : ''}</span></div>
+        <a href="#/admin/remote"><button class="ghost sm">${ic('devices', 15)}&nbsp; Set up phones and TVs</button></a></div></aside></div>` + foot;
   }
 
   if (tab === 'activity') {
@@ -1100,7 +1119,7 @@ async function pageAdmin(tab, nid) {
     const when = t => new Date(t * 1000).toLocaleString([], { month: 'numeric', day: 'numeric', year: '2-digit', hour: 'numeric', minute: '2-digit' });
     const evIcon = { signin: 'users', signin_failed: 'lock', play: 'play', stop: 'pause', library: 'folder', update: 'update', server: 'gear' };
     afterRender = () => { };
-    return head + `<div class="seg"><a href="#/admin/activity" class="${only ? '' : 'on'}">Everything</a><a href="#/admin/activity/alert" class="${only ? 'on' : ''}">Alerts only</a></div>
+    return head + `<div class="seg"><a href="#/admin/activity" class="${only ? '' : 'on'}">All events</a><a href="#/admin/activity/alert" class="${only ? 'on' : ''}">Needs attention</a></div>
     ${list.length ? `<div class="panel flush">${list.map(e => `<div class="ev ${e.level}"><i>${ic(evIcon[e.kind] || 'info', 20)}</i><div class="g"><b>${esc(e.text)}</b><span>${when(e.at)}${e.detail ? ' · ' + esc(e.detail) : ''}</span></div></div>`).join('')}</div>` : `<div class="panel quiet">${only ? 'No alerts.' : 'Nothing has happened yet.'}</div>`}` + foot;
   }
 
@@ -1124,7 +1143,7 @@ async function pageAdmin(tab, nid) {
     };
     return head + `<div class="libs">${ls.map(l => `<div class="panel lib"><div class="libic">${ic(kindIcon[l.kind] || 'folder', 26)}</div><div class="g"><b>${esc(l.name)}</b> ${l.scanning ? pill('warn', 'Scanning…') : pill('ok', 'Up to date')}<div class="mut">${kindName[l.kind] || esc(l.kind)} · ${l.items ?? 0} ${l.kind === 'music' ? 'songs' : l.kind === 'show' ? 'episodes' : 'films'}</div><div class="lpaths">${(l.paths?.length ? l.paths : [l.path]).map(f => `<span class="lpath"><code>${esc(f)}</code>${(l.paths || []).length > 1 ? `<button class="ib" data-delpath="${l.id}" data-path="${esc(f)}" title="Take this folder out of the library" aria-label="Take folder ${esc(f)} out of the library">${ic('close', 16)}</button>` : ''}</span>`).join('')}</div></div>
       <div class="libact"><button class="ghost sm" data-addpath="${l.id}" data-name="${esc(l.name)}" title="Add another folder to this library, for example on a second drive">Add folder</button><button class="ghost sm" data-scan="${l.id}" title="Look for new, changed and deleted files now">Scan for new files</button>${l.kind === 'music' ? '' : `<button class="ghost sm" data-rematch="${l.id}" title="Look up every poster and description again. Matches you fixed by hand are kept.">Refresh posters</button>`}<button class="danger sm" data-dellib="${l.id}">Remove</button></div></div>`).join('') || '<div class="panel"><p class="mut">No libraries yet. Add your first one below.</p></div>'}</div>
-    <div class="panel"><h2>Add a library</h2><p class="mut">Pick a folder on this PC. Aurora scans it now, and again by itself: every hour unless you choose another schedule under <a class="acc" href="#/admin/tasks">Scheduled tasks</a>. You can add more folders to the library afterwards.</p>
+    <div class="panel"><h2>Add a library</h2><p class="mut">Pick a folder on this PC. Aurora scans it now, and again by itself: every hour unless you choose another schedule under <a class="acc" href="#/admin/tasks">Automations</a>. You can add more folders to the library afterwards.</p>
     <div class="frow"><label>What is in it?</label><select id="lk"><option value="movie">Movies</option><option value="show">TV shows</option><option value="music">Music</option></select></div>
     <div class="frow"><label>Folder</label><input id="lp" type="text" placeholder="D:\\Media\\Movies"><button class="ghost" id="browse">Browse…</button></div><div id="fsbox"></div>
     <div class="frow"><label>Name</label><input id="ln" type="text" placeholder="Movies"><span class="mut">Shown in the menu</span></div>
@@ -1214,14 +1233,14 @@ async function pageAdmin(tab, nid) {
     <div class="frow"><label>Status</label>${s.tmdbKey ? pill('ok', 'Working, with your own key') : s.tmdbBuiltin ? pill('ok', 'Working') : pill('warn', 'Off: no key')}</div>
     <div class="frow"><label>Your own TMDb key</label><input id="tm" type="text" value="${esc(s.tmdbKey)}" placeholder="${s.tmdbBuiltin ? 'Not needed. Leave empty.' : 'Paste a TMDb API key to turn posters on'}"></div></div>
     <div class="panel"><h2>Finding new files</h2>
-    <p class="mut">Aurora looks through your library folders by itself. Choose how often, or a time of day, under <a class="acc" href="#/admin/tasks">Scheduled tasks</a> → “Scan all libraries”.</p></div>
+    <p class="mut">Aurora looks through your library folders by itself. Choose how often, or a time of day, under <a class="acc" href="#/admin/tasks">Automations</a> → “Scan all libraries”.</p></div>
     <div class="savebar"><button id="save">Save</button><span id="sv"></span></div>` + foot;
   }
 
   if (tab === 'network') {
     const [s, d] = await Promise.all([api('/settings'), api('/dashboard')]);
     const ra = d.remote;
-    afterRender = () => { $('#save').onclick = async () => { try { await api('/settings', 'PUT', { ...s, httpsPort: +val('#hp') || 0, tlsCert: val('#tc'), tlsKey: val('#tk') }); flash($('#sv'), 'Saved. Restart the server (the power button on the Dashboard) to apply.'); } catch (e) { flash($('#sv'), e.message, 'err'); } }; };
+    afterRender = () => { $('#save').onclick = async () => { try { await api('/settings', 'PUT', { ...s, httpsPort: +val('#hp') || 0, tlsCert: val('#tc'), tlsKey: val('#tk') }); flash($('#sv'), 'Saved. Restart the server (the power button on the Overview page) to apply.'); } catch (e) { flash($('#sv'), e.message, 'err'); } }; };
     return head + `<div class="panel"><h2>Addresses</h2>
     <div class="frow"><label>At home (Wi-Fi)</label><div class="addr">${d.lan.map(t => `<code>${esc(t)}</code>`).join('') || '<span class="err">No home-network address found on this PC.</span>'}</div></div>
     <div class="frow"><label>Away from home</label>${!ra.enabled ? pill('off', 'Off') : ra.state === 'ok' ? pill('ok', 'Working') + `<code>${esc(ra.url)}</code>` : ra.state === 'error' ? pill('bad', 'Not working') : pill('warn', 'Setting up…')}<a href="#/admin/remote"><button class="ghost sm">${ra.enabled ? 'Details' : 'Turn on'}</button></a></div>
@@ -1247,7 +1266,7 @@ async function pageAdmin(tab, nid) {
     return head + `<div class="panel"><h2>Converter</h2>
     <p class="mut">When a device cannot play a file as it is, Aurora converts it while you watch. This needs a helper program called ffmpeg, which Aurora installs for you.</p>
     <div class="frow"><label>Converter</label>${s.ffmpegFound ? pill('ok', 'Installed') : dl ? pill('warn', 'Downloading…') : pill('bad', 'Missing')}<span class="mut">${s.ffmpegFound ? '' : dl ? 'Until it finishes, some films play without sound.' : 'Some films play without sound. Aurora retries the download by itself' + (s.ffmpegState ? ' (last attempt: ' + esc(s.ffmpegState) + ')' : '') + '.'}</span></div>
-    <div class="frow"><label>Converting right now</label><b>${busy}</b><span class="mut">${busy === 1 ? 'stream' : 'streams'}. See the <a class="acc" href="#/admin">Dashboard</a> for details.</span></div>
+    <div class="frow"><label>Converting right now</label><b>${busy}</b><span class="mut">${busy === 1 ? 'stream' : 'streams'}. See the <a class="acc" href="#/admin/overview">Overview</a> for details.</span></div>
     <div class="frow"><label>ffmpeg location</label><input id="ff" type="text" value="${esc(s.ffmpegPath)}" placeholder="Found automatically"></div></div>
     <div class="panel"><h2>Speed</h2>
     ${passLocked() ? `<div class="note warn">Converting with the graphics card is part of Aurora Pass, so Aurora is using the processor. <a class="acc" href="#/admin/pass">Enter your key</a></div>` : ''}
@@ -1481,7 +1500,7 @@ async function pageAdmin(tab, nid) {
     ${sw('dvall', dv.allUsers, 'Let everyone record, not only administrators')}
     <div class="frow"><label></label><button id="dvsave">Save</button><span id="dvmsg"></span></div>
     <p class="mut">A recording uses one connection to your provider or one tuner, the same as a person watching. Recordings are saved exactly as broadcast, about 1 to 4 GB per hour.</p></div>
-    <p class="mut">Channel lists and guides refresh by themselves twice a day (see <a class="acc" href="#/admin/tasks">Scheduled tasks</a>). Everyone who can sign in can watch these channels.</p>` + foot;
+    <p class="mut">Channel lists and guides refresh by themselves twice a day (see <a class="acc" href="#/admin/tasks">Automations</a>). Everyone who can sign in can watch these channels.</p>` + foot;
   }
 
   if (tab === 'updates') {
