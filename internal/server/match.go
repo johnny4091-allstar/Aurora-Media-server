@@ -52,7 +52,6 @@ func (s *Server) applyMatch(w http.ResponseWriter, r *http.Request) {
 	} else {
 		s.DB.Exec(`UPDATE media SET overview=?,poster=?,backdrop=?,manual=1 WHERE id=?`, b.Overview, b.Poster, b.Backdrop, id)
 	}
-	forgetLibrary()
 	writeJSON(w, 200, map[string]bool{"ok": true})
 }
 

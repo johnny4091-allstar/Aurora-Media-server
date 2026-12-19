@@ -1,4 +1,4 @@
-package server
+package requests
 
 import (
 	"context"
@@ -11,7 +11,6 @@ import (
 	"time"
 
 	"github.com/johnny4091-allstar/aurora-media-server/internal/arr"
-	"github.com/johnny4091-allstar/aurora-media-server/internal/config"
 )
 
 // Secrets (API keys, passwords, tokens) are never sent back to the browser: it gets a few
@@ -47,14 +46,14 @@ func secretURL(kind string) bool { return kind == "discord" || kind == "slack" }
 func (s *Server) getReqSettings(w http.ResponseWriter, r *http.Request) {
 	s.Cfg.Lock()
 	rq := s.Cfg.Requests
-	rq.Services = append([]config.Service(nil), rq.Services...)
-	rq.Notify = append([]config.Agent(nil), rq.Notify...)
+	rq.Services = append([]Service(nil), rq.Services...)
+	rq.Notify = append([]Agent(nil), rq.Notify...)
 	s.Cfg.Unlock()
 	for i := range rq.Services {
 		rq.Services[i].APIKey = mask(rq.Services[i].APIKey)
 	}
 	type agentOut struct {
-		config.Agent
+		Agent
 		Problem string `json:"problem"`
 	}
 	agents := []agentOut{}
@@ -69,7 +68,7 @@ func (s *Server) getReqSettings(w http.ResponseWriter, r *http.Request) {
 	agentState.Unlock()
 	rq.Notify = nil // sent masked, below
 	if rq.Services == nil {
-		rq.Services = []config.Service{}
+		rq.Services = []Service{}
 	}
 	if rq.HiddenRows == nil {
 		rq.HiddenRows = []string{}
@@ -80,7 +79,7 @@ func (s *Server) getReqSettings(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) putReqSettings(w http.ResponseWriter, r *http.Request) {
-	var b config.Requests
+	var b Settings
 	if !readJSON(r, &b) {
 		fail(w, 400, "bad request")
 		return
@@ -104,7 +103,7 @@ func (s *Server) putReqSettings(w http.ResponseWriter, r *http.Request) {
 	}
 	s.Cfg.Lock()
 	old := s.Cfg.Requests
-	byID := map[string]config.Service{}
+	byID := map[string]Service{}
 	for _, sv := range old.Services {
 		byID[sv.ID] = sv
 	}
@@ -128,7 +127,7 @@ func (s *Server) putReqSettings(w http.ResponseWriter, r *http.Request) {
 			defs[sv.Kind] = true
 		}
 	}
-	ag := map[string]config.Agent{}
+	ag := map[string]Agent{}
 	for _, a := range old.Notify {
 		ag[a.ID] = a
 	}
@@ -170,7 +169,7 @@ func (s *Server) putReqSettings(w http.ResponseWriter, r *http.Request) {
 // probeService checks a Radarr or Sonarr address and key, and lists its quality profiles,
 // folders and tags for the settings form.
 func (s *Server) probeService(w http.ResponseWriter, r *http.Request) {
-	var b config.Service
+	var b Service
 	if !readJSON(r, &b) {
 		fail(w, 400, "bad request")
 		return
@@ -210,7 +209,7 @@ func (s *Server) probeService(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 200, map[string]any{"app": st.AppName, "version": st.Version, "profiles": profiles, "folders": folders, "tags": tags})
 }
 
-func (s *Server) serviceByID(id string) *config.Service {
+func (s *Server) serviceByID(id string) *Service {
 	s.Cfg.Lock()
 	defer s.Cfg.Unlock()
 	for _, sv := range s.Cfg.Requests.Services {
@@ -245,7 +244,7 @@ func (s *Server) requestOptions(w http.ResponseWriter, r *http.Request) {
 	}
 	optCache.Unlock()
 	s.Cfg.Lock()
-	svcs := append([]config.Service(nil), s.Cfg.Requests.Services...)
+	svcs := append([]Service(nil), s.Cfg.Requests.Services...)
 	s.Cfg.Unlock()
 	type opt struct {
 		ID       string        `json:"id"`
@@ -288,7 +287,7 @@ func (s *Server) requestOptions(w http.ResponseWriter, r *http.Request) {
 
 // testAgent sends a test message through a notification channel as it stands in the form.
 func (s *Server) testAgent(w http.ResponseWriter, r *http.Request) {
-	var a config.Agent
+	var a Agent
 	if !readJSON(r, &a) {
 		fail(w, 400, "bad request")
 		return
@@ -329,6 +328,45 @@ func (s *Server) testAgent(w http.ResponseWriter, r *http.Request) {
 }
 
 // ---- what each person may do ----
+
+// listUsers lists Aurora's accounts with what each may do here and how much they have asked for.
+func (s *Server) listUsers(w http.ResponseWriter, r *http.Request) {
+	if r.URL.Query().Get("sync") == "1" {
+		if err := s.syncUsers(r.Context()); err != nil {
+			fail(w, 502, err.Error())
+			return
+		}
+	}
+	rows, err := s.DB.Query(`SELECT id,name,admin,perms,movie_quota,movie_days,tv_quota,tv_days,email FROM users ORDER BY name COLLATE NOCASE`)
+	if err != nil {
+		fail(w, 500, err.Error())
+		return
+	}
+	type row struct {
+		user
+		Perms      int    `json:"perms"` // -1 = the server's defaults
+		Effective  int    `json:"effective"`
+		MovieQuota int    `json:"movieQuota"`
+		MovieDays  int    `json:"movieDays"`
+		TVQuota    int    `json:"tvQuota"`
+		TVDays     int    `json:"tvDays"`
+		Email      string `json:"email"`
+		Movies     quota  `json:"movies"`
+		Seasons    quota  `json:"seasons"`
+	}
+	out := []row{}
+	for rows.Next() {
+		var u row
+		rows.Scan(&u.ID, &u.Name, &u.Admin, &u.Perms, &u.MovieQuota, &u.MovieDays, &u.TVQuota, &u.TVDays, &u.Email)
+		out = append(out, u)
+	}
+	rows.Close()
+	for i := range out {
+		out[i].Effective = s.perms(out[i].user)
+		out[i].Movies, out[i].Seasons = s.quotas(out[i].user)
+	}
+	writeJSON(w, 200, out)
+}
 
 func (s *Server) setAccess(w http.ResponseWriter, r *http.Request) {
 	var b struct {

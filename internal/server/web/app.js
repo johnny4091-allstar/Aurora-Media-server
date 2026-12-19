@@ -44,6 +44,9 @@ const store = { get: (k, d) => { try { return JSON.parse(localStorage.getItem('a
 const hue = s => { let h = 0; for (const c of String(s)) h = (h * 31 + c.charCodeAt(0)) % 360; return h; };
 const gradient = s => `linear-gradient(135deg,hsl(${hue(s)} 55% 38%),hsl(${(hue(s) + 50) % 360} 60% 22%))`;
 
+/* Aurora Requests, a separate server, can be shown inside Aurora: its screens (requests.js)
+   talk to it through /api/rq, and Aurora passes each call on for whoever is signed in. */
+const RQ_HOST = { base: '/rq', app: 'aurora', reload: () => boot(), settingsHref: t => (me && me.requestsUrl || '') + '/#/settings/' + t };
 let me = null, libs = [], status = {}, navId = 0, myList = new Set(), featTimer = 0, prefs = {}, liveInfo = { total: 0 };
 
 /* ---------- personal preferences (kept on the server, so they follow the user) ---------- */
@@ -92,6 +95,7 @@ setTimeout(hideSplash, 6000);
 async function boot() {
   status = await (await fetch('/api/status')).json();
   try { me = await api('/me'); } catch { me = null; }
+  RQ.me = me && me.requests ? await api('/rq/me').catch(() => null) : null; // what this person may do in Aurora Requests
   $('#bar').hidden = $('#side').hidden = !me;
   if (!me) $('#bell').hidden = true;
   document.body.classList.toggle('in', !!me);
@@ -962,7 +966,7 @@ async function liveRecPick(k) {
 
 /* ---------- admin ---------- */
 /* ---------- Settings front page: topics as tiles, with search ---------- */
-const GROUP_HUE = { 'My preferences': 170, Server: 255, Requests: 300, Devices: 205, Advanced: 35 };
+const GROUP_HUE = { 'My preferences': 170, Server: 255, Devices: 205, Advanced: 35 };
 const ADMIN_BLURB = { overview: 'How your server is doing right now: version, alerts, who is watching and what happened lately.' };
 function adminHub(groups) {
   document.title = 'Settings · Aurora';
@@ -1000,6 +1004,7 @@ async function pageAdmin(tab, nid) {
     ['users', 'Users', 'users', 'Who can sign in. Each person gets their own watch history and My List.'],
     ['libraries', 'Libraries', 'folder', 'The folders on this PC that Aurora shows as movies, TV shows and music.'],
     ['livetv', 'Live TV', 'livetv', 'Add your own channels: an M3U playlist, an Xtream account or an HDHomeRun tuner.'],
+    ['requestserver', 'Request server', 'inbox', 'Show Discover and Requests from Aurora Requests, a separate server, inside Aurora.'],
     ['network', 'Network', 'net', 'The addresses and ports people use to reach this server.'],
     ['transcoding', 'Transcoding', 'tune', 'How Aurora converts sound and video for devices that cannot play a file as it is.'],
     ['database', 'Database', 'db', 'Where Aurora keeps its records, and how big they are.'],
@@ -1008,11 +1013,6 @@ async function pageAdmin(tab, nid) {
     ['backup', 'Backups', 'backup', 'Save a copy of your users, watch history and settings, and bring it back later.'],
     ['updates', 'Updates', 'update', 'Keep Aurora up to date.'],
     ['activity', 'History', 'info', 'Sign-ins, playback and other things that happened on this server.']]],
-  ['Requests', [
-    ['requests', 'Requests', 'inbox', 'Let people ask for movies and series that are not on the server yet, and choose what Discover shows.'],
-    ['services', 'Radarr & Sonarr', 'dl', 'Optional. Send approved requests to Radarr (movies) and Sonarr (series) so they are fetched for you.'],
-    ['notify', 'Notifications', 'bell', 'Where news about requests and problems goes: email, Discord, Slack, Telegram and more.'],
-    ['access', 'Access & limits', 'shield', 'What each person may ask for, and how much. Administrators can always do everything.']]],
   ['Devices', [
     ['devices', 'Devices', 'devices', 'Browsers, phones and TVs that are signed in right now.'],
     ['remote', 'Phones & TVs', 'tv', 'How to watch on phones, tablets and TVs, at home and away.'],
@@ -1034,7 +1034,7 @@ async function pageAdmin(tab, nid) {
   const val = id => $(id).value, flash = (el, msg, cls = 'ok') => { el.className = cls; el.textContent = msg; };
   const sw = (id, on, label) => `<label class="swrow"><input type="checkbox" class="sw" id="${id}" ${on ? 'checked' : ''}><span>${label}</span></label>`;
   const kindName = { movie: 'Movies', show: 'TV shows', music: 'Music' }, kindIcon = { movie: 'film', show: 'tv', music: 'music' };
-  if (['requests', 'services', 'notify', 'access'].includes(tab)) return adminRequests(tab, head, foot, { sw, val, flash, ago, ini });
+  if (tab === 'requestserver') return requestServerPage(head, foot, { sw, val, flash });
 
   if (tab === 'pass') {
     const ps = await api('/pass');
@@ -1234,11 +1234,11 @@ async function pageAdmin(tab, nid) {
     afterRender = () => {
       $('#pwgo').onclick = async () => { if (val('#pw2') !== val('#pw3')) return flash($('#pwm'), 'The two new passwords do not match.', 'err'); try { await api('/me/password', 'POST', { old: val('#pw1'), new: val('#pw2') }); flash($('#pwm'), 'Password changed.'); ['pw1', 'pw2', 'pw3'].forEach(i => $('#' + i).value = ''); } catch (e) { flash($('#pwm'), e.message, 'err'); } };
       $('#out').onclick = async () => { await api('/logout', 'POST'); stopAll(); me = null; boot(); };
-      if ($('#pemgo')) $('#pemgo').onclick = async () => { try { await api('/me/email', 'PUT', { email: val('#pem') }); me.email = val('#pem').trim(); flash($('#pemm'), 'Saved.'); } catch (e) { flash($('#pemm'), e.message, 'err'); } };
+      if ($('#pemgo')) $('#pemgo').onclick = async () => { try { await api('/rq/me/email', 'PUT', { email: val('#pem') }); RQ.me.email = val('#pem').trim(); flash($('#pemm'), 'Saved.'); } catch (e) { flash($('#pemm'), e.message, 'err'); } };
     };
     return head + `<div class="panel flush"><div class="hrow"><span class="av">${esc(ini(me.name))}</span><div class="g"><b>${esc(me.name)}</b><span>${me.admin ? 'Administrator: can change settings and manage users' : 'Viewer: can watch and listen'}</span></div><button class="ghost sm" id="out">Sign out</button></div></div>
     ${reqOn() ? `<div class="panel"><h2>Email for news</h2><p class="mut">When this server sends email, you hear here about your requests and the problems you report.</p>
-    <div class="frow"><label>Email address</label><input id="pem" type="email" value="${esc(me.email || '')}" placeholder="you@example.com" autocomplete="email"><button id="pemgo">Save</button><span id="pemm"></span></div></div>` : ''}
+    <div class="frow"><label>Email address</label><input id="pem" type="email" value="${esc(RQ.me && RQ.me.email || '')}" placeholder="you@example.com" autocomplete="email"><button id="pemgo">Save</button><span id="pemm"></span></div></div>` : ''}
     <div class="panel"><h2>Change password</h2>
     <div class="frow"><label>Current password</label><input id="pw1" type="password" autocomplete="current-password"></div>
     <div class="frow"><label>New password</label><input id="pw2" type="password" placeholder="At least 6 characters" autocomplete="new-password"></div>
@@ -1587,6 +1587,47 @@ function fixMatch(id, kind, name) {
     } catch (e) { $('#mres').innerHTML = `<span class="err">${esc(e.message)}</span>`; }
   };
   $('#mgo').onclick = go; $('#mq').onkeydown = e => e.key === 'Enter' && go(); $('#mq').focus();
+}
+
+/* ---------- Settings → Request server ---------- */
+const RQ_DOWNLOAD = 'https://github.com/johnny4091-allstar/Aurora-Media-server/releases/latest';
+async function requestServerPage(head, foot, { sw, val, flash }) {
+  const c = await api('/requestserver');
+  let how = 'key';
+  const after = async msg => { if (msg) toast(msg); await boot(); location.hash = '/admin/requestserver'; };
+  afterRender = () => {
+    const form = () => {
+      $('#rshow').innerHTML = how === 'key'
+        ? `<div class="frow"><label>API key</label><input id="rk" type="text" placeholder="From Aurora Requests: Settings → General" autocomplete="off" spellcheck="false" style="font-family:ui-monospace,Consolas,monospace"></div>`
+        : `<div class="frow"><label>Username</label><input id="rn" type="text" placeholder="An administrator" autocomplete="off"></div><div class="frow"><label>Password</label><input id="rp" type="password" autocomplete="new-password"></div>`;
+      $$('[data-rhow]').forEach(a => a.classList.toggle('on', a.dataset.rhow === how));
+    };
+    $$('[data-rhow]').forEach(a => a.onclick = e => { e.preventDefault(); how = a.dataset.rhow; form(); });
+    form();
+    $('#rgo').onclick = async () => {
+      const body = { url: val('#ru') };
+      if (how === 'key') body.key = val('#rk'); else { body.name = val('#rn'); body.password = val('#rp'); }
+      flash($('#rm'), 'Connecting…', 'mut');
+      try { await api('/requestserver', 'PUT', body); after('Aurora Requests is connected'); } catch (e) { flash($('#rm'), e.message, 'err'); }
+    };
+    if ($('#ron')) $('#ron').onchange = async e => { try { await api('/requestserver', 'PUT', { on: e.target.checked }); after(e.target.checked ? 'Discover and Requests are shown in Aurora' : 'Hidden in Aurora'); } catch (x) { toast(x.message, { type: 'error' }); e.target.checked = !e.target.checked; } };
+    if ($('#roff')) $('#roff').onclick = async () => { if (!confirm('Disconnect Aurora Requests? Discover and Requests disappear from Aurora. Aurora Requests itself keeps running.')) return; await api('/requestserver', 'DELETE'); after('Disconnected'); };
+  };
+  const linked = !!(c.url && c.hasKey);
+  return head + `<div class="note ok"><b>Aurora Requests is a separate program.</b> People use it to find movies and series and ask for the ones that are not here yet, at its own address (port 2028).
+    Install it on this PC or another one, and connect it to this server. Once it is connected here too, Discover and Requests also show up inside Aurora, on every device. <a href="${RQ_DOWNLOAD}" target="_blank" rel="noopener">Download Aurora Requests</a></div>
+    ${linked ? `<div class="panel"><h2>Connected</h2>
+      <div class="frow"><label>Status</label>${c.problem ? `<span class="st bad">${ic('close', 14)}${esc(c.problem)}</span>` : `<span class="st ok">${ic('check', 14)}Working · version ${esc(c.version || '')}</span>`}</div>
+      <div class="frow"><label>Address</label><code>${esc(c.url)}</code><a href="${esc(c.url)}" target="_blank" rel="noopener"><button class="ghost sm">Open Aurora Requests</button></a></div>
+      <div class="frow"><label></label>${sw('ron', c.on, 'Show Discover and Requests in Aurora')}</div>
+      <div class="frow"><label></label><button class="danger sm" id="roff">Disconnect</button></div>
+      <p class="mut">Requests, Radarr and Sonarr, notifications and who may ask for what are set in Aurora Requests itself, under its Settings.</p></div>` : ''}
+    ${linked ? '<details class="panel recon"><summary>Connect again, or connect another one</summary>' : '<div class="panel"><h2>Connect Aurora Requests</h2>'}
+      <div class="frow"><label>Address</label><input id="ru" type="url" value="${esc(c.url || '')}" placeholder="http://192.168.1.20:2028"></div>
+      <div class="frow"><label>Sign in with</label><div class="seg rqhow"><a href="#" data-rhow="key">Its API key</a><a href="#" data-rhow="login">A username and password</a></div></div>
+      <div id="rshow"></div>
+      <div class="frow"><label></label><button id="rgo">Connect</button><span id="rm"></span></div>
+      <p class="mut">Aurora Requests signs people in with this server's accounts, so an Aurora administrator's name and password work there too.</p>${linked ? '</details>' : '</div>'}` + foot;
 }
 
 /* ---------- PWA ---------- */

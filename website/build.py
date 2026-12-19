@@ -218,13 +218,14 @@ features = """<section class="pagehero"><div class="glow"></div><div class="wrap
              "Search everything from one box",
              "Filter by unwatched, sort by date added or name"],
             frame("home.jpg", "Aurora home screen")),
-    e=split("Requests", "Ask for what is missing",
-            "Everyone on your server can browse what is new and popular, and ask for a movie or series that is not there yet. You approve it, and Aurora tells them when it is ready to watch.",
+    e=split("Aurora Requests", "Ask for what is missing",
+            "A separate server that works with Aurora. Everyone can browse what is new and popular and ask for a movie or series that is not there yet. You approve it, and they are told when it is ready to watch. Connect it to Aurora and it shows up inside the Aurora app too.",
             ["Discover: trending, popular and coming soon, by genre, studio or network",
              "Request whole series or single seasons, with limits per person",
              "Optional hand-off to Radarr and Sonarr, with download progress",
              "Report bad sound, video or subtitles, and reply in a thread",
-             "News in Aurora, by email, Discord, Slack, Telegram and more"],
+             "News by email, Discord, Slack, Telegram and more",
+             "Its own address and installer; people sign in with their Aurora accounts"],
             frame("requests.jpg", "Discover in Aurora, with posters marked as on the server or requested"), flip=True, anchor="requests"),
     b=split("Live TV " + PASS, "Watch live, guide included",
             "Bring your own channels and Aurora does the rest. Several people can watch the same channel without using a second connection.",
@@ -323,7 +324,7 @@ pricing = """<section class="pagehero"><div class="glow"></div><div class="wrap"
 """.format(band=BAND, wait=WAIT, rows=(
     grp("Your library") + row("Movies, TV shows and music", True) + row("Posters and descriptions", True) +
     row("Several folders per library", True) + row("Continue watching and Next up", True) +
-    row("Requests, with Radarr and Sonarr", True) + row("Problem reports", True) +
+    row("Aurora Requests, with Radarr and Sonarr", True) + row("Problem reports", True) +
     grp("Playback") + row("Play files untouched where the device can", True) + row("Automatic conversion", True) +
     row("Subtitles and sound track choice", True) + row("Faster conversion with your graphics card", False) +
     grp("Live TV") + row("Live channels (M3U, Xtream, HDHomeRun)", False) + row("Full grid guide", False) +
@@ -357,6 +358,12 @@ download = """<section class="pagehero"><div class="glow"></div><div class="wrap
     <div class="card"><h3>Press play</h3><p>Open Aurora on your phone, TV or another computer and sign in.</p></div>
   </div>
   <p class="fine">Windows may show a blue "Windows protected your PC" box the first time, because the installer is new. Choose "More info", then "Run anyway".<br>Prefer a single file without an installer? <a href="{dl}aurora-windows-amd64.exe">Download aurora.exe</a>. Older versions are on the <a href="{repo}/releases">releases page</a>.</p>
+</div></section>
+
+<section id="requests" style="padding-top:10px"><div class="wrap">
+  <div class="card reqdl"><div class="ico">{down}</div><div><span class="eyebrow">Optional</span><h3>Aurora Requests</h3>
+  <p>A separate server where the people who use your Aurora find new movies and series and ask for the ones you do not have yet. It runs on its own address (port 2028), on the same PC or another one, and people sign in with their Aurora accounts. Connect it to Aurora under Settings → Request server to show it inside Aurora too.</p>
+  <a class="btn sec" href="{dl}AuroraRequestsSetup.exe">{down} Download Aurora Requests</a> <small data-version>Latest version</small></div></div>
 </div></section>
 {band}
 """.format(win=I["win"], phone=I["phone"], globe=I["globe"], down=I["down"], dl=DL, repo=REPO, band=BAND)
@@ -435,7 +442,7 @@ privacy = """<section class="pagehero"><div class="wrap"><h1>Privacy</h1><p clas
 <li><b>Updates:</b> Aurora and the Android app ask this website which version they should have, sending only their version number and a random install number (made on your device, not linked to you or your Aurora Pass). We use it to roll updates out step by step and to count which versions are in use. The update itself is downloaded from GitHub.</li>
 <li><b>Posters and descriptions:</b> if you add a film database key, Aurora sends the titles in your library to TMDb to find matching artwork.</li>
 <li><b>Live TV:</b> Aurora connects to the channel and guide sources that you enter.</li>
-<li><b>Requests:</b> Discover asks TMDb for lists of films and series and for what people search for there. Approved requests go to the Radarr or Sonarr server you set up, and news goes to the notification services you choose (for example email, Discord or Telegram).</li>
+<li><b>Aurora Requests:</b> if you install it, it asks TMDb for lists of films and series and for what people search for there. Approved requests go to the Radarr or Sonarr server you set up, and news goes to the notification services you choose (for example email, Discord or Telegram).</li>
 <li><b>Chromecast:</b> casting loads Google's casting component in your browser.</li>
 </ul>
 <p>Each of those services receives your internet address, as any website does, and has its own privacy policy.</p>

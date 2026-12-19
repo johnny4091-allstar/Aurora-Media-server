@@ -1,7 +1,9 @@
 'use strict';
 /* ---------- Discover, requests and problems ----------
-   Browse TMDb for movies and series, ask for what is not on the server yet, follow those
-   requests, and report problems with what is. Uses the helpers in app.js. */
+   The screens of Aurora Requests. They run on Aurora Requests' own site, and inside Aurora
+   Media Server's app when an administrator connects the two. The page that loads this file
+   sets RQ_HOST first: base is where the request server's API is ("" on its own site, "/rq"
+   through Aurora), and it provides the same small helpers as Aurora's app.js. */
 Object.assign(IC, {
   explore: 'M12 10.9c-.61 0-1.1.49-1.1 1.1s.49 1.1 1.1 1.1c.61 0 1.1-.49 1.1-1.1s-.49-1.1-1.1-1.1zM12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm2.19 12.19L6 18l3.81-8.19L18 6l-3.81 8.19z',
   inbox: 'M19 3H4.99c-1.11 0-1.98.89-1.98 2L3 19c0 1.1.88 2 1.99 2H19c1.1 0 2-.9 2-2V5a2 2 0 0 0-2-2zm0 12h-4c0 1.66-1.35 3-3 3s-3-1.34-3-3H4.99V5H19v10z',
@@ -20,10 +22,20 @@ Object.assign(IC, {
 });
 
 const PM = { movie: 1, tv: 2, autoMovie: 4, autoTV: 8, issues: 16, viewAll: 32, manage: 64, advanced: 128 };
-const can = bit => !!me && !!(me.admin || (me.perms & bit));
-const reqOn = () => !!me && (me.admin || (!me.requestsOff && !!(me.perms & (PM.movie | PM.tv | PM.issues | PM.manage | PM.viewAll))));
+const rqApi = (path, method, body) => api(RQ_HOST.base + path, method, body);
+const can = bit => !!RQ.me && !!(RQ.me.admin || (RQ.me.perms & bit));
+const reqOn = () => !!RQ.me && (RQ.me.admin || (!RQ.me.requestsOff && !!(RQ.me.perms & (PM.movie | PM.tv | PM.issues | PM.manage | PM.viewAll))));
+const inAurora = () => RQ_HOST.app === 'aurora';
+/* Play: inside Aurora it plays right away; on the request site it opens Aurora. */
+function playButton(mediaId, show, cls = '') {
+  if (!mediaId && !show) return '';
+  const sz = cls ? 16 : 18;
+  if (inAurora()) return mediaId ? `<button class="${cls}" data-play="${mediaId}">${ic('play', sz)}Play</button>` : `<button class="${cls}" data-playshow="${esc(show)}">${ic('play', sz)}Play</button>`;
+  const a = RQ.me && RQ.me.auroraUrl; if (!a) return '';
+  return `<a href="${esc(a)}/#/${mediaId ? 'item/' + mediaId : 'show/' + enc(show)}" target="_blank" rel="noopener"><button class="${cls}">${ic('play', sz)}Play in Aurora</button></a>`;
+}
 const canReq = kind => can(kind === 'tv' ? PM.tv : PM.movie);
-const RQ = { count: {}, info: null, infoAt: 0, seen: new Set() };
+const RQ = { me: null, count: {}, info: null, infoAt: 0 };
 const since = t => {
   const d = Date.now() / 1000 - t;
   if (d < 60) return 'just now';
@@ -89,7 +101,7 @@ document.addEventListener('click', e => {
 }, true);
 
 async function rqInfo(fresh) {
-  if (!RQ.info || fresh || Date.now() - RQ.infoAt > 60000) { RQ.info = await api('/requests/quota'); RQ.infoAt = Date.now(); }
+  if (!RQ.info || fresh || Date.now() - RQ.infoAt > 60000) { RQ.info = await rqApi('/requests/quota'); RQ.infoAt = Date.now(); }
   return RQ.info;
 }
 
@@ -98,7 +110,7 @@ let rqTimer = 0;
 async function rqPoll() {
   clearTimeout(rqTimer);
   if (!me || !reqOn()) return;
-  try { RQ.count = await api('/requests/count'); paintBadges(); } catch { }
+  try { RQ.count = await rqApi('/requests/count'); paintBadges(); } catch { }
   rqTimer = setTimeout(rqPoll, 60000);
 }
 document.addEventListener('visibilitychange', () => { if (!document.hidden && me) rqPoll(); });
@@ -117,13 +129,13 @@ $('#bell').onclick = async e => {
   p.addEventListener('click', ev => ev.stopPropagation());
   setTimeout(() => document.addEventListener('click', () => p.remove(), { once: true }), 0);
   try {
-    const list = await api('/notices');
+    const list = await rqApi('/notices');
     $('.bplist', p).innerHTML = list.length ? list.map(n => `<a href="${esc(n.link || '#/requests')}" class="nt ${n.seen ? '' : 'new'}">${n.image ? `<img src="${esc(n.image)}" alt="" onerror="this.remove()">` : `<i>${ic(NICON[n.kind] || 'info', 20)}</i>`}<span><span>${esc(n.text)}</span><small>${since(n.at)}</small></span></a>`).join('')
       : `<div class="bpnone">${ic('bell', 30)}<span>Nothing new. News about your requests and problems shows up here.</span></div>`;
     if (list.length) $('.bphead', p).insertAdjacentHTML('beforeend', '<button class="ghost sm" id="bpclear">Clear all</button>');
     $$('.nt', p).forEach(a => a.onclick = () => p.remove());
-    if ($('#bpclear')) $('#bpclear').onclick = async () => { await api('/notices', 'DELETE'); p.remove(); };
-    if (list.some(n => !n.seen)) { await api('/notices/seen', 'POST'); RQ.count.notices = 0; paintBadges(); }
+    if ($('#bpclear')) $('#bpclear').onclick = async () => { await rqApi('/notices', 'DELETE'); p.remove(); };
+    if (list.some(n => !n.seen)) { await rqApi('/notices/seen', 'POST'); RQ.count.notices = 0; paintBadges(); }
   } catch (x) { $('.bplist', p).innerHTML = `<div class="bpnone">${esc(x.message)}</div>`; }
 };
 window.addEventListener('hashchange', () => $('#bellpanel')?.remove());
@@ -179,10 +191,10 @@ async function fillRow(k, src, nid) {
   const sec = $(`.drow[data-row="${k}"]`); if (!sec) return;
   try {
     let html = '';
-    if (src) html = (await api(src)).items.map(dCard).join('');
-    else if (k === 'requests') html = (await api('/requests?sort=new')).items.slice(0, 12).map(reqCard).join('');
-    else if (k === 'genres' || k === 'tvgenres') { const tv = k === 'tvgenres'; html = (await api('/discover/genres?kind=' + (tv ? 'tv' : 'movie'))).map(g => genreTile(g, tv ? 'tv' : 'movies')).join(''); }
-    else { const st = k === 'studios'; html = (await api('/discover/companies?kind=' + (st ? 'studio' : 'network'))).map(c => logoTile(c, st ? 'movies?studio=' : 'tv?network=')).join(''); }
+    if (src) html = (await rqApi(src)).items.map(dCard).join('');
+    else if (k === 'requests') html = (await rqApi('/requests?sort=new')).items.slice(0, 12).map(reqCard).join('');
+    else if (k === 'genres' || k === 'tvgenres') { const tv = k === 'tvgenres'; html = (await rqApi('/discover/genres?kind=' + (tv ? 'tv' : 'movie'))).map(g => genreTile(g, tv ? 'tv' : 'movies')).join(''); }
+    else { const st = k === 'studios'; html = (await rqApi('/discover/companies?kind=' + (st ? 'studio' : 'network'))).map(c => logoTile(c, st ? 'movies?studio=' : 'tv?network=')).join(''); }
     if (nid !== navId) return;
     if (!html) return sec.remove();
     $('.rowscroll', sec).innerHTML = html;
@@ -199,7 +211,7 @@ function gridLoader(url, nid, emptyMsg) {
   const more = async () => {
     if (busy || page >= pages || nid !== navId) return; busy = true;
     try {
-      const r = await api(url + (url.includes('?') ? '&' : '?') + 'page=' + (page + 1));
+      const r = await rqApi(url + (url.includes('?') ? '&' : '?') + 'page=' + (page + 1));
       if (nid !== navId) return;
       page = r.page || page + 1; pages = r.pages || 0;
       const fresh = r.items.filter(it => { const k = it.kind + it.id; if (seen.has(k)) return false; seen.add(k); return true; });
@@ -229,7 +241,7 @@ const SORTS = [['popular', 'Most popular'], ['rating', 'Best rated'], ['newest',
 async function pageBrowse(kind, qp, nid) {
   const tv = kind === 'tv', word = tv ? 'Series' : 'Movies';
   document.title = word + ' · Discover · Aurora';
-  const [genres, comps] = await Promise.all([api('/discover/genres?kind=' + kind).catch(() => []), (qp.get('studio') || qp.get('network')) ? api('/discover/companies?kind=' + (tv ? 'network' : 'studio')).catch(() => []) : []]);
+  const [genres, comps] = await Promise.all([rqApi('/discover/genres?kind=' + kind).catch(() => []), (qp.get('studio') || qp.get('network')) ? rqApi('/discover/companies?kind=' + (tv ? 'network' : 'studio')).catch(() => []) : []]);
   const sort = qp.get('sort') || 'popular', genre = qp.get('genre') || '', comp = qp.get(tv ? 'network' : 'studio') || '', year = qp.get('year') || '';
   const cname = (comps.find(c => String(c.id) === comp) || {}).name, gname = (genres.find(g => String(g.id) === genre) || {}).name;
   const q = new URLSearchParams({ kind, sort }); if (genre) q.set('genre', genre); if (comp) q.set(tv ? 'network' : 'studio', comp); if (/^\d{4}$/.test(year)) q.set('year', year);
@@ -257,7 +269,7 @@ async function pageFind(q, nid) {
 }
 async function pageWatchlist() {
   document.title = 'Watchlist · Aurora';
-  const r = await api('/watchlist');
+  const r = await rqApi('/watchlist');
   afterRender = wireFind;
   return dHead('/watchlist') + `<div class="toolbar"><h1>Your watchlist</h1><span class="mut">${r.items.length || ''}</span></div>` +
     (r.items.length ? `<div class="grid p dgrid">${r.items.map(dCard).join('')}</div>` : empty('bookmark', 'Your watchlist is empty.', '<p class="mut">Keep an eye on a movie or series: open it and choose Watchlist.</p>'));
@@ -268,7 +280,7 @@ function rqSearchRow(q, found) {
   setTimeout(async () => {
     const el = $('#' + id); if (!el) return;
     try {
-      const r = await api('/discover/search?q=' + enc(q));
+      const r = await rqApi('/discover/search?q=' + enc(q));
       const items = r.items.filter(i => i.kind !== 'person' && i.status !== 'available');
       el.innerHTML = items.length ? row(found ? 'Not on the server? Request it' : `Nothing on the server matches “${q}”. Request it?`, items.map(dCard).join(''), '#/discover/search/' + enc(q))
         : found ? '' : empty('search', `Nothing matches “${esc(q)}”.`);
@@ -279,31 +291,30 @@ function rqSearchRow(q, found) {
 
 /* ---------- a movie or series ---------- */
 async function pageTitle(kind, id) {
-  const d = await api(`/discover/${kind}/${id}`), x = d.extras || {}, tv = kind === 'tv';
+  const d = await rqApi(`/discover/${kind}/${id}`), x = d.extras || {}, tv = kind === 'tv';
   document.title = d.title + ' · Aurora';
   const open = tv ? (d.seasons || []).filter(s => !s.status || s.status === 'partial') : [];
   const askable = (tv ? open.length > 0 : !d.status) && (!x.blocked || can(PM.manage)) && canReq(kind);
-  const mine = (x.requests || []).filter(o => o.userId === me.id && ['pending', 'approved', 'processing', 'failed'].includes(o.status));
-  const play = tv ? (d.show ? `<button data-playshow="${esc(d.show)}">${ic('play', 18)}Play</button><a href="#/show/${enc(d.show)}"><button class="ghost">Episodes</button></a>` : '')
-    : (d.mediaId ? `<button data-play="${d.mediaId}">${ic('play', 18)}Play</button>` : '');
+  const mine = (x.requests || []).filter(o => o.userId === RQ.me.id && ['pending', 'approved', 'processing', 'failed'].includes(o.status));
+  const play = tv ? (d.show ? playButton(0, d.show) + (inAurora() ? `<a href="#/show/${enc(d.show)}"><button class="ghost">Episodes</button></a>` : '') : '') : playButton(d.mediaId);
   const meta = [d.cert, d.year, tv ? (d.runtime ? d.runtime + ' min' : '') : (d.runtime ? dur(d.runtime * 60) : ''), (d.genres || []).map(g => g.name).slice(0, 3).join(', ')].filter(Boolean);
   const facts = tv ? [['Status', d.release], ['First aired', longDate(d.date)], ['Next episode', d.next ? longDate(d.next.air_date) : ''], ['Network', (d.networks || []).map(n => n.name).join(', ')],
     ['Original language', langName(d.language)], ['Seasons', d.seasonCount ? `${d.seasonCount} (${d.episodeCount} episodes)` : ''], ['On your server', d.have ? `${d.have} episode${d.have === 1 ? '' : 's'}` : '']]
     : [['Status', d.release], ['Release date', longDate(d.date)], ['Runtime', d.runtime ? dur(d.runtime * 60) : ''], ['Original language', langName(d.language)],
       ['Studios', (d.studios || []).map(s => s.name).join(', ')], ['Budget', money(d.budget)], ['Box office', money(d.revenue)]];
   const crew = tv ? (d.createdBy || []).map(c => ({ id: c.id, title: c.name, role: 'Creator' })) : (d.crew || []).slice(0, 6);
-  const reqLine = (x.requests || []).filter(o => o.status !== 'available').slice(0, 3).map(o => `<div class="treq">${reqState(o)}<span>${o.userId === me.id ? 'You' : esc(o.user)} asked ${since(o.created)}${o.seasons.length ? ' · ' + seasonsText(o.seasons) : ''}</span></div>`).join('');
+  const reqLine = (x.requests || []).filter(o => o.status !== 'available').slice(0, 3).map(o => `<div class="treq">${reqState(o)}<span>${o.userId === RQ.me.id ? 'You' : esc(o.user)} asked ${since(o.created)}${o.seasons.length ? ' · ' + seasonsText(o.seasons) : ''}</span></div>`).join('');
   afterRender = () => {
     if ($('#t-req')) $('#t-req').onclick = () => openRequest(kind, id, d).catch(e => toast(e.message, { type: 'error' }));
     if ($('#t-trailer')) $('#t-trailer').onclick = () => { modal(`<div class="trailer"><iframe src="https://www.youtube-nocookie.com/embed/${esc(d.trailer)}?autoplay=1&rel=0" title="Trailer" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe></div><div class="frow" style="justify-content:flex-end;margin:12px 0 0"><button class="ghost" data-close>Close</button></div>`); $('.mbox').classList.add('wide'); };
     $('#t-watch').onclick = async () => {
       const on = !x.watchlist;
-      await api('/watchlist', on ? 'PUT' : 'DELETE', { kind, id, title: d.title, year: d.year, poster: (d.poster || '').replace('/w500/', '/w342/') });
+      await rqApi('/watchlist', on ? 'PUT' : 'DELETE', { kind, id, title: d.title, year: d.year, poster: (d.poster || '').replace('/w500/', '/w342/') });
       x.watchlist = on; $('#t-watch').classList.toggle('on', on); $('#t-watch').innerHTML = `${ic(on ? 'check' : 'bookmark', 18)}${on ? 'On your watchlist' : 'Watchlist'}`; toast(on ? 'Added to your watchlist' : 'Removed from your watchlist');
     };
     if ($('#t-report')) $('#t-report').onclick = () => openReport({ kind, tmdbId: id, d });
     if ($('#t-manage')) $('#t-manage').onclick = () => manageTitle(kind, id, d);
-    if ($('#t-cancel')) $('#t-cancel').onclick = async () => { if (!confirm('Cancel your request?')) return; await api('/requests/' + mine[0].id, 'DELETE'); toast('Request cancelled'); rqPoll(); route(); };
+    if ($('#t-cancel')) $('#t-cancel').onclick = async () => { if (!confirm('Cancel your request?')) return; await rqApi('/requests/' + mine[0].id, 'DELETE'); toast('Request cancelled'); rqPoll(); route(); };
     $$('.seasons [data-sn]').forEach(r => r.onclick = () => toggleSeason(r, id));
     $$('.seasons [data-sn]').forEach(r => r.onkeydown = e => { if (e.key === 'Enter') r.click(); });
   };
@@ -335,15 +346,15 @@ async function toggleSeason(r, id) {
   if (!open || box.dataset.done) return;
   box.innerHTML = '<div class="sk" style="height:60px;margin:10px 16px"></div>';
   try {
-    const eps = await api(`/discover/tv/${id}/season/${r.dataset.sn}`);
+    const eps = await rqApi(`/discover/tv/${id}/season/${r.dataset.sn}`);
     box.dataset.done = 1;
-    box.innerHTML = eps.length ? eps.map(e => `<div class="ep"><div class="still">${e.still ? `<img loading="lazy" src="${esc(e.still)}" alt="" onerror="this.remove()">` : ''}</div><div class="g"><b>${e.number}. ${esc(e.name)}</b><span class="mut">${[e.airDate ? longDate(e.airDate) : '', e.runtime ? e.runtime + ' min' : ''].filter(Boolean).join(' · ')}</span><p>${esc(e.overview || '')}</p></div>${e.mediaId ? `<button class="sm" data-play="${e.mediaId}">${ic('play', 16)}Play</button>` : ''}</div>`).join('')
+    box.innerHTML = eps.length ? eps.map(e => `<div class="ep"><div class="still">${e.still ? `<img loading="lazy" src="${esc(e.still)}" alt="" onerror="this.remove()">` : ''}</div><div class="g"><b>${e.number}. ${esc(e.name)}</b><span class="mut">${[e.airDate ? longDate(e.airDate) : '', e.runtime ? e.runtime + ' min' : ''].filter(Boolean).join(' · ')}</span><p>${esc(e.overview || '')}</p></div>${e.mediaId ? playButton(e.mediaId, '', 'sm') : ''}</div>`).join('')
       : '<p class="mut" style="padding:12px 18px">No episodes listed yet.</p>';
   } catch (e) { box.innerHTML = `<p class="err" style="padding:12px 18px">${esc(e.message)}</p>`; }
 }
 
 async function pagePerson(id) {
-  const p = await api('/discover/person/' + id);
+  const p = await rqApi('/discover/person/' + id);
   document.title = p.name + ' · Aurora';
   const bits = [p.department, p.birthday ? 'Born ' + longDate(p.birthday) + (p.place ? ' in ' + p.place : '') : '', p.deathday ? 'Died ' + longDate(p.deathday) : ''].filter(Boolean);
   afterRender = () => { if ($('#pbmore')) $('#pbmore').onclick = () => { $('.pbio').classList.add('all'); $('#pbmore').remove(); }; };
@@ -354,14 +365,14 @@ async function pagePerson(id) {
 }
 
 async function pageCollection(id) {
-  const c = await api('/discover/collection/' + id);
+  const c = await rqApi('/discover/collection/' + id);
   document.title = c.name + ' · Aurora';
   const missing = c.parts.filter(p => !p.status);
   afterRender = () => {
     if ($('#c-all')) $('#c-all').onclick = async () => {
       if (!confirm(`Request ${missing.length} movie${missing.length === 1 ? '' : 's'} from ${c.name}?`)) return;
       let ok = 0, last = '';
-      for (const p of missing) { try { await api('/requests', 'POST', { kind: 'movie', tmdbId: p.id }); ok++; } catch (e) { last = e.message; } }
+      for (const p of missing) { try { await rqApi('/requests', 'POST', { kind: 'movie', tmdbId: p.id }); ok++; } catch (e) { last = e.message; } }
       toast(ok ? `${ok} requested` + (last ? ` · ${last}` : '') : last, { type: ok ? '' : 'error' }); rqPoll(); route();
     };
   };
@@ -374,8 +385,8 @@ async function pageCollection(id) {
 /* ---------- asking ---------- */
 async function openRequest(kind, id, d) {
   const tv = kind === 'tv';
-  if (!d) d = await api(`/discover/${kind}/${id}`);
-  const [info, opts] = await Promise.all([rqInfo(true), can(PM.advanced) || can(PM.manage) ? api('/requests/options?kind=' + kind).catch(() => []) : []]);
+  if (!d) d = await rqApi(`/discover/${kind}/${id}`);
+  const [info, opts] = await Promise.all([rqInfo(true), can(PM.advanced) || can(PM.manage) ? rqApi('/requests/options?kind=' + kind).catch(() => []) : []]);
   const q = tv ? info.tv : info.movie, whole = tv && info.wholeSeries;
   const seasons = tv ? d.seasons || [] : [], openS = s => !s.status || s.status === 'partial';
   const avail = seasons.filter(openS);
@@ -418,7 +429,7 @@ async function openRequest(kind, id, d) {
     if (opts.length) { const o = opts.find(x => x.id === $('#rqsv').value); body.service = $('#rqsv').value; if ($('#rqpf').value && +$('#rqpf').value !== o.profile) body.profile = +$('#rqpf').value; if ($('#rqrt').value && $('#rqrt').value !== o.root) body.root = $('#rqrt').value; }
     $('#rqgo').disabled = true;
     try {
-      const r = await api('/requests', 'POST', body);
+      const r = await rqApi('/requests', 'POST', body);
       closeModal(); toast(r.status === 'pending' ? `${d.title} was requested` : `${d.title} was requested and approved`, { action: { label: 'See requests', fn: () => location.hash = '/requests' } });
       RQ.info = null; rqPoll(); if (location.hash.slice(1).startsWith('/discover') || location.hash.slice(1).startsWith(`/${kind}/`)) route();
     } catch (e) { $('#rqerr').textContent = e.message; $('#rqgo').disabled = false; }
@@ -434,24 +445,23 @@ function manageTitle(kind, id, d) {
     ${list.some(o => !['available', 'declined'].includes(o.status)) ? `<button class="ghost" id="m-ready">${ic('check', 18)}&nbsp;Mark all as ready</button>` : ''}<span class="sp"></span><button class="ghost" data-close>Close</button></div>`);
   wireReqButtons($('#mbody'), () => { closeModal(); route(); });
   $('#m-block').onclick = async () => {
-    await api('/blocklist', x.blocked ? 'DELETE' : 'PUT', { kind, id, title: d.title, year: d.year, poster: (d.poster || '').replace('/w500/', '/w342/') });
+    await rqApi('/blocklist', x.blocked ? 'DELETE' : 'PUT', { kind, id, title: d.title, year: d.year, poster: (d.poster || '').replace('/w500/', '/w342/') });
     toast(x.blocked ? 'Requests allowed again' : 'Nobody can request it now'); closeModal(); route();
   };
   if ($('#m-ready')) $('#m-ready').onclick = async () => {
-    for (const o of list.filter(o => !['available', 'declined'].includes(o.status))) await api(`/requests/${o.id}/available`, 'POST');
+    for (const o of list.filter(o => !['available', 'declined'].includes(o.status))) await rqApi(`/requests/${o.id}/available`, 'POST');
     toast('Marked as ready'); closeModal(); rqPoll(); route();
   };
 }
 
 /* buttons for one request; managers get more */
 function reqButtons(o, compact) {
-  const mgr = can(PM.manage), mine = o.userId === me.id, b = [];
+  const mgr = can(PM.manage), mine = o.userId === RQ.me.id, b = [];
   if (mgr && (o.status === 'pending' || o.status === 'declined')) b.push(`<button class="ok sm" data-ract="approve" data-rid="${o.id}">${ic('check', 16)}Approve</button>`);
   if (mgr && o.status === 'pending') b.push(`<button class="no sm" data-ract="decline" data-rid="${o.id}">${ic('close', 16)}Decline</button>`);
   if (mgr && o.status === 'failed') b.push(`<button class="sm" data-ract="retry" data-rid="${o.id}">${ic('refresh', 16)}Try again</button>`);
   if (!compact && o.status === 'available') {
-    if (o.mediaId) b.push(`<button class="sm" data-play="${o.mediaId}">${ic('play', 16)}Play</button>`);
-    else if (o.show) b.push(`<button class="sm" data-playshow="${esc(o.show)}">${ic('play', 16)}Play</button>`);
+    b.push(playButton(o.mediaId, o.show, 'sm'));
   }
   if (!mgr && mine && o.status === 'pending') b.push(`<button class="ghost sm" data-ract="cancel" data-rid="${o.id}">Cancel</button>`);
   if (mgr || (mine && ['declined', 'failed'].includes(o.status))) b.push(`<button class="ghost sm ib" data-rmore="${o.id}" aria-label="More">${ic('more', 18)}</button>`);
@@ -462,17 +472,17 @@ function wireReqButtons(root, after) {
     e.preventDefault(); const id = btn.dataset.rid, a = btn.dataset.ract;
     try {
       if (a === 'decline') return declineReq(id, after);
-      if (a === 'cancel') { if (!confirm('Cancel this request?')) return; await api('/requests/' + id, 'DELETE'); toast('Request cancelled'); }
-      else { btn.disabled = true; await api(`/requests/${id}/${a}`, 'POST'); toast({ approve: 'Approved', retry: 'Sending it again' }[a] || 'Done'); }
+      if (a === 'cancel') { if (!confirm('Cancel this request?')) return; await rqApi('/requests/' + id, 'DELETE'); toast('Request cancelled'); }
+      else { btn.disabled = true; await rqApi(`/requests/${id}/${a}`, 'POST'); toast({ approve: 'Approved', retry: 'Sending it again' }[a] || 'Done'); }
       rqPoll(); after();
     } catch (x) { toast(x.message, { type: 'error' }); btn.disabled = false; }
   });
   $$('[data-rmore]', root).forEach(btn => btn.onclick = e => {
     e.preventDefault(); e.stopPropagation(); const id = btn.dataset.rmore, mgr = can(PM.manage);
     popup(btn, [
-      ...(mgr ? [{ label: 'Mark as ready to watch', fn: () => api(`/requests/${id}/available`, 'POST').then(() => { toast('Marked as ready'); rqPoll(); after(); }) },
-      { label: 'Send to Radarr or Sonarr again', fn: () => api(`/requests/${id}/retry`, 'POST').then(() => { toast('Sending it again'); after(); }).catch(x => toast(x.message, { type: 'error' })) }] : []),
-      { label: 'Remove this request', fn: async () => { if (!confirm('Remove this request? This does not delete any files.')) return; await api('/requests/' + id, 'DELETE'); toast('Request removed'); rqPoll(); after(); } }], btn.parentElement);
+      ...(mgr ? [{ label: 'Mark as ready to watch', fn: () => rqApi(`/requests/${id}/available`, 'POST').then(() => { toast('Marked as ready'); rqPoll(); after(); }) },
+      { label: 'Send to Radarr or Sonarr again', fn: () => rqApi(`/requests/${id}/retry`, 'POST').then(() => { toast('Sending it again'); after(); }).catch(x => toast(x.message, { type: 'error' })) }] : []),
+      { label: 'Remove this request', fn: async () => { if (!confirm('Remove this request? This does not delete any files.')) return; await rqApi('/requests/' + id, 'DELETE'); toast('Request removed'); rqPoll(); after(); } }], btn.parentElement);
   });
 }
 function declineReq(id, after) {
@@ -480,7 +490,7 @@ function declineReq(id, after) {
     <textarea id="dr" rows="3" maxlength="500" placeholder="Reason (optional), for example: it is already on the server under another name"></textarea>
     <div class="frow" style="margin-top:12px"><button class="no" id="drgo">Decline</button><button class="ghost" data-close>Cancel</button><span id="drm" class="err"></span></div>`);
   $('#dr').focus();
-  $('#drgo').onclick = async () => { try { await api(`/requests/${id}/decline`, 'POST', { reason: $('#dr').value }); closeModal(); toast('Declined'); rqPoll(); after(); } catch (e) { $('#drm').textContent = e.message; } };
+  $('#drgo').onclick = async () => { try { await rqApi(`/requests/${id}/decline`, 'POST', { reason: $('#dr').value }); closeModal(); toast('Declined'); rqPoll(); after(); } catch (e) { $('#drm').textContent = e.message; } };
 }
 
 /* ---------- the Requests page ---------- */
@@ -491,7 +501,7 @@ async function pageRequests(filter, nid) {
   const sort = store.get('rqsort', 'new'), mine = store.get('rqmine', false), viewAll = can(PM.viewAll) || can(PM.manage);
   let page = 0;
   const url = p => `/requests?filter=${filter}&sort=${sort}&page=${p}${mine && viewAll ? '&mine=1' : ''}`;
-  const r = await api(url(0)), c = r.counts || {};
+  const r = await rqApi(url(0)), c = r.counts || {};
   const cnt = k => k === 'all' ? c.all : k === 'approved' ? (c.approved || 0) + (c.processing || 0) : k === 'downloading' ? null : c[k];
   afterRender = () => {
     $('#rqsort').onchange = e => { store.set('rqsort', e.target.value); route(); };
@@ -499,7 +509,7 @@ async function pageRequests(filter, nid) {
     const after = () => route();
     wireReqButtons($('#rqlist'), after);
     if ($('#rqmore')) $('#rqmore').onclick = async () => {
-      const n = await api(url(++page)); if (nid !== navId) return;
+      const n = await rqApi(url(++page)); if (nid !== navId) return;
       const box = document.createElement('div'); box.innerHTML = n.items.map(rqRow).join(''); wireReqButtons(box, after);
       $('#rqlist').append(...box.children); $('#rqmore').hidden = !n.more;
     };
@@ -518,7 +528,7 @@ function rqRow(o) {
     <a class="pp" href="${href}" tabindex="-1">${phArt(o.title, true)}${imgTag(o.poster)}</a>
     <div class="ti"><a href="${href}"><b>${esc(o.title)}</b></a><span>${[o.year, o.kind === 'tv' ? 'Series' : 'Movie'].filter(Boolean).join(' · ')}</span>${o.seasons.length ? `<div class="chips"><span class="chip">${seasonsText(o.seasons)}</span></div>` : ''}</div>
     <div class="who">${reqState(o)}${d ? `<div class="dlbar"><i style="width:${d.pct}%"></i></div><span class="mut">${leftTime(d.left) || esc(d.state || '')}</span>` : ''}
-      <span class="u"><span class="av" style="background:${gradient(o.user)}">${esc(initials(o.user))}</span>${o.userId === me.id ? 'You asked' : 'Requested by ' + esc(o.user)} · ${since(o.created)}</span>
+      <span class="u"><span class="av" style="background:${gradient(o.user)}">${esc(initials(o.user))}</span>${o.userId === RQ.me.id ? 'You asked' : 'Requested by ' + esc(o.user)} · ${since(o.created)}</span>
       ${by && o.by ? `<span class="mut">${by}${esc(o.by)}</span>` : ''}${o.note ? `<span class="mut note2">${esc(o.note)}</span>` : ''}${o.status === 'available' && o.ready ? `<span class="mut">Ready since ${since(o.ready)}</span>` : ''}${o.status === 'approved' && !d && !o.service && can(PM.manage) ? '<span class="mut">Waiting for the file. Add it to a library and Aurora marks it ready.</span>' : ''}</div>
     ${reqButtons(o)}</div>`;
 }
@@ -526,59 +536,76 @@ function rqRow(o) {
 /* ---------- problems ---------- */
 const ITYPE = { video: 'Video', audio: 'Sound', subtitles: 'Subtitles', other: 'Something else' };
 const where = i => i.season ? (i.episode ? `Season ${i.season} · Episode ${i.episode}` : `Season ${i.season}`) : i.kind === 'tv' ? 'Whole series' : 'Movie';
-const issueLink = i => i.kind === 'movie' && i.mediaId ? `#/item/${i.mediaId}` : i.show ? `#/show/${enc(i.show)}` : i.tmdbId ? `#/${i.kind}/${i.tmdbId}` : '';
+const issueLink = i => {
+  const lib = i.mediaId ? 'item/' + i.mediaId : i.show ? 'show/' + enc(i.show) : '';
+  if (lib && inAurora()) return '#/' + lib;
+  if (lib && RQ.me && RQ.me.auroraUrl) return RQ.me.auroraUrl + '/#/' + lib;
+  return i.tmdbId ? `#/${i.kind}/${i.tmdbId}` : '';
+};
 async function pageIssues(status, nid) {
   document.title = 'Problems · Aurora';
   if (!['open', 'resolved', 'all'].includes(status)) status = 'open';
   let page = 0;
-  const r = await api(`/issues?status=${status}`), c = r.counts || {};
+  const r = await rqApi(`/issues?status=${status}`), c = r.counts || {};
   const row1 = i => `<a class="rqrow irow" href="#/issues/${i.id}"><div class="bdart">${i.backdrop ? `<img loading="lazy" src="${esc(i.backdrop)}" alt="" onerror="this.remove()">` : artFor(i.title)}</div><span class="pp">${phArt(i.title, true)}${imgTag(i.poster)}</span>
     <div class="ti"><b>${esc(i.title)}</b><span>${where(i)}</span><div class="chips"><span class="chip">${ITYPE[i.type] || 'Problem'}</span></div></div>
-    <div class="who">${i.status === 'open' ? stPill('req', 'flag', 'Open') : stPill('ok', 'check', 'Fixed')}<span class="u"><span class="av" style="background:${gradient(i.user)}">${esc(initials(i.user))}</span>${i.userId === me.id ? 'You reported it' : 'Reported by ' + esc(i.user)} · ${since(i.created)}</span>
+    <div class="who">${i.status === 'open' ? stPill('req', 'flag', 'Open') : stPill('ok', 'check', 'Fixed')}<span class="u"><span class="av" style="background:${gradient(i.user)}">${esc(initials(i.user))}</span>${i.userId === RQ.me.id ? 'You reported it' : 'Reported by ' + esc(i.user)} · ${since(i.created)}</span>
     <span class="mut ione">“${esc(i.text.slice(0, 140))}”</span></div><div class="act">${i.comments > 1 ? `<span class="mut" title="Replies">${ic('chat', 16)} ${i.comments - 1}</span>` : ''}</div></a>`;
   afterRender = () => {
-    if ($('#ismore')) $('#ismore').onclick = async () => { const n = await api(`/issues?status=${status}&page=${++page}`); if (nid !== navId) return; $('#islist').insertAdjacentHTML('beforeend', n.items.map(row1).join('')); $('#ismore').hidden = !n.more; };
+    if ($('#ismore')) $('#ismore').onclick = async () => { const n = await rqApi(`/issues?status=${status}&page=${++page}`); if (nid !== navId) return; $('#islist').insertAdjacentHTML('beforeend', n.items.map(row1).join('')); $('#ismore').hidden = !n.more; };
   };
   return reqHead('issues') + `<div class="rqfilters">${[['open', 'Open'], ['resolved', 'Fixed'], ['all', 'All']].map(([k, t]) => `<a href="#/issues/${k}" class="${k === status ? 'on' : ''}">${t}${c[k === 'all' ? 'all' : k] ? ` <em>${c[k === 'all' ? 'all' : k]}</em>` : ''}</a>`).join('')}</div>
     ${r.items.length ? `<div class="rqlist" id="islist">${r.items.map(row1).join('')}</div>${r.more ? '<div class="dmore"><button class="ghost" id="ismore">Show more</button></div>' : ''}`
       : empty('flag', status === 'open' ? 'No open problems.' : 'Nothing here.', can(PM.issues) ? '<p class="mut">Something wrong with a movie or episode? Open it and choose Report a problem.</p>' : '')}`;
 }
 async function pageIssue(id) {
-  const i = await api('/issues/' + id), mgr = can(PM.manage), mine = i.userId === me.id;
+  const i = await rqApi('/issues/' + id), mgr = can(PM.manage), mine = i.userId === RQ.me.id;
   document.title = 'Problem: ' + i.title + ' · Aurora';
   const link = issueLink(i);
   afterRender = () => {
-    $('#icgo').onclick = async () => { const t = $('#ict').value.trim(); if (!t) return; $('#icgo').disabled = true; try { await api(`/issues/${id}/comments`, 'POST', { text: t }); route(); } catch (e) { toast(e.message, { type: 'error' }); $('#icgo').disabled = false; } };
+    $('#icgo').onclick = async () => { const t = $('#ict').value.trim(); if (!t) return; $('#icgo').disabled = true; try { await rqApi(`/issues/${id}/comments`, 'POST', { text: t }); route(); } catch (e) { toast(e.message, { type: 'error' }); $('#icgo').disabled = false; } };
     $('#ict').onkeydown = e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) $('#icgo').click(); };
-    if ($('#istate')) $('#istate').onclick = async () => { await api('/issues/' + id, 'PUT', { status: i.status === 'open' ? 'resolved' : 'open' }); toast(i.status === 'open' ? 'Marked as fixed' : 'Reopened'); rqPoll(); route(); };
-    if ($('#idel')) $('#idel').onclick = async () => { if (!confirm('Remove this problem and its replies?')) return; await api('/issues/' + id, 'DELETE'); rqPoll(); location.hash = '/issues'; };
+    if ($('#istate')) $('#istate').onclick = async () => { await rqApi('/issues/' + id, 'PUT', { status: i.status === 'open' ? 'resolved' : 'open' }); toast(i.status === 'open' ? 'Marked as fixed' : 'Reopened'); rqPoll(); route(); };
+    if ($('#idel')) $('#idel').onclick = async () => { if (!confirm('Remove this problem and its replies?')) return; await rqApi('/issues/' + id, 'DELETE'); rqPoll(); location.hash = '/issues'; };
   };
   return `<div class="ihead"><div class="bdart">${i.backdrop ? `<img src="${esc(i.backdrop)}" alt="" onerror="this.remove()">` : artFor(i.title)}</div><div class="in">
     <div class="pp">${phArt(i.title, true)}${imgTag(i.poster)}</div><div class="g"><a class="admback" href="#/issues">${ic('left', 18)}<span>Problems</span></a>
     <h1>${esc(i.title)}</h1><p class="meta">${[where(i), ITYPE[i.type] || 'Problem'].join(' · ')}</p>
-    <div class="acts">${i.status === 'open' ? stPill('req', 'flag', 'Open') : stPill('ok', 'check', 'Fixed')}${link ? `<a href="${link}"><button class="ghost sm">${ic('play', 16)}&nbsp;Open it</button></a>` : ''}
+    <div class="acts">${i.status === 'open' ? stPill('req', 'flag', 'Open') : stPill('ok', 'check', 'Fixed')}${link ? `<a href="${esc(link)}" ${link.startsWith('#') ? '' : 'target="_blank" rel="noopener"'}><button class="ghost sm">${ic('play', 16)}&nbsp;Open it</button></a>` : ''}
     ${mgr || mine ? `<button class="sm ${i.status === 'open' ? 'ok' : 'ghost'}" id="istate">${i.status === 'open' ? ic('check', 16) + '&nbsp;Mark as fixed' : 'Reopen'}</button><button class="ghost sm" id="idel">Remove</button>` : ''}</div></div></div></div>
     <div class="thread">${i.thread.map(c => /^\((marked fixed|reopened)\)$/.test(c.text) ? `<div class="tsys">${esc(c.user)} ${esc(c.text.slice(1, -1))} · ${since(c.at)}</div>`
-      : `<div class="msg ${c.userId === me.id ? 'me' : ''}"><span class="av" style="background:${gradient(c.user)}">${esc(initials(c.user))}</span><div><b>${esc(c.user)} <small>${since(c.at)}</small></b><p>${esc(c.text).replace(/\n/g, '<br>')}</p></div></div>`).join('')}</div>
+      : `<div class="msg ${c.userId === RQ.me.id ? 'me' : ''}"><span class="av" style="background:${gradient(c.user)}">${esc(initials(c.user))}</span><div><b>${esc(c.user)} <small>${since(c.at)}</small></b><p>${esc(c.text).replace(/\n/g, '<br>')}</p></div></div>`).join('')}</div>
     <div class="reply"><textarea id="ict" rows="3" maxlength="4000" placeholder="Write a reply"></textarea><button id="icgo">${ic('send', 18)}&nbsp;Send</button></div>`;
 }
+/* Report a problem. From Aurora's own pages it starts from a library item (o.mediaId) or a
+   show (o.show with its episodes); from a title page it starts from TMDb (o.kind, o.tmdbId, o.d). */
 async function openReport(o) {
-  let eps = o.eps || null, mediaId = o.mediaId || 0, title = '';
-  if (o.d) { title = o.d.title; if (o.kind === 'movie') mediaId = o.d.mediaId || 0; else if (o.d.show) eps = await api(`/media?show=${enc(o.d.show)}&sort=episode&limit=2000`).catch(() => null); }
-  if (o.show) title = o.show;
-  if (mediaId && !title) { try { const m = await api('/media/' + mediaId); title = m.kind === 'show' ? `${m.show} · S${m.season} E${m.episode}` : m.title; } catch { } }
+  let kind = o.kind, tmdbId = o.tmdbId || 0, title = o.d ? o.d.title : o.show || '', season = 0, episode = 0, eps = null, seasons = null;
+  if (o.mediaId) {
+    const m = await api('/media/' + o.mediaId); // Aurora's own library
+    kind = m.kind === 'show' ? 'tv' : 'movie'; tmdbId = m.tmdbId || 0; season = m.season || 0; episode = m.episode || 0;
+    title = m.kind === 'show' ? `${m.show} · S${m.season} E${m.episode}` : m.title;
+  } else if (o.eps && o.eps.length) { kind = 'tv'; eps = o.eps; tmdbId = (o.eps.find(e => e.tmdbId) || {}).tmdbId || 0; }
+  else if (o.d && kind === 'tv') seasons = (o.d.seasons || []).filter(x => x.have > 0);
+  if (!tmdbId) return toast('This title is not matched with TMDb yet, so a problem cannot be reported for it. An administrator can fix the match first.', { type: 'error', ms: 7000 });
   modal(`<h2 style="margin-top:0">Report a problem</h2><p class="mut">${esc(title)}</p>
     <div class="itypes" role="radiogroup" aria-label="What is wrong">${Object.entries(ITYPE).map(([k, t], n) => `<button type="button" class="ity ${n ? '' : 'on'}" data-ity="${k}" role="radio" aria-checked="${!n}">${t}</button>`).join('')}</div>
-    ${eps && eps.length ? `<div class="frow"><label>Which episode</label><select id="iep"><option value="">The whole series</option>${eps.map(e => `<option value="${e.id}">S${e.season} · E${e.episode}${e.title ? ' — ' + esc(e.title) : ''}</option>`).join('')}</select></div>` : ''}
+    ${eps ? `<div class="frow"><label>Which episode</label><select id="iep"><option value="">The whole series</option>${eps.map(e => `<option value="${e.season}:${e.episode}">S${e.season} · E${e.episode}${e.title ? ' — ' + esc(e.title) : ''}</option>`).join('')}</select></div>` : ''}
+    ${seasons && seasons.length ? `<div class="frow"><label>Which season</label><select id="isn"><option value="0">The whole series</option>${seasons.map(x => `<option value="${x.number}">${esc(x.name || 'Season ' + x.number)}</option>`).join('')}</select>
+      <select id="ien" aria-label="Which episode" hidden></select></div>` : ''}
     <textarea id="itx" rows="4" maxlength="4000" placeholder="What happens? For example: from 12:30 the sound is a second behind the picture."></textarea>
     <div class="frow" style="margin-top:12px"><button id="igo">${ic('flag', 18)}&nbsp;Send</button><button class="ghost" data-close>Cancel</button><span id="ierr" class="err"></span></div>`);
   $('#itx').focus();
   $$('.ity').forEach(b => b.onclick = () => $$('.ity').forEach(x => { x.classList.toggle('on', x === b); x.setAttribute('aria-checked', x === b); }));
+  if ($('#isn')) $('#isn').onchange = () => {
+    const x = seasons.find(v => v.number === +$('#isn').value), e = $('#ien');
+    e.hidden = !x; if (x) e.innerHTML = '<option value="0">The whole season</option>' + Array.from({ length: x.episodes }, (_, i) => `<option value="${i + 1}">Episode ${i + 1}</option>`).join('');
+  };
   $('#igo').onclick = async () => {
-    const body = { type: $('.ity.on').dataset.ity, text: $('#itx').value };
-    if (eps && eps.length) { const v = $('#iep').value; if (v) body.mediaId = +v; else { body.mediaId = eps[0].id; body.scope = 'series'; } }
-    else if (mediaId) body.mediaId = mediaId; else { body.kind = o.kind; body.tmdbId = o.tmdbId; }
-    try { const r = await api('/issues', 'POST', body); closeModal(); toast('Thanks. The people who run the server have been told.', { action: { label: 'See it', fn: () => location.hash = '/issues/' + r.id } }); rqPoll(); }
+    const body = { kind, tmdbId, season, episode, type: $('.ity.on').dataset.ity, text: $('#itx').value };
+    if (eps) { const v = $('#iep').value; [body.season, body.episode] = v ? v.split(':').map(Number) : [0, 0]; }
+    if ($('#isn')) { body.season = +$('#isn').value; body.episode = body.season ? +$('#ien').value : 0; }
+    try { const r = await rqApi('/issues', 'POST', body); closeModal(); toast('Thanks. The people who run the server have been told.', { action: { label: 'See it', fn: () => location.hash = '/issues/' + r.id } }); rqPoll(); }
     catch (e) { $('#ierr').textContent = e.message; }
   };
 }
@@ -606,27 +633,27 @@ const AFIELDS = {
 };
 async function adminRequests(tab, head, foot, h) {
   const { sw, val, flash } = h;
-  const data = await api('/requests/settings'), S = data.settings;
+  const data = await rqApi('/requests/settings'), S = data.settings;
   const save = async (patch, msg) => {
     const body = Object.assign({}, S, { notify: data.notify.map(({ problem, ...a }) => a) }, patch);
-    const r = await api('/requests/settings', 'PUT', body); Object.assign(data, r); Object.assign(S, r.settings);
-    me = await api('/me'); RQ.info = null; if (msg) toast(msg); return r;
+    const r = await rqApi('/requests/settings', 'PUT', body); Object.assign(data, r); Object.assign(S, r.settings);
+    RQ.me = await rqApi('/me'); RQ.info = null; if (msg) toast(msg); return r;
   };
 
   if (tab === 'requests') {
     const rows = ROWS.map(r => [r[0], r[1]]), hid = new Set(S.hiddenRows || []);
-    const block = await api('/blocklist').catch(() => []);
+    const block = await rqApi('/blocklist').catch(() => []);
     afterRender = () => {
       $('#rsgo').onclick = async () => {
         try {
           await save({ off: !$('#r-on').checked, hideAvailable: $('#r-hide').checked, wholeSeries: $('#r-whole').checked, region: val('#r-region'), language: val('#r-lang'), appUrl: val('#r-url'),
             hiddenRows: $$('[data-drow]').filter(c => !c.checked).map(c => c.dataset.drow) }, 'Saved');
-          boot();
+          RQ_HOST.reload();
         } catch (e) { flash($('#rsm'), e.message, 'err'); }
       };
-      $$('[data-unblock]').forEach(b => b.onclick = async () => { const [kind, id] = b.dataset.unblock.split(':'); await api('/blocklist', 'DELETE', { kind, id: +id }); toast('Requests allowed again'); route(); });
+      $$('[data-unblock]').forEach(b => b.onclick = async () => { const [kind, id] = b.dataset.unblock.split(':'); await rqApi('/blocklist', 'DELETE', { kind, id: +id }); toast('Requests allowed again'); route(); });
     };
-    return head + (data.artwork ? '' : `<div class="note warn"><b>Discover needs an artwork key.</b> Add one under <a href="#/admin/general">Settings → General</a>, then movies and series show up here.</div>`) +
+    return head + (data.artwork ? '' : `<div class="note warn"><b>Discover needs an artwork key.</b> Add one under <a href="${RQ_HOST.settingsHref('general')}">Settings → General</a>, then movies and series show up here.</div>`) +
       `<div class="panel"><h2>Requests</h2>
       <div class="swcol">${sw('r-on', !S.off, 'Let people request movies and series')}${sw('r-hide', S.hideAvailable, 'Hide titles already on the server from Discover')}${sw('r-whole', S.wholeSeries, 'Series can only be requested whole, not season by season')}</div>
       <div class="frow"><label>Country for release dates</label><select id="r-region">${REGIONS.map(c => `<option value="${c}" ${c === (S.region || 'US') ? 'selected' : ''}>${esc(regionName(c))}</option>`).join('')}</select></div>
@@ -661,7 +688,7 @@ async function adminRequests(tab, head, foot, h) {
       const probe = async quiet => {
         try {
           flash($('#s-st'), 'Connecting…', 'mut');
-          const r = await api('/requests/probe', 'POST', { id: sv.id || '', kind: sv.kind, url: val('#s-url'), apiKey: val('#s-key') });
+          const r = await rqApi('/requests/probe', 'POST', { id: sv.id || '', kind: sv.kind, url: val('#s-url'), apiKey: val('#s-key') });
           $('#s-st').innerHTML = stPill('ok', 'check', `${r.app || ''} ${r.version} found`);
           const opt = (list, cur, name, idf, none) => (none ? `<option value="${none[0]}">${none[1]}</option>` : '') + list.map(x => `<option value="${esc(x[idf])}" ${String(x[idf]) === String(cur) ? 'selected' : ''}>${esc(x[name])}${x.free ? ` (${fsize(x.free)} free)` : ''}</option>`).join('');
           $('#s-prof').innerHTML = opt(r.profiles, sv.profile || (r.profiles[0] || {}).id, 'name', 'id');
@@ -692,7 +719,7 @@ async function adminRequests(tab, head, foot, h) {
       $('#s-addr').onclick = () => edit(-1, 'radarr'); $('#s-adds').onclick = () => edit(-1, 'sonarr');
       svcs.forEach(async (sv, i) => {
         const el = $(`[data-sst="${i}"]`);
-        try { const r = await api('/requests/probe', 'POST', { id: sv.id, kind: sv.kind, url: sv.url, apiKey: sv.apiKey }); if (el) el.innerHTML = stPill('ok', 'check', 'Connected · ' + (r.version || '')); }
+        try { const r = await rqApi('/requests/probe', 'POST', { id: sv.id, kind: sv.kind, url: sv.url, apiKey: sv.apiKey }); if (el) el.innerHTML = stPill('ok', 'check', 'Connected · ' + (r.version || '')); }
         catch (e) { if (el) el.innerHTML = stPill('bad', 'close', 'Not reachable') + `<span class="mut"> ${esc(e.message)}</span>`; }
       });
     };
@@ -723,7 +750,7 @@ async function adminRequests(tab, head, foot, h) {
         delete n.problem; return n;
       };
       $('#a-cancel').onclick = () => $('.agform').remove();
-      $('#a-test').onclick = async () => { flash($('#a-msg'), 'Sending…', 'mut'); try { await api('/requests/notify/test', 'POST', read()); flash($('#a-msg'), 'Sent. Check that it arrived.'); } catch (e) { flash($('#a-msg'), e.message, 'err'); } };
+      $('#a-test').onclick = async () => { flash($('#a-msg'), 'Sending…', 'mut'); try { await rqApi('/requests/notify/test', 'POST', read()); flash($('#a-msg'), 'Sent. Check that it arrived.'); } catch (e) { flash($('#a-msg'), e.message, 'err'); } };
       $('#a-save').onclick = async () => {
         const n = read(), all = list.map(({ problem, ...x }) => x);
         if (i >= 0) all[i] = n; else all.push(n);
@@ -743,7 +770,7 @@ async function adminRequests(tab, head, foot, h) {
   }
 
   if (tab === 'access') {
-    const users = await api('/users'), dp = S.defaultPerms ?? (PM.movie | PM.tv | PM.issues);
+    const users = await rqApi('/users'), dp = S.defaultPerms ?? (PM.movie | PM.tv | PM.issues);
     const tags = p => PERMS.filter(([b]) => p & b).map(([, n]) => `<span class="tg on">${esc(n)}</span>`).join('') || '<span class="tg">Cannot request</span>';
     const left = q => !q.limit ? 'no limit' : `${q.left} of ${q.limit} left`;
     afterRender = () => {
@@ -767,7 +794,7 @@ async function adminRequests(tab, head, foot, h) {
         const num = id => val(id) === '' ? -1 : +val(id);
         $('#uago').onclick = async () => {
           try {
-            await api(`/users/${u.id}/access`, 'PUT', { perms: $('#ua-own').checked ? $$('[data-up]').filter(c => c.checked).reduce((a, c) => a | +c.dataset.up, 0) : -1, movieQuota: num('#ua-mq'), movieDays: num('#ua-md'), tvQuota: num('#ua-tq'), tvDays: num('#ua-td') });
+            await rqApi(`/users/${u.id}/access`, 'PUT', { perms: $('#ua-own').checked ? $$('[data-up]').filter(c => c.checked).reduce((a, c) => a | +c.dataset.up, 0) : -1, movieQuota: num('#ua-mq'), movieDays: num('#ua-md'), tvQuota: num('#ua-tq'), tvDays: num('#ua-td') });
             closeModal(); toast('Saved'); route();
           } catch (e) { $('#uam').textContent = e.message; }
         };

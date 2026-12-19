@@ -1,4 +1,4 @@
-package server
+package requests
 
 import (
 	"context"
@@ -13,8 +13,8 @@ import (
 	"time"
 
 	"github.com/johnny4091-allstar/aurora-media-server/internal/arr"
-	"github.com/johnny4091-allstar/aurora-media-server/internal/config"
 	"github.com/johnny4091-allstar/aurora-media-server/internal/meta"
+	"github.com/johnny4091-allstar/aurora-media-server/internal/version"
 )
 
 // What a person may do with requests and problems. Administrators may do everything.
@@ -57,7 +57,9 @@ func (s *Server) me(w http.ResponseWriter, r *http.Request) {
 	u := userFrom(r)
 	var email string
 	s.DB.QueryRow(`SELECT email FROM users WHERE id=?`, u.ID).Scan(&email)
-	writeJSON(w, 200, map[string]any{"id": u.ID, "name": u.Name, "admin": u.Admin, "perms": s.perms(u), "email": email, "requestsOff": s.Cfg.Requests.Off})
+	_, _, public := s.Cfg.aurora()
+	writeJSON(w, 200, map[string]any{"id": u.ID, "name": u.Name, "admin": u.Admin, "perms": s.perms(u), "email": email, "requestsOff": s.Cfg.Requests.Off,
+		"auroraUrl": public, "version": version.Current})
 }
 
 func (s *Server) setMyEmail(w http.ResponseWriter, r *http.Request) {
@@ -625,14 +627,14 @@ func (s *Server) requestAction(w http.ResponseWriter, r *http.Request) {
 
 // serviceFor picks the server a request goes to: the one chosen for it, else the default
 // for its kind, else the first of its kind. nil means none is set up.
-func (s *Server) serviceFor(kind, id string) *config.Service {
+func (s *Server) serviceFor(kind, id string) *Service {
 	want := "radarr"
 	if kind == "tv" {
 		want = "sonarr"
 	}
 	s.Cfg.Lock()
 	defer s.Cfg.Unlock()
-	var first, def *config.Service
+	var first, def *Service
 	for i := range s.Cfg.Requests.Services {
 		sv := s.Cfg.Requests.Services[i]
 		if sv.Kind != want {
@@ -741,7 +743,7 @@ func (s *Server) downloads() map[string]*dl {
 		return dlCache.m
 	}
 	s.Cfg.Lock()
-	svcs := append([]config.Service(nil), s.Cfg.Requests.Services...)
+	svcs := append([]Service(nil), s.Cfg.Requests.Services...)
 	s.Cfg.Unlock()
 	type sum struct {
 		size, left int64
@@ -799,7 +801,6 @@ func (s *Server) syncRequests(ctx context.Context) (string, error) {
 		return "Already running", nil
 	}
 	defer reqSync.Unlock()
-	forgetLibrary()
 	open := s.listRequests(reqQuery{statuses: []string{"pending", "approved", "processing", "partial", "failed"}})
 	lib := s.library()
 	done := 0

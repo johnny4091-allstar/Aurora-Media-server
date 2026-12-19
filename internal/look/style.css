@@ -732,3 +732,12 @@ button.ok{background:#1f7a55;color:#fff;gap:6px}button.no{background:#8a2a33;col
   .ihead .in{flex-direction:column;align-items:flex-start}.ihead .pp{width:70px}
   #bellpanel{top:56px;right:12px}
 }
+
+/* ---------- Aurora Requests' own site ---------- */
+.rqauth .rqbrand{text-align:center;margin:-4px 0 8px;color:var(--acc);font-weight:800;letter-spacing:.32em;text-transform:uppercase;font-size:12.5px}
+#side .brand .brandsub{display:block;margin-top:7px;font-size:10px;font-weight:800;letter-spacing:.2em;text-transform:uppercase;color:var(--acc)}
+.rqhow{margin:6px 0 8px}.rqhow a{cursor:pointer}
+code.apikey{word-break:break-all;font-size:13px}
+.frow input[type=url],.frow input[type=email]{flex:1;min-width:200px}
+details.panel.recon summary{font-weight:700;color:var(--fg);font-size:16px;margin:0}details.panel.recon[open] summary{margin-bottom:12px}
+details.recon{margin:4px 0 10px}details.recon summary{cursor:pointer;color:var(--mut);font-size:14px;margin:6px 0 10px}

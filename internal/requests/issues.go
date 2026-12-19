@@ -1,4 +1,4 @@
-package server
+package requests
 
 import (
 	"net/http"
@@ -141,14 +141,12 @@ func (s *Server) addIssue(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var b struct {
-		MediaID int64  `json:"mediaId"`
 		Kind    string `json:"kind"`
 		TMDBID  int64  `json:"tmdbId"`
 		Season  int    `json:"season"`
 		Episode int    `json:"episode"`
 		Type    string `json:"type"`
 		Text    string `json:"text"`
-		Scope   string `json:"scope"` // "series": about the whole series, not the one episode
 	}
 	if !readJSON(r, &b) || issueTypes[b.Type] == "" {
 		fail(w, 400, "choose what is wrong")
@@ -160,55 +158,42 @@ func (s *Server) addIssue(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var kind, show, title, poster, backdrop string
-	var tmdb, mediaID int64
-	if b.MediaID != 0 { // from a page of the library
-		var mk, t string
-		var sh *string
-		var season, ep *int
-		if s.DB.QueryRow(`SELECT kind,title,show,season,episode,poster,backdrop,tmdb_id FROM media WHERE id=?`, b.MediaID).Scan(&mk, &t, &sh, &season, &ep, &poster, &backdrop, &tmdb) != nil {
-			fail(w, 404, "not found")
+	var mediaID int64
+	kind, tmdb := b.Kind, b.TMDBID
+	if tmdb <= 0 {
+		fail(w, 400, "this title is not matched with TMDb yet, so a problem cannot be reported for it")
+		return
+	}
+	lib := s.library()
+	switch kind {
+	case "movie":
+		d, err := s.movieInfo(r.Context(), tmdb)
+		if err != nil {
+			s.tmFail(w, err)
 			return
 		}
-		mediaID = b.MediaID
-		switch mk {
-		case "movie":
-			kind, title = "movie", t
-		case "show":
-			kind = "tv"
-			if sh != nil {
-				show, title = *sh, *sh
-			}
-			b.Season, b.Episode = 0, 0
-			if b.Scope != "series" && season != nil && ep != nil {
-				b.Season, b.Episode = *season, *ep
-			}
-		default:
-			fail(w, 400, "problems can be reported for movies and series")
+		title, poster, backdrop = d.Title, meta.Img("w342", d.Poster), meta.Img("w1280", d.Backdrop)
+		mediaID = lib.movie(d.ID, d.Title, yearOf(d.ReleaseDate))
+		b.Season, b.Episode = 0, 0
+	case "tv":
+		d, err := s.tvInfo(r.Context(), tmdb)
+		if err != nil {
+			s.tmFail(w, err)
 			return
 		}
-	} else { // from a title page in Discover
-		kind, tmdb = b.Kind, b.TMDBID
-		switch kind {
-		case "movie":
-			d, err := s.movieInfo(r.Context(), tmdb)
-			if err != nil {
-				s.tmFail(w, err)
-				return
+		title, poster, backdrop = d.Name, meta.Img("w342", d.Poster), meta.Img("w1280", d.Backdrop)
+		if si := lib.series(d.ID, d.Name); si != nil {
+			show = si.Name
+			if b.Season > 0 && b.Episode > 0 {
+				mediaID = si.Eps[b.Season][b.Episode]
 			}
-			title, poster, backdrop = d.Title, meta.Img("w342", d.Poster), meta.Img("w1280", d.Backdrop)
-			mediaID = s.library().movie(d.ID, d.Title, yearOf(d.ReleaseDate))
-		case "tv":
-			d, err := s.tvInfo(r.Context(), tmdb)
-			if err != nil {
-				s.tmFail(w, err)
-				return
-			}
-			title, poster, backdrop = d.Name, meta.Img("w342", d.Poster), meta.Img("w1280", d.Backdrop)
-			show = s.library().show(d.ID, d.Name)
-		default:
-			fail(w, 400, "bad request")
-			return
 		}
+		if b.Season <= 0 {
+			b.Episode = 0
+		}
+	default:
+		fail(w, 400, "bad request")
+		return
 	}
 	now := time.Now().Unix()
 	res, err := s.DB.Exec(`INSERT INTO issues(kind,tmdb_id,media_id,show,title,poster,backdrop,season,episode,type,status,user_id,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,'open',?,?,?)`,

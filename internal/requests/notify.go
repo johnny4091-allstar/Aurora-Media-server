@@ -1,4 +1,4 @@
-package server
+package requests
 
 import (
 	"bytes"
@@ -18,8 +18,6 @@ import (
 	"strings"
 	"sync"
 	"time"
-
-	"github.com/johnny4091-allstar/aurora-media-server/internal/config"
 )
 
 // news is news about a request or a problem. It goes to the bell in Aurora for the people
@@ -87,7 +85,7 @@ func (s *Server) notify(ev news) {
 		s.DB.Exec(`DELETE FROM notices WHERE user_id=? AND id NOT IN (SELECT id FROM notices WHERE user_id=? ORDER BY id DESC LIMIT 200)`, id, id)
 	}
 	s.Cfg.Lock()
-	agents := append([]config.Agent(nil), s.Cfg.Requests.Notify...)
+	agents := append([]Agent(nil), s.Cfg.Requests.Notify...)
 	appURL := strings.TrimRight(strings.TrimSpace(s.Cfg.Requests.AppURL), "/")
 	s.Cfg.Unlock()
 	for _, a := range agents {
@@ -101,7 +99,7 @@ func (s *Server) notify(ev news) {
 				continue
 			}
 		}
-		go func(a config.Agent) {
+		go func(a Agent) {
 			ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 			defer cancel()
 			err := sendAgent(ctx, a, ev, appURL, emails)
@@ -113,7 +111,7 @@ func (s *Server) notify(ev news) {
 	}
 }
 
-func wants(a config.Agent, kind string) bool {
+func wants(a Agent, kind string) bool {
 	for _, e := range a.Events {
 		if e == kind {
 			return true
@@ -190,7 +188,7 @@ func post(ctx context.Context, u string, body any, hdr map[string]string) error 
 var eventColor = map[string]int{"request": 0xffb84d, "auto": 0x8b7bff, "approved": 0x8b7bff, "declined": 0xff6b6b, "available": 0x5eead4,
 	"failed": 0xff6b6b, "issue": 0xffb84d, "comment": 0x7aa8ff, "resolved": 0x5eead4}
 
-func sendAgent(ctx context.Context, a config.Agent, ev news, appURL string, emails []string) error {
+func sendAgent(ctx context.Context, a Agent, ev news, appURL string, emails []string) error {
 	link := ""
 	if appURL != "" && ev.Link != "" {
 		link = appURL + "/" + ev.Link
@@ -262,7 +260,7 @@ func sendAgent(ctx context.Context, a config.Agent, ev news, appURL string, emai
 	return fmt.Errorf("unknown kind of notification %q", a.Kind)
 }
 
-func sendMail(ctx context.Context, a config.Agent, to string, ev news, link string) error {
+func sendMail(ctx context.Context, a Agent, to string, ev news, link string) error {
 	if a.Host == "" || a.From == "" {
 		return errors.New("set the mail server and the sender address first")
 	}

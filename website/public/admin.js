@@ -89,7 +89,8 @@
   }
   // ---------------------------------------------------------------- updates
   var APPS = [["server", "Windows server", "Aurora Media Server on people's PCs. It asks every 6 hours."],
-              ["android", "Android app", "Phones, tablets and Android TV. It asks when it starts, at most twice a day."]];
+              ["android", "Android app", "Phones, tablets and Android TV. It asks when it starts, at most twice a day."],
+              ["requests", "Aurora Requests", "The separate request server. It asks every 6 hours."]];
   var releases = null;
   function getReleases() {
     if (releases) return Promise.resolve(releases);
@@ -129,7 +130,7 @@
       '<label class="cap">Versions in use</label>' + bars + '</div></div></section>';
   }
   function drawUpdates(j, list) {
-    app.innerHTML = '<div class="adm">' + head("Updates", "Decide which version the Aurora server and the Android app install, and when.") +
+    app.innerHTML = '<div class="adm">' + head("Updates", "Decide which version the Aurora server, the Android app and Aurora Requests install, and when.") +
       APPS.map(function (a) { return ucard(a, j.policy[a[0]], j.stats[a[0]], list); }).join("") +
       '<p class="dimp">' + (j.updated ? "Last changed " + ago(j.updated) + ". " : "") + 'Changes reach servers within 6 hours and the app the next time it starts. If this website cannot be reached, installs follow the newest release.</p></div>';
     wire();

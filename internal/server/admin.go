@@ -11,35 +11,19 @@ import (
 )
 
 func (s *Server) listUsers(w http.ResponseWriter, r *http.Request) {
-	rows, err := s.DB.Query(`SELECT id,name,admin,perms,movie_quota,movie_days,tv_quota,tv_days,email FROM users ORDER BY name`)
+	rows, err := s.DB.Query(`SELECT id,name,admin FROM users ORDER BY name`)
 	if err != nil {
 		fail(w, 500, err.Error())
 		return
 	}
-	type row struct {
-		user
-		Perms      int    `json:"perms"` // -1 = the server's defaults
-		Effective  int    `json:"effective"`
-		MovieQuota int    `json:"movieQuota"`
-		MovieDays  int    `json:"movieDays"`
-		TVQuota    int    `json:"tvQuota"`
-		TVDays     int    `json:"tvDays"`
-		Email      string `json:"email"`
-		Movies     quota  `json:"movies"`
-		Seasons    quota  `json:"seasons"`
-	}
-	out := []row{}
+	defer rows.Close()
+	out := []user{}
 	for rows.Next() {
-		var u row
+		var u user
 		var a int
-		rows.Scan(&u.ID, &u.Name, &a, &u.Perms, &u.MovieQuota, &u.MovieDays, &u.TVQuota, &u.TVDays, &u.Email)
+		rows.Scan(&u.ID, &u.Name, &a)
 		u.Admin = a == 1
 		out = append(out, u)
-	}
-	rows.Close()
-	for i := range out {
-		out[i].Effective = s.perms(out[i].user)
-		out[i].Movies, out[i].Seasons = s.quotas(out[i].user)
 	}
 	writeJSON(w, 200, out)
 }

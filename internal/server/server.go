@@ -11,6 +11,7 @@ import (
 	"fmt"
 	"github.com/johnny4091-allstar/aurora-media-server/internal/dlna"
 	"github.com/johnny4091-allstar/aurora-media-server/internal/livetv"
+	"github.com/johnny4091-allstar/aurora-media-server/internal/look"
 	"github.com/johnny4091-allstar/aurora-media-server/internal/meta"
 	"github.com/johnny4091-allstar/aurora-media-server/internal/remote"
 	"io/fs"
@@ -100,7 +101,6 @@ func (s *Server) Handler() http.Handler {
 	pub("POST /api/login", s.login)
 	usr("POST /api/logout", s.logout)
 	usr("GET /api/me", s.me)
-	usr("PUT /api/me/email", s.setMyEmail)
 
 	usr("GET /api/libraries", s.listLibraries)
 	adm("POST /api/libraries", s.addLibrary)
@@ -186,45 +186,14 @@ func (s *Server) Handler() http.Handler {
 	adm("GET /api/update/check", s.updateCheck)
 	adm("POST /api/update/apply", s.updateApply)
 
-	// Discover and requests
-	usr("GET /api/discover/list/{name}", s.discoverList)
-	usr("GET /api/discover/browse", s.discoverBrowse)
-	usr("GET /api/discover/search", s.discoverSearch)
-	usr("GET /api/discover/genres", s.discoverGenres)
-	usr("GET /api/discover/companies", s.discoverCompanies)
-	usr("GET /api/discover/movie/{id}", s.discoverMovie)
-	usr("GET /api/discover/tv/{id}", s.discoverTV)
-	usr("GET /api/discover/tv/{id}/season/{n}", s.discoverSeason)
-	usr("GET /api/discover/person/{id}", s.discoverPerson)
-	usr("GET /api/discover/collection/{id}", s.discoverCollection)
-	usr("GET /api/watchlist", s.getWatchlist)
-	usr("PUT /api/watchlist", s.setWatchlist)
-	usr("DELETE /api/watchlist", s.setWatchlist)
-	usr("GET /api/blocklist", s.getBlocklist)
-	usr("PUT /api/blocklist", s.setBlocklist)
-	usr("DELETE /api/blocklist", s.setBlocklist)
-	usr("GET /api/requests", s.getRequests)
-	usr("POST /api/requests", s.addRequest)
-	usr("GET /api/requests/count", s.requestCount)
-	usr("GET /api/requests/quota", s.requestQuota)
-	usr("GET /api/requests/options", s.requestOptions)
-	usr("PUT /api/requests/{id}", s.editRequest)
-	usr("DELETE /api/requests/{id}", s.delRequest)
-	usr("POST /api/requests/{id}/{action}", s.requestAction)
-	adm("GET /api/requests/settings", s.getReqSettings)
-	adm("PUT /api/requests/settings", s.putReqSettings)
-	adm("POST /api/requests/probe", s.probeService)
-	adm("POST /api/requests/notify/test", s.testAgent)
-	adm("PUT /api/users/{id}/access", s.setAccess)
-	usr("GET /api/issues", s.getIssues)
-	usr("POST /api/issues", s.addIssue)
-	usr("GET /api/issues/{id}", s.getIssue)
-	usr("PUT /api/issues/{id}", s.setIssue)
-	usr("DELETE /api/issues/{id}", s.delIssue)
-	usr("POST /api/issues/{id}/comments", s.addComment)
-	usr("GET /api/notices", s.getNotices)
-	usr("POST /api/notices/seen", s.seenNotices)
-	usr("DELETE /api/notices", s.clearNotices)
+	// Aurora Requests, a separate server: what it needs from Aurora, and showing it inside Aurora
+	adm("GET /api/catalog", s.catalog)
+	adm("POST /api/auth/verify", s.verifyLogin)
+	adm("GET /api/artworkkey", s.artworkKey)
+	adm("GET /api/requestserver", s.getRequestServer)
+	adm("PUT /api/requestserver", s.putRequestServer)
+	adm("DELETE /api/requestserver", s.delRequestServer)
+	mux.Handle("/api/rq/", s.auth(false, s.requestProxy))
 
 	adm("GET /api/match/search", s.matchSearch)
 	adm("POST /api/media/{id}/match", s.applyMatch)
@@ -241,6 +210,9 @@ func (s *Server) Handler() http.Handler {
 	sub, _ := fs.Sub(webFS, "web")
 	static := http.FileServer(http.FS(sub))
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
+		if look.Serve(w, r) { // styles, artwork and request screens, shared with Aurora Requests
+			return
+		}
 		if r.URL.Path == "/sw.js" || r.URL.Path == "/" || r.URL.Path == "/index.html" {
 			w.Header().Set("Cache-Control", "no-cache") // always revalidate the shell and service worker
 		}
@@ -334,10 +306,6 @@ func (s *Server) runScan(id int64) {
 		s.logEvent("library", "alert", "", "Scanning the library “"+lib+"” failed", err.Error())
 	} else if a > 0 || r > 0 {
 		s.logEvent("library", "info", "", fmt.Sprintf("Library “%s” scanned: %d new, %d removed", lib, a, r), "")
-	}
-	forgetLibrary()
-	if err == nil && (a > 0 || r > 0) { // new files may be something someone asked for
-		go s.syncRequests(context.Background())
 	}
 }
 

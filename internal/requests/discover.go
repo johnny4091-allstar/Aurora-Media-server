@@ -1,9 +1,8 @@
-package server
+package requests
 
 import (
 	"context"
 	"errors"
-	"fmt"
 	"net/http"
 	"net/url"
 	"sort"
@@ -13,7 +12,6 @@ import (
 	"time"
 
 	"github.com/johnny4091-allstar/aurora-media-server/internal/meta"
-	"github.com/johnny4091-allstar/aurora-media-server/internal/scanner"
 )
 
 // Discover: browse TMDb for movies and series, each marked with whether it is on the server,
@@ -97,89 +95,6 @@ func yearOf(date string) int {
 }
 
 // ---- what is on the server ----
-
-// libIndex maps TMDb numbers (and, for titles matched before Aurora kept numbers, simplified
-// titles) to what is on the server.
-type libIndex struct {
-	sig       string           // changes whenever items are added, removed or matched
-	movies    map[int64]int64  // TMDb number -> a library item
-	shows     map[int64]string // TMDb number -> show name
-	movieKeys map[string]int64 // simplified title|year -> a library item
-	showKeys  map[string]string
-}
-
-var libCache struct {
-	sync.Mutex
-	idx *libIndex
-}
-
-// forgetLibrary drops the cached index after a scan or a match.
-func forgetLibrary() { libCache.Lock(); libCache.idx = nil; libCache.Unlock() }
-
-func (s *Server) library() *libIndex {
-	var n, top, matched int64
-	s.DB.QueryRow(`SELECT COUNT(*), COALESCE(MAX(id),0), COALESCE(MAX(match_at),0) FROM media`).Scan(&n, &top, &matched)
-	sig := fmt.Sprint(n, top, matched)
-	libCache.Lock()
-	defer libCache.Unlock()
-	if libCache.idx != nil && libCache.idx.sig == sig {
-		return libCache.idx
-	}
-	x := &libIndex{sig: sig, movies: map[int64]int64{}, shows: map[int64]string{}, movieKeys: map[string]int64{}, showKeys: map[string]string{}}
-	if rows, err := s.DB.Query(`SELECT tmdb_id, MIN(id) FROM media WHERE kind='movie' AND tmdb_id>0 GROUP BY tmdb_id`); err == nil {
-		for rows.Next() {
-			var t, id int64
-			rows.Scan(&t, &id)
-			x.movies[t] = id
-		}
-		rows.Close()
-	}
-	if rows, err := s.DB.Query(`SELECT tmdb_id, MIN(show) FROM media WHERE kind='show' AND tmdb_id>0 AND show IS NOT NULL GROUP BY tmdb_id`); err == nil {
-		for rows.Next() {
-			var t int64
-			var name string
-			rows.Scan(&t, &name)
-			x.shows[t] = name
-		}
-		rows.Close()
-	}
-	if rows, err := s.DB.Query(`SELECT title, COALESCE(year,0), MIN(id) FROM media WHERE kind='movie' AND tmdb_id=0 GROUP BY title, year`); err == nil {
-		for rows.Next() {
-			var title string
-			var year int
-			var id int64
-			rows.Scan(&title, &year, &id)
-			x.movieKeys[scanner.ShowKey(title)+"|"+strconv.Itoa(year)] = id
-		}
-		rows.Close()
-	}
-	if rows, err := s.DB.Query(`SELECT DISTINCT show FROM media WHERE kind='show' AND tmdb_id=0 AND show IS NOT NULL`); err == nil {
-		for rows.Next() {
-			var name string
-			rows.Scan(&name)
-			x.showKeys[scanner.ShowKey(name)] = name
-		}
-		rows.Close()
-	}
-	libCache.idx = x
-	return x
-}
-
-// movieOnServer returns the library item of a movie, or 0.
-func (x *libIndex) movie(id int64, title string, year int) int64 {
-	if m := x.movies[id]; m != 0 {
-		return m
-	}
-	return x.movieKeys[scanner.ShowKey(title)+"|"+strconv.Itoa(year)]
-}
-
-// show returns the library show name of a series, or "".
-func (x *libIndex) show(id int64, title string) string {
-	if n := x.shows[id]; n != "" {
-		return n
-	}
-	return x.showKeys[scanner.ShowKey(title)]
-}
 
 var statusRank = map[string]int{"failed": 1, "pending": 2, "approved": 3, "processing": 4, "partial": 5, "available": 6}
 
@@ -297,7 +212,7 @@ func (s *Server) tmGet(ctx context.Context, endpoint string, q url.Values, ttl t
 func (s *Server) tmFail(w http.ResponseWriter, err error) {
 	switch {
 	case errors.Is(err, meta.ErrNoKey):
-		fail(w, 503, "Discover needs an artwork key. An administrator can add one under Settings → General.")
+		fail(w, 503, "Discover needs a TMDb key. An administrator can add one under Settings → General.")
 	case errors.Is(err, meta.ErrNotFound):
 		fail(w, 404, "TMDb does not know this title")
 	default:
@@ -771,22 +686,15 @@ type seasonInfo struct {
 
 // libSeasons counts the episodes on the server for each season of a series.
 func (s *Server) libSeasons(tmdbID int64, title string) (map[int]int, string) {
-	show := s.library().show(tmdbID, title)
 	have := map[int]int{}
-	if show == "" {
+	si := s.library().series(tmdbID, title)
+	if si == nil {
 		return have, ""
 	}
-	rows, err := s.DB.Query(`SELECT COALESCE(season,0), COUNT(DISTINCT episode) FROM media WHERE kind='show' AND (show=? OR (tmdb_id=? AND tmdb_id>0)) GROUP BY season`, show, tmdbID)
-	if err != nil {
-		return have, show
+	for n, eps := range si.Eps {
+		have[n] = len(eps)
 	}
-	defer rows.Close()
-	for rows.Next() {
-		var n, c int
-		rows.Scan(&n, &c)
-		have[n] = c
-	}
-	return have, show
+	return have, si.Name
 }
 
 // seasons works out the state of every season, and of the series as a whole.
@@ -1028,19 +936,9 @@ func (s *Server) discoverSeason(w http.ResponseWriter, r *http.Request) {
 	if t, err := s.tvInfo(r.Context(), id); err == nil {
 		title = t.Name
 	}
-	show := s.library().show(id, title)
 	onServer := map[int]int64{}
-	if show != "" {
-		rows, err := s.DB.Query(`SELECT episode, MIN(id) FROM media WHERE kind='show' AND show=? AND season=? GROUP BY episode`, show, n)
-		if err == nil {
-			for rows.Next() {
-				var e int
-				var mid int64
-				rows.Scan(&e, &mid)
-				onServer[e] = mid
-			}
-			rows.Close()
-		}
+	if si := s.library().series(id, title); si != nil {
+		onServer = si.Eps[n]
 	}
 	type ep struct {
 		Number   int    `json:"number"`
