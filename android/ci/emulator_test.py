@@ -119,7 +119,7 @@ print("server sessions at start:", start)
 
 # 1. Phone: a first launch shows the splash (the wordmark), then the connect screen.
 adb("shell", "am", "start", "-n", PKG + "/.MainActivity")
-for i in range(4):  # a few pictures while it starts, so one catches the splash
+for i in range(6):  # a few pictures while it starts, so one catches the splash
     time.sleep(0.4)
     shot("0-splash-%d" % i)
 time.sleep(3)

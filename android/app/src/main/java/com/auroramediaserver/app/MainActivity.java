@@ -147,38 +147,43 @@ public class MainActivity extends Activity {
 
     // ---- splash ----
 
-    /** The wordmark fades in on the dark background, with a thin light running underneath. */
+    /**
+     * The wordmark fades in on the dark background, with a thin light running underneath.
+     * Everything starts when the splash is first drawn: on a slow device getting the app ready
+     * takes a while, and that time must not eat into the time the splash is seen.
+     */
     private void startSplash() {
         splash = findViewById(R.id.splash);
-        splashAt = SystemClock.uptimeMillis();
-        float dp = getResources().getDisplayMetrics().density;
-        View word = findViewById(R.id.splash_word);
-        int width = Math.min((int) (360 * dp), (int) (getResources().getDisplayMetrics().widthPixels * 0.72f));
-        word.getLayoutParams().width = width;
+        final float dp = getResources().getDisplayMetrics().density;
+        final View word = findViewById(R.id.splash_word);
+        word.getLayoutParams().width = Math.min((int) (360 * dp), (int) (getResources().getDisplayMetrics().widthPixels * 0.72f));
         word.setAlpha(0f);
         word.setScaleX(0.965f);
         word.setScaleY(0.965f);
-        word.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(900).setInterpolator(new DecelerateInterpolator(2f)).start();
-        View bar = findViewById(R.id.splash_bar);
+        final View bar = findViewById(R.id.splash_bar);
         bar.setAlpha(0f);
-        bar.animate().alpha(1f).setStartDelay(600).setDuration(400).start();
-        splashRun = ObjectAnimator.ofFloat(findViewById(R.id.splash_run), "translationX", -53 * dp, 132 * dp);
-        splashRun.setDuration(1200);
-        splashRun.setRepeatCount(ValueAnimator.INFINITE);
-        splashRun.setInterpolator(new AccelerateDecelerateInterpolator());
-        splashRun.start();
-        splash.postDelayed(this::hideSplash, 9000); // never longer than this, whatever happens
+        splash.post(() -> { // runs once the first frame is on screen
+            splashAt = SystemClock.uptimeMillis();
+            word.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(900).setInterpolator(new DecelerateInterpolator(2f)).start();
+            bar.animate().alpha(1f).setStartDelay(600).setDuration(400).start();
+            splashRun = ObjectAnimator.ofFloat(findViewById(R.id.splash_run), "translationX", -53 * dp, 132 * dp);
+            splashRun.setDuration(1200);
+            splashRun.setRepeatCount(ValueAnimator.INFINITE);
+            splashRun.setInterpolator(new AccelerateDecelerateInterpolator());
+            splashRun.start();
+            splash.postDelayed(this::hideSplash, 9000); // never longer than this, whatever happens
+        });
     }
 
     /** Fades the splash out once the first screen is ready, after it has been seen for a moment. */
     private void hideSplash() {
         if (splash == null || splashGoing) return;
         splashGoing = true;
-        long wait = Math.max(0, 1700 - (SystemClock.uptimeMillis() - splashAt));
+        long shown = splashAt == 0 ? 0 : SystemClock.uptimeMillis() - splashAt; // 0: not drawn yet
         splash.postDelayed(() -> splash.animate().alpha(0f).setDuration(400).withEndAction(() -> {
             splash.setVisibility(View.GONE);
             if (splashRun != null) splashRun.cancel();
-        }).start(), wait);
+        }).start(), Math.max(0, 1700 - shown));
     }
 
     // ---- connect screen ----
