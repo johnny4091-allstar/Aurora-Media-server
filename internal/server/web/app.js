@@ -118,7 +118,7 @@ $('#msearch').onclick = () => { $('#bar').classList.add('searching'); $('#search
 $('#search').addEventListener('blur', () => setTimeout(() => { if (!$('#search').value) $('#bar').classList.remove('searching'); }, 200));
 window.addEventListener('hashchange', () => { $('#bar').classList.remove('searching'); });
 $('#usermenu').onclick = e => { e.stopPropagation(); popup($('#usermenu'), [
-  ...(me.admin ? [{ label: 'Admin dashboard', fn: () => location.hash = '/admin' }] : []),
+  ...(me.admin ? [{ label: 'Admin dashboard', fn: () => location.hash = '/admin/overview' }] : []),
   { label: 'My preferences', fn: () => location.hash = '/admin/playback' }, { label: 'Change password', fn: () => location.hash = '/admin/profile' }, ...(installEvt ? [{ label: 'Install Aurora as an app', fn: () => installEvt.prompt() }] : []), '-',
   { label: 'Sign out', fn: async () => { await api('/logout', 'POST'); stopAll(); me = null; boot(); } }], $('#usermenu').parentElement); $('.popup').style.cssText = 'right:24px;top:60px;position:fixed'; };
 
@@ -196,7 +196,7 @@ async function route() {
     else if (h === '/live/guide') html = await pageGuide();
     else if (h === '/live/recordings') html = await pageRecordings();
     else if ((m = h.match(/^\/search\/(.+)$/))) html = await pageSearch(m[1]);
-    else if ((m = h.match(/^\/admin(?:\/(\w+))?(?:\/\w+)?$/))) html = await pageAdmin(m[1] || (me.admin ? 'overview' : 'home'), id);
+    else if ((m = h.match(/^\/admin(?:\/(\w+))?(?:\/\w+)?$/))) html = await pageAdmin(m[1], id);
     else html = empty('search', 'Page not found');
     if (id !== navId) return; // a newer navigation superseded this one
     if (html != null) app.innerHTML = html;
@@ -944,6 +944,30 @@ async function liveRecPick(k) {
 }
 
 /* ---------- admin ---------- */
+/* ---------- Settings front page: topics as tiles, with search ---------- */
+const GROUP_HUE = { 'My preferences': 170, Server: 255, Devices: 205, Advanced: 35 };
+const ADMIN_BLURB = { overview: 'How your server is doing right now: version, alerts, who is watching and what happened lately.' };
+function adminHub(groups) {
+  document.title = 'Settings · Aurora';
+  const chips = me.admin ? `<span class="hubchip"><i class="ok"></i>Server online · v${esc(status.version || '')}</span>
+    <span class="hubchip">${ic('key', 15)}Aurora Pass: ${status.pass ? 'active' : 'not added'}</span><span class="hubchip">${ic('folder', 15)}${libs.length} ${libs.length === 1 ? 'library' : 'libraries'}</span>` : '';
+  afterRender = () => {
+    const q = $('#hubq'); if (!q) return;
+    q.oninput = () => {
+      const t = q.value.trim().toLowerCase();
+      $$('.hubtile').forEach(a => a.hidden = !!t && !a.dataset.k.includes(t));
+      $$('.hubgroup').forEach(g => g.hidden = !$$('.hubtile', g).some(a => !a.hidden));
+      $('#hubnone').hidden = !!$$('.hubtile').some(a => !a.hidden);
+    };
+    q.onkeydown = e => { if (e.key === 'Enter') { const a = $$('.hubtile').find(x => !x.hidden); if (a) location.hash = a.getAttribute('href').slice(1); } };
+  };
+  return `<div class="hub"><div class="hubhead"><div class="hubtxt"><h1>Settings</h1><p>${me.admin ? 'Set up your server, your libraries and your devices.' : 'Your own preferences. They follow you to every device.'}</p><div class="hubchips">${chips}</div></div>
+    <label class="hubsearch">${ic('search', 20)}<input id="hubq" type="search" placeholder="Find a setting" autocomplete="off" spellcheck="false" aria-label="Find a setting"></label></div>
+    ${groups.map(([cap, list]) => `<section class="hubgroup"><h2 class="hubcap">${esc(cap)}</h2><div class="hubgrid">${list.map(([k, n, i, d]) => {
+      const desc = d || ADMIN_BLURB[k] || '';
+      return `<a class="hubtile" href="#/admin/${k}" style="--h:${GROUP_HUE[cap] || 170}" data-k="${esc((n + ' ' + desc).toLowerCase())}"><span class="hubic">${ic(i, 26)}</span><b>${esc(n)}</b><small>${esc(desc)}</small><span class="hubgo">${ic('right', 20)}</span></a>`;
+    }).join('')}</div></section>`).join('')}<div id="hubnone" hidden>${empty('search', 'No setting matches that.')}</div></div>`;
+}
 async function pageAdmin(tab, nid) {
   if (tab === 'casting') tab = 'remote';
   if (tab === 'settings') tab = 'general';
@@ -975,10 +999,13 @@ async function pageAdmin(tab, nid) {
     ['apikeys', 'API keys', 'key', 'Let scripts and other programs talk to Aurora.'],
     ['metadata', 'Metadata manager', 'edit', 'Check and correct titles, posters and descriptions in one place.']]]];
   const tabs = groups.flatMap(g => g[1]);
-  const cur = tabs.find(t => t[0] === tab) || tabs.find(t => t[0] === (me.admin ? 'overview' : 'home')); tab = cur[0];
+  if (!tab || !tabs.some(t => t[0] === tab)) return adminHub(groups);
+  const cur = tabs.find(t => t[0] === tab);
   document.title = cur[1] + ' · Settings · Aurora';
-  const jump = `<select id="admjump" aria-label="Settings page">${groups.map(([cap, list]) => `<optgroup label="${cap}">${list.map(([k, n]) => `<option value="${k}" ${k === tab ? 'selected' : ''}>${n}</option>`).join('')}</optgroup>`).join('')}</select>`;
-  const head = `<div class="adm"><div class="tabs2 admnav">${groups.map(([cap, list]) => `<div class="admcap">${cap}</div>` + list.map(([k, n, i]) => `<a href="#/admin/${k}" class="${k === tab ? 'on' : ''}">${ic(i, 20)}<span>${n}</span></a>`).join('')).join('')}</div><div class="admbody">${jump}<div class="admhead"><h1>${cur[1]}</h1><p class="mut">${cur[3]}</p></div>`, foot = '</div></div>';
+  const grp = groups.find(g => g[1].includes(cur));
+  const head = `<div class="admp"><div class="admtop"><a class="admback" href="#/admin">${ic('left', 18)}<span>Settings</span></a><span class="admcrumb">${esc(grp[0])}</span></div>
+    <div class="admpills" role="tablist">${grp[1].map(([k, n, i]) => `<a href="#/admin/${k}" class="${k === tab ? 'on' : ''}" ${k === tab ? 'aria-current="page"' : ''}>${ic(i, 16)}<span>${n}</span></a>`).join('')}</div>
+    <div class="admbody"><div class="admhead"><span class="hubic" style="--h:${GROUP_HUE[grp[0]] || 170}">${ic(cur[2], 26)}</span><div><h1>${cur[1]}</h1><p class="mut">${cur[3] || ADMIN_BLURB[cur[0]] || ''}</p></div></div>`, foot = '</div></div>';
   const ago = t => { if (!t) return 'never'; const d = Date.now() / 1000 - t; return d < 90 ? 'just now' : d < 5400 ? Math.round(d / 60) + ' minutes ago' : d < 86400 * 2 ? Math.round(d / 3600) + ' hours ago' : Math.round(d / 86400) + ' days ago'; };
   const bytes = b => b >= 2 ** 30 ? (b / 2 ** 30).toFixed(1) + ' GB' : b >= 2 ** 20 ? (b / 2 ** 20).toFixed(1) + ' MB' : Math.max(b ? 1 : 0, Math.round(b / 1024)) + ' KB';
   const ini = n => n.trim().split(/\s+/).map(w => w[0]).join('').slice(0, 2).toUpperCase();
