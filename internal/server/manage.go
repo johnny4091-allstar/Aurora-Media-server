@@ -244,6 +244,7 @@ func (s *Server) taskDefs() []taskDef {
 			}
 			return fmt.Sprintf("%d titles matched", n), nil
 		}},
+		{"requests", "Check requests", "Marks requests as ready once their files are in a library, and tells the people who asked.", 15 * time.Minute, s.syncRequests},
 		{"livetv", "Refresh live TV", "Reloads the channel lists and the TV guide from your live TV sources.", 12 * time.Hour, s.refreshAllLive},
 		{"backup", "Back up the database", "Saves users, watch history, libraries and settings. The newest 7 automatic backups are kept.", 24 * time.Hour, func(ctx context.Context) (string, error) {
 			name, err := s.createBackup("auto")

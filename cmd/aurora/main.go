@@ -83,7 +83,10 @@ func run(ctx context.Context, dataDir string, restart func()) error {
 		}
 		return meta.BuiltinKey
 	})
-	sc := &scanner.Scanner{DB: d, FFprobePath: ffprobe, Enrich: tm.Lookup}
+	if b := os.Getenv("AURORA_TMDB_BASE"); b != "" { // for testing against a stand-in
+		tm.Base = strings.TrimRight(b, "/")
+	}
+	sc := &scanner.Scanner{DB: d, FFprobePath: ffprobe, Enrich: tm.Find}
 	tc := transcode.New(filepath.Join(dataDir, "transcode"), func() string { return transcode.Find(cfg.FFmpegPath, "ffmpeg") })
 	upd := updater.New(cfg.UpdateRepo)
 	// The update controller on the Aurora website decides which version this install gets.

@@ -35,6 +35,7 @@ type Config struct {
 	Tasks        map[string]TaskSchedule `json:"tasks,omitempty"` // when each scheduled task runs; missing = its default
 	RemoteAccess bool                    `json:"remoteAccess"`    // ask the router (UPnP) to forward the HTTPS port
 	Pass         Pass                    `json:"pass"`            // Aurora Pass: the key and the signed pass it earned
+	Requests     Requests                `json:"requests"`        // asking for movies and series that are not on the server yet
 	Schema       int                     `json:"schema"`          // settings format; bumped when a default is migrated
 	DataDir      string                  `json:"-"`
 	mu           sync.Mutex
@@ -135,3 +136,58 @@ type TaskSchedule struct {
 
 func (c *Config) Lock()   { c.mu.Lock() }
 func (c *Config) Unlock() { c.mu.Unlock() }
+
+// Requests holds how people ask for movies and series that are not on the server yet.
+type Requests struct {
+	Off           bool      `json:"off"`                    // requests are switched off for everyone
+	DefaultPerms  *int      `json:"defaultPerms,omitempty"` // what a person may do unless an admin set it for them; nil = Aurora's default
+	MovieQuota    int       `json:"movieQuota"`             // movie requests per MovieDays; 0 = no limit
+	MovieDays     int       `json:"movieDays"`
+	TVQuota       int       `json:"tvQuota"` // seasons per TVDays; 0 = no limit
+	TVDays        int       `json:"tvDays"`
+	WholeSeries   bool      `json:"wholeSeries"`   // series can only be asked for whole, not season by season
+	HideAvailable bool      `json:"hideAvailable"` // Discover leaves out what is already on the server
+	Region        string    `json:"region"`        // two-letter country for release dates; empty = US
+	Language      string    `json:"language"`      // language for titles and descriptions; empty = English
+	HiddenRows    []string  `json:"hiddenRows"`    // Discover rows switched off
+	AppURL        string    `json:"appUrl"`        // the address people open Aurora at, for links in notifications
+	Services      []Service `json:"services"`      // Radarr and Sonarr servers
+	Notify        []Agent   `json:"notify"`        // where news about requests and problems goes
+}
+
+// Service is a Radarr (movies) or Sonarr (series) server that fetches approved requests.
+type Service struct {
+	ID            string `json:"id"`
+	Kind          string `json:"kind"` // radarr | sonarr
+	Name          string `json:"name"`
+	URL           string `json:"url"`
+	APIKey        string `json:"apiKey"`
+	Profile       int    `json:"profile"`
+	ProfileName   string `json:"profileName"`
+	Root          string `json:"root"`
+	AnimeProfile  int    `json:"animeProfile"` // sonarr: Japanese animation gets its own profile and folder
+	AnimeRoot     string `json:"animeRoot"`
+	MinAvail      string `json:"minAvail"` // radarr: announced | inCinemas | released
+	SeasonFolders bool   `json:"seasonFolders"`
+	Search        bool   `json:"search"` // start looking for the files right away
+	Default       bool   `json:"default"`
+	Tags          []int  `json:"tags"`
+}
+
+// Agent is one place notifications go: email, a chat app, a phone push service or a web address.
+type Agent struct {
+	ID       string   `json:"id"`
+	Kind     string   `json:"kind"` // email | discord | slack | telegram | pushover | gotify | ntfy | webhook
+	Name     string   `json:"name"`
+	On       bool     `json:"on"`
+	Events   []string `json:"events"`
+	URL      string   `json:"url,omitempty"`      // webhook, Discord and Slack address; Gotify and ntfy server
+	Token    string   `json:"token,omitempty"`    // Telegram bot, Pushover app, Gotify app, ntfy access token
+	To       string   `json:"to,omitempty"`       // Telegram chat, Pushover user key, ntfy topic
+	Host     string   `json:"host,omitempty"`     // email
+	Port     int      `json:"port,omitempty"`     // email
+	User     string   `json:"user,omitempty"`     // email
+	Pass     string   `json:"pass,omitempty"`     // email
+	From     string   `json:"from,omitempty"`     // email
+	Security string   `json:"security,omitempty"` // email: starttls | tls | none
+}

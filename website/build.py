@@ -200,7 +200,7 @@ features = """<section class="pagehero"><div class="glow"></div><div class="wrap
   <p class="lead">Everything Aurora does today, in plain words.</p>
 </div></section>
 
-{a}{b}{c}{d}
+{a}{e}{b}{c}{d}
 
 <section><div class="wrap center">
   <span class="eyebrow">Everything else</span>
@@ -218,27 +218,35 @@ features = """<section class="pagehero"><div class="glow"></div><div class="wrap
              "Search everything from one box",
              "Filter by unwatched, sort by date added or name"],
             frame("home.jpg", "Aurora home screen")),
+    e=split("Requests", "Ask for what is missing",
+            "Everyone on your server can browse what is new and popular, and ask for a movie or series that is not there yet. You approve it, and Aurora tells them when it is ready to watch.",
+            ["Discover: trending, popular and coming soon, by genre, studio or network",
+             "Request whole series or single seasons, with limits per person",
+             "Optional hand-off to Radarr and Sonarr, with download progress",
+             "Report bad sound, video or subtitles, and reply in a thread",
+             "News in Aurora, by email, Discord, Slack, Telegram and more"],
+            frame("requests.jpg", "Discover in Aurora, with posters marked as on the server or requested"), flip=True, anchor="requests"),
     b=split("Live TV " + PASS, "Watch live, guide included",
             "Bring your own channels and Aurora does the rest. Several people can watch the same channel without using a second connection.",
             ["Works with M3U channel lists, Xtream accounts and HDHomeRun tuners",
              "Programme guide from XMLTV, refreshed automatically",
              "Channel groups, favourites and quick channel switching",
              "A clear message when a channel is not sending anything"],
-            frame("live.jpg", "The Live TV channel list in Aurora"), flip=True, anchor="live"),
+            frame("live.jpg", "The Live TV channel list in Aurora"), anchor="live"),
     c=split("Recording " + PASS, "Never miss the start again",
             "Record what is on now, pick something later in the week, or record every episode of a series. Recordings show up in your library like any other video.",
             ["Record from the guide or from the player",
              "Series recording with new episodes picked up for you",
              "Extra minutes before and after, so nothing is cut off",
              "Old recordings cleared automatically when you want"],
-            frame("guide.jpg", "The TV guide with a programme selected for recording")),
+            frame("guide.jpg", "The TV guide with a programme selected for recording"), flip=True),
     d=split("For the person in charge", "See what your server is doing",
             "A dashboard shows who is watching what, how busy the computer is and what happened recently. Every setting is a plain-language page, not a config file.",
             ["Now playing, with the option to stop a stream",
              "Scheduled tasks with your own timetable",
              "Backups of your settings and watch history",
              "Activity log and one-click updates"],
-            frame("dashboard.jpg", "The Aurora admin dashboard"), flip=True),
+            frame("dashboard.jpg", "The Aurora admin dashboard")),
     cards=card("bolt", "Smart conversion", "Aurora checks each file against what your device can play and converts only what it must.") +
     card("bolt", "Graphics card speed-up", "Use your NVIDIA, Intel or AMD graphics card to convert video faster, with a built-in test button.", True) +
     card("globe", "Watch away from home", "Turn on one switch and Aurora sets up your router so you can reach it from anywhere.", True) +
@@ -253,7 +261,7 @@ features = """<section class="pagehero"><div class="glow"></div><div class="wrap
     card("refresh", "Self-updating", "New versions are checked, verified and installed without you lifting a finger."))
 
 page("features.html", "Features | Aurora Media Server",
-     "Libraries, live TV with a grid guide, recording, Android and Android TV apps, Chromecast and more.", features, "features.html")
+     "Libraries, requests, live TV with a grid guide, recording, Android and Android TV apps, Chromecast and more.", features, "features.html")
 
 # ---------------------------------------------------------------- pricing
 def row(label, free, paid=True):
@@ -315,6 +323,7 @@ pricing = """<section class="pagehero"><div class="glow"></div><div class="wrap"
 """.format(band=BAND, wait=WAIT, rows=(
     grp("Your library") + row("Movies, TV shows and music", True) + row("Posters and descriptions", True) +
     row("Several folders per library", True) + row("Continue watching and Next up", True) +
+    row("Requests, with Radarr and Sonarr", True) + row("Problem reports", True) +
     grp("Playback") + row("Play files untouched where the device can", True) + row("Automatic conversion", True) +
     row("Subtitles and sound track choice", True) + row("Faster conversion with your graphics card", False) +
     grp("Live TV") + row("Live channels (M3U, Xtream, HDHomeRun)", False) + row("Full grid guide", False) +
@@ -426,6 +435,7 @@ privacy = """<section class="pagehero"><div class="wrap"><h1>Privacy</h1><p clas
 <li><b>Updates:</b> Aurora and the Android app ask this website which version they should have, sending only their version number and a random install number (made on your device, not linked to you or your Aurora Pass). We use it to roll updates out step by step and to count which versions are in use. The update itself is downloaded from GitHub.</li>
 <li><b>Posters and descriptions:</b> if you add a film database key, Aurora sends the titles in your library to TMDb to find matching artwork.</li>
 <li><b>Live TV:</b> Aurora connects to the channel and guide sources that you enter.</li>
+<li><b>Requests:</b> Discover asks TMDb for lists of films and series and for what people search for there. Approved requests go to the Radarr or Sonarr server you set up, and news goes to the notification services you choose (for example email, Discord or Telegram).</li>
 <li><b>Chromecast:</b> casting loads Google's casting component in your browser.</li>
 </ul>
 <p>Each of those services receives your internet address, as any website does, and has its own privacy policy.</p>

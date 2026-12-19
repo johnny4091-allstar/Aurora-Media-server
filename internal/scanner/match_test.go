@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/johnny4091-allstar/aurora-media-server/internal/db"
+	"github.com/johnny4091-allstar/aurora-media-server/internal/meta"
 	"github.com/johnny4091-allstar/aurora-media-server/internal/scanner"
 )
 
@@ -32,18 +33,18 @@ func TestAutomaticMatching(t *testing.T) {
 	haveKey := false
 	version := "v1"
 	var calls []string
-	sc := &scanner.Scanner{DB: d, Enrich: func(_ context.Context, kind, title string, year int) (string, string, string, error) {
+	sc := &scanner.Scanner{DB: d, Enrich: func(_ context.Context, kind, title string, year int) (meta.Found, error) {
 		if !haveKey {
-			return "", "", "", errors.New("no key")
+			return meta.Found{}, errors.New("no key")
 		}
 		calls = append(calls, kind+":"+title)
 		if title == "Home Video" {
-			return "", "", "", nil // TMDb does not know it
+			return meta.Found{}, nil // TMDb does not know it
 		}
 		if title == "Doctor Who" && year != 2005 {
 			t.Errorf("show year not passed: %d", year)
 		}
-		return title + " overview " + version, "http://img/" + title + "-" + version + ".jpg", "http://img/" + title + "-wide.jpg", nil
+		return meta.Found{ID: 7, Overview: title + " overview " + version, Poster: "http://img/" + title + "-" + version + ".jpg", Backdrop: "http://img/" + title + "-wide.jpg"}, nil
 	}}
 	ctx := context.Background()
 	count := func(where string) (n int) {
@@ -136,12 +137,12 @@ func TestSameShowMerged(t *testing.T) {
 	}
 	d.Exec(`INSERT INTO libraries(id,name,kind,path) VALUES(1,'T','show',?)`, dir)
 	var queries []string
-	sc := &scanner.Scanner{DB: d, Enrich: func(_ context.Context, kind, title string, year int) (string, string, string, error) {
+	sc := &scanner.Scanner{DB: d, Enrich: func(_ context.Context, kind, title string, year int) (meta.Found, error) {
 		queries = append(queries, title)
 		if title == "Ghosts (UK)" {
-			return "uk", "http://img/uk.jpg", "", nil
+			return meta.Found{ID: 2, Overview: "uk", Poster: "http://img/uk.jpg"}, nil
 		}
-		return "us", "http://img/us.jpg", "", nil // "Ghosts (US)" and "Ghosts" 2021 are the same show
+		return meta.Found{ID: 1, Overview: "us", Poster: "http://img/us.jpg"}, nil // "Ghosts (US)" and "Ghosts" 2021 are the same show
 	}}
 	ctx := context.Background()
 	shows := func() (out []string) {
@@ -157,6 +158,13 @@ func TestSameShowMerged(t *testing.T) {
 	sc.Scan(ctx, 1)
 	if got := shows(); len(got) != 2 || got[0] != "Ghosts (2021):5" || got[1] != "Ghosts (UK):1" {
 		t.Fatalf("after first scan: %v (lookups %v)", got, queries)
+	}
+	// Each show remembers its TMDb number, so requests know it is on the server.
+	var us, uk int
+	d.QueryRow(`SELECT COUNT(*) FROM media WHERE show='Ghosts (2021)' AND tmdb_id=1`).Scan(&us)
+	d.QueryRow(`SELECT COUNT(*) FROM media WHERE show='Ghosts (UK)' AND tmdb_id=2`).Scan(&uk)
+	if us != 5 || uk != 1 {
+		t.Fatalf("TMDb numbers: US %d of 5, UK %d of 1", us, uk)
 	}
 	// A later scan keeps them together and does not look them up again.
 	queries = nil

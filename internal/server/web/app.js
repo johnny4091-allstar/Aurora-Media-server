@@ -93,6 +93,7 @@ async function boot() {
   status = await (await fetch('/api/status')).json();
   try { me = await api('/me'); } catch { me = null; }
   $('#bar').hidden = $('#side').hidden = !me;
+  if (!me) $('#bell').hidden = true;
   document.body.classList.toggle('in', !!me);
   if (!me) return renderLogin();
   [libs, , prefs, liveInfo] = await Promise.all([api('/libraries'), loadMyList(), api('/prefs').catch(() => ({})), api('/live/groups').catch(() => ({ total: 0 }))]); applyPrefs();
@@ -103,10 +104,13 @@ async function boot() {
   const kindIcon = { movie: 'film', show: 'tv', music: 'music' };
   const link = (r, icon, label) => `<a href="#${r}" data-r="${r}">${ic(icon, 24)}<span>${esc(label)}</span></a>`;
   $('#nav').innerHTML = link('/', 'home', 'Home') + libs.map(l => link('/lib/' + l.id, kindIcon[l.kind] || 'film', l.name)).join('') +
-    (liveInfo.total || (passLocked() && me.admin) ? link('/live', 'livetv', 'Live TV') : '') + link('/mylist', 'bookmark', 'My List') + `<a href="#/search" data-r="/search" id="navsearch">${ic('search', 24)}<span>Search</span></a>` +
+    (liveInfo.total || (passLocked() && me.admin) ? link('/live', 'livetv', 'Live TV') : '') + link('/mylist', 'bookmark', 'My List') +
+    (reqOn() ? link('/discover', 'explore', 'Discover') + link('/requests', 'inbox', 'Requests') : '') + `<a href="#/search" data-r="/search" id="navsearch">${ic('search', 24)}<span>Search</span></a>` +
     link('/admin', 'gear', 'Settings');
   $('#navsearch').onclick = e => { e.preventDefault(); $('#search').focus(); };
+  $('#bell').hidden = !reqOn();
   initCast();
+  rqPoll();
   route();
 }
 function renderLogin() {
@@ -190,7 +194,8 @@ const empty = (icon, msg, extra = '') => `<div class="empty"><div class="big">${
 async function route() {
   const id = ++navId, h = decodeURIComponent(location.hash.slice(1)) || '/', app = $('#app');
   clearInterval(featTimer); document.body.classList.toggle('home', h === '/');
-  $$('#nav a').forEach(a => a.classList.toggle('on', a.dataset.r === h || (a.dataset.r !== '/' && h.startsWith(a.dataset.r + '/'))));
+  $$('#nav a').forEach(a => a.classList.toggle('on', a.dataset.r === h || (a.dataset.r !== '/' && (h.startsWith(a.dataset.r + '/') || h.startsWith(a.dataset.r + '?')))));
+  if (innerWidth <= 900) $('#nav a.on')?.scrollIntoView({ inline: 'nearest', block: 'nearest' }); // the bottom bar shows where you are
   app.innerHTML = skeleton(); window.scrollTo(0, 0);
   try {
     let m, html;
@@ -205,6 +210,7 @@ async function route() {
     else if (h === '/live/guide') html = await pageGuide();
     else if (h === '/live/recordings') html = await pageRecordings();
     else if ((m = h.match(/^\/search\/(.+)$/))) html = await pageSearch(m[1]);
+    else if (/^\/(discover|requests|issues)(\/|\?|$)|^\/(movie|tv|person|collection)\/\d+$/.test(h)) html = await rqRoute(h, id);
     else if ((m = h.match(/^\/admin(?:\/(\w+))?(?:\/\w+)?$/))) html = await pageAdmin(m[1], id);
     else html = empty('search', 'Page not found');
     if (id !== navId) return; // a newer navigation superseded this one
@@ -338,7 +344,7 @@ async function pageItem(id) {
     <div class="chips">${m.kind === 'show' ? `<span class="chip">Season ${m.season}</span><span class="chip">Episode ${m.episode}</span>` : ''}${m.year ? `<span class="chip">${m.year}</span>` : ''}${m.duration ? `<span class="chip">${dur(m.duration)}</span>` : ''}${m.watched ? '<span class="chip">✓ Watched</span>' : ''}</div>
     <p class="overview">${esc(m.overview || '')}</p>
     <div class="actions"><button id="a-play">${ic('play', 18)}&nbsp;${resumable ? 'Resume from ' + clock(m.position) : 'Play'}</button>${resumable ? '<button id="a-start" class="ghost">Start over</button>' : ''}
-    <button id="a-mark" class="ghost">${m.watched ? 'Mark unwatched' : 'Mark watched'}</button>${m.kind === 'movie' ? listBtn('media:' + m.id, 'ghost') : ''}${me.admin && m.kind === 'movie' ? '<button id="a-fix" class="ghost">Fix match…</button>' : ''}${m.kind === 'show' ? `<a href="#/show/${enc(m.show)}"><button class="ghost">View all episodes</button></a>` : ''}</div></div></div></div>`;
+    <button id="a-mark" class="ghost">${m.watched ? 'Mark unwatched' : 'Mark watched'}</button>${m.kind === 'movie' ? listBtn('media:' + m.id, 'ghost') : ''}${me.admin && m.kind === 'movie' ? '<button id="a-fix" class="ghost">Fix match…</button>' : ''}${can(PM.issues) ? `<button class="ghost" data-report="${m.id}">${ic('flag', 18)}&nbsp;Report a problem</button>` : ''}${m.kind === 'show' ? `<a href="#/show/${enc(m.show)}"><button class="ghost">View all episodes</button></a>` : ''}</div></div></div></div>`;
 }
 
 async function pageShow(name) {
@@ -357,12 +363,13 @@ async function pageShow(name) {
   afterRender = () => {
     $('#a-play').onclick = () => play(next.id);
     if ($('#a-fix')) $('#a-fix').onclick = () => fixMatch(first.id, 'show', name);
+    if ($('#a-report')) $('#a-report').onclick = () => openReport({ show: name, eps });
     $$('.chips.tabs .chip').forEach(c => c.onclick = () => { store.set('season:' + name, +c.dataset.s); $$('.chips.tabs .chip').forEach(x => x.classList.toggle('sel', x === c)); $('#eps').innerHTML = rows(+c.dataset.s); });
   };
   return `<div class="hero"><div class="bd ${first.backdrop ? 'clear' : ''}" style="background-image:url('${esc(first.backdrop || first.poster || thumbOf(first))}')"></div><div class="in"><div class="pic">${phArt(name, true)}${imgTag(first.poster || thumbOf(first))}</div>
     <div class="info"><h1>${esc(name)}</h1><div class="chips"><span class="chip">${seasons.length} season${seasons.length > 1 ? 's' : ''}</span><span class="chip">${eps.length} episodes</span>${left === 0 ? '<span class="chip">✓ All watched</span>' : `<span class="chip">${left} unwatched</span>`}</div>
     <p class="overview">${esc(first.overview || '')}</p>
-    <div class="actions"><button id="a-play">${ic('play', 18)}&nbsp;${next.position > 10 ? 'Resume' : left === eps.length ? 'Play' : 'Play next'} S${next.season}E${next.episode}</button>${listBtn('show:' + name, 'ghost')}${me.admin ? '<button id="a-fix" class="ghost">Fix match…</button>' : ''}</div></div></div></div>
+    <div class="actions"><button id="a-play">${ic('play', 18)}&nbsp;${next.position > 10 ? 'Resume' : left === eps.length ? 'Play' : 'Play next'} S${next.season}E${next.episode}</button>${listBtn('show:' + name, 'ghost')}${me.admin ? '<button id="a-fix" class="ghost">Fix match…</button>' : ''}${can(PM.issues) ? `<button class="ghost" id="a-report">${ic('flag', 18)}&nbsp;Report a problem</button>` : ''}</div></div></div></div>
     <div class="chips tabs" style="margin-top:20px">${seasons.map(s => `<span class="chip ${s === sel ? 'sel' : ''}" data-s="${s}">${s === 0 ? 'Specials' : 'Season ' + s}</span>`).join('')}</div><div class="eplist" id="eps">${rows(sel)}</div>`;
 }
 
@@ -386,7 +393,7 @@ async function pageSearch(q) {
   return `<div class="toolbar"><h1>Results for “${esc(q)}”</h1><span class="mut">${items.length} found</span></div>` +
     (vid.length ? `<div class="grid w">${vid.map(m => cardItem(m, { ratio: 'w' })).join('')}</div>` : '') +
     (mus.length ? `<h2>Tracks</h2><div class="tracks">${mus.map((t, i) => `<div data-i="${i}"><span class="n">♪</span><div class="g"><div>${esc(t.title)}</div><span class="mut">${esc(t.artist)} · ${esc(t.album)}</span></div><span class="mut">${clock(t.duration)}</span></div>`).join('')}</div>` : '') +
-    (items.length ? '' : empty('search', `Nothing matches “${esc(q)}”.`));
+    (items.length ? '' : reqOn() ? '' : empty('search', `Nothing matches “${esc(q)}”.`)) + (reqOn() ? rqSearchRow(q, items.length) : '');
 }
 
 /* ---------- global events ---------- */
@@ -955,7 +962,7 @@ async function liveRecPick(k) {
 
 /* ---------- admin ---------- */
 /* ---------- Settings front page: topics as tiles, with search ---------- */
-const GROUP_HUE = { 'My preferences': 170, Server: 255, Devices: 205, Advanced: 35 };
+const GROUP_HUE = { 'My preferences': 170, Server: 255, Requests: 300, Devices: 205, Advanced: 35 };
 const ADMIN_BLURB = { overview: 'How your server is doing right now: version, alerts, who is watching and what happened lately.' };
 function adminHub(groups) {
   document.title = 'Settings · Aurora';
@@ -1001,6 +1008,11 @@ async function pageAdmin(tab, nid) {
     ['backup', 'Backups', 'backup', 'Save a copy of your users, watch history and settings, and bring it back later.'],
     ['updates', 'Updates', 'update', 'Keep Aurora up to date.'],
     ['activity', 'History', 'info', 'Sign-ins, playback and other things that happened on this server.']]],
+  ['Requests', [
+    ['requests', 'Requests', 'inbox', 'Let people ask for movies and series that are not on the server yet, and choose what Discover shows.'],
+    ['services', 'Radarr & Sonarr', 'dl', 'Optional. Send approved requests to Radarr (movies) and Sonarr (series) so they are fetched for you.'],
+    ['notify', 'Notifications', 'bell', 'Where news about requests and problems goes: email, Discord, Slack, Telegram and more.'],
+    ['access', 'Access & limits', 'shield', 'What each person may ask for, and how much. Administrators can always do everything.']]],
   ['Devices', [
     ['devices', 'Devices', 'devices', 'Browsers, phones and TVs that are signed in right now.'],
     ['remote', 'Phones & TVs', 'tv', 'How to watch on phones, tablets and TVs, at home and away.'],
@@ -1022,6 +1034,7 @@ async function pageAdmin(tab, nid) {
   const val = id => $(id).value, flash = (el, msg, cls = 'ok') => { el.className = cls; el.textContent = msg; };
   const sw = (id, on, label) => `<label class="swrow"><input type="checkbox" class="sw" id="${id}" ${on ? 'checked' : ''}><span>${label}</span></label>`;
   const kindName = { movie: 'Movies', show: 'TV shows', music: 'Music' }, kindIcon = { movie: 'film', show: 'tv', music: 'music' };
+  if (['requests', 'services', 'notify', 'access'].includes(tab)) return adminRequests(tab, head, foot, { sw, val, flash, ago, ini });
 
   if (tab === 'pass') {
     const ps = await api('/pass');
@@ -1221,8 +1234,11 @@ async function pageAdmin(tab, nid) {
     afterRender = () => {
       $('#pwgo').onclick = async () => { if (val('#pw2') !== val('#pw3')) return flash($('#pwm'), 'The two new passwords do not match.', 'err'); try { await api('/me/password', 'POST', { old: val('#pw1'), new: val('#pw2') }); flash($('#pwm'), 'Password changed.'); ['pw1', 'pw2', 'pw3'].forEach(i => $('#' + i).value = ''); } catch (e) { flash($('#pwm'), e.message, 'err'); } };
       $('#out').onclick = async () => { await api('/logout', 'POST'); stopAll(); me = null; boot(); };
+      if ($('#pemgo')) $('#pemgo').onclick = async () => { try { await api('/me/email', 'PUT', { email: val('#pem') }); me.email = val('#pem').trim(); flash($('#pemm'), 'Saved.'); } catch (e) { flash($('#pemm'), e.message, 'err'); } };
     };
     return head + `<div class="panel flush"><div class="hrow"><span class="av">${esc(ini(me.name))}</span><div class="g"><b>${esc(me.name)}</b><span>${me.admin ? 'Administrator: can change settings and manage users' : 'Viewer: can watch and listen'}</span></div><button class="ghost sm" id="out">Sign out</button></div></div>
+    ${reqOn() ? `<div class="panel"><h2>Email for news</h2><p class="mut">When this server sends email, you hear here about your requests and the problems you report.</p>
+    <div class="frow"><label>Email address</label><input id="pem" type="email" value="${esc(me.email || '')}" placeholder="you@example.com" autocomplete="email"><button id="pemgo">Save</button><span id="pemm"></span></div></div>` : ''}
     <div class="panel"><h2>Change password</h2>
     <div class="frow"><label>Current password</label><input id="pw1" type="password" autocomplete="current-password"></div>
     <div class="frow"><label>New password</label><input id="pw2" type="password" placeholder="At least 6 characters" autocomplete="new-password"></div>
@@ -1545,11 +1561,16 @@ async function browse(p, inp = '#lp', boxSel = '#fsbox') {
   $$('[data-fs]', box).forEach(d => d.onclick = () => browse(d.dataset.fs, inp, boxSel));
   $('#pick').onclick = () => { $(inp).value = r.path; box.innerHTML = ''; if (inp === '#lp' && !$('#ln').value) $('#ln').value = r.path.split(/[\\/]/).filter(Boolean).pop() || ''; };
 }
-boot();
+document.addEventListener('DOMContentLoaded', () => boot()); // after requests.js has loaded too
 
 /* ---------- modal + manual metadata match ---------- */
-function modal(html) { $('#mbody').innerHTML = html; $('#modal').hidden = false; }
-const closeModal = () => $('#modal').hidden = true;
+/* a dialog; with a remote, the choice starts inside it and goes back where it was afterwards */
+function modal(html) {
+  if ($('#modal').hidden) modal.from = document.activeElement;
+  $('.mbox').className = 'mbox'; $('#mbody').innerHTML = html; $('#modal').hidden = false;
+  if (dpad) setTimeout(() => { const f = visibleFocusables().find(el => !el.matches('[data-close]')); f?.focus(); }, 60);
+}
+const closeModal = () => { $('#modal').hidden = true; const f = modal.from; modal.from = null; if (f && f.isConnected && dpad) f.focus({ preventScroll: true }); };
 $('#modal').addEventListener('click', e => { if (e.target.id === 'modal' || e.target.closest('[data-close]')) closeModal(); });
 function fixMatch(id, kind, name) {
   modal(`<h2 style="margin-top:0">Fix match</h2><div class="frow"><input id="mq" type="text" value="${esc(name)}" style="flex:1"><button id="mgo">Search TMDb</button></div><div id="mres" class="mut">Search for the correct title.</div><div class="frow"><button class="ghost" data-close>Cancel</button></div>`);
@@ -1560,7 +1581,7 @@ function fixMatch(id, kind, name) {
       $('#mres').innerHTML = r.length ? `<div class="mlist">${r.map((c, i) => `<div data-pick="${i}">${c.poster ? `<img src="${esc(c.poster)}" alt="">` : '<span class="ph2"></span>'}<div><b>${esc(c.title)}</b> <span class="mut">${c.year || ''}</span><div class="mut" style="font-size:13px">${esc((c.overview || '').slice(0, 160))}</div></div></div>`).join('')}</div>` : 'No results.';
       $$('[data-pick]').forEach(el => el.onclick = async () => {
         const c = r[+el.dataset.pick];
-        await api(`/media/${id}/match`, 'POST', { title: c.title, year: c.year, overview: c.overview, poster: c.poster, backdrop: c.backdrop, scope: kind === 'show' ? 'show' : 'item' });
+        await api(`/media/${id}/match`, 'POST', { tmdbId: c.id || 0, title: c.title, year: c.year, overview: c.overview, poster: c.poster, backdrop: c.backdrop, scope: kind === 'show' ? 'show' : 'item' });
         closeModal(); toast('Match updated'); route();
       });
     } catch (e) { $('#mres').innerHTML = `<span class="err">${esc(e.message)}</span>`; }
@@ -1574,9 +1595,11 @@ window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); instal
 if ('serviceWorker' in navigator && isSecureContext) navigator.serviceWorker.register('/sw.js').catch(() => { });
 
 /* ---------- remote-control / D-pad navigation (TV browsers, keyboards) ---------- */
-const FOCUSABLE = 'a.card, a[href], button:not([disabled]), input:not([type=hidden]), select, [data-play], [data-i], .chip[data-s], .mlist [data-pick], .tracks>div, .eplist>div, .chan';
+const FOCUSABLE = 'a.card, a[href], button:not([disabled]), input:not([type=hidden]), select, textarea, [data-play], [data-i], .chip[data-s], .mlist [data-pick], .tracks>div, .eplist>div, .chan, .sr[tabindex]';
 function visibleFocusables() {
+  const box = !$('#modal').hidden ? $('#modal') : $('#bellpanel'); // an open dialog keeps the remote inside it
   const list = $$(FOCUSABLE).filter(el => {
+    if (box && !box.contains(el)) return false;
     if (el.closest('[hidden]') || el.closest('#player') && $('#player').hidden) return false;
     if (LV.ch && !el.closest('#livep')) return false;
     const r = el.getBoundingClientRect(); if (r.width < 4 || r.height < 4) return false;
@@ -1606,12 +1629,13 @@ document.addEventListener('touchstart', () => { dpad = false; }, { capture: true
 document.addEventListener('keydown', e => {
   if (!$('#player').hidden || e.ctrlKey || e.metaKey || e.altKey) return;
   const t = e.target, typing = /INPUT|TEXTAREA|SELECT/.test(t.tagName) && t.type !== 'range' && t.type !== 'checkbox';
-  if (e.key === 'Enter' && t.matches?.('[data-play]:not(a):not(button), .tracks>div, .eplist>div, .chip[data-s], [data-pick], .chan')) { e.preventDefault(); t.click(); return; }
+  if (e.key === 'Enter' && t.matches?.('[data-play]:not(a):not(button), .tracks>div, .eplist>div, .chip[data-s], [data-pick], .chan, input[type=checkbox], input[type=radio]')) { e.preventDefault(); t.click(); return; }
   if (typing) {
     if (e.key === 'Escape') t.blur();
     // up and down still leave a text box, so a remote never gets stuck in one
     if (!(e.key === 'ArrowUp' || e.key === 'ArrowDown') || t.tagName !== 'INPUT') return;
   }
+  if (['Escape', 'Backspace', 'BrowserBack', 'GoBack'].includes(e.key) && (!$('#modal').hidden || $('#bellpanel'))) { e.preventDefault(); if ($('#bellpanel')) { $('#bellpanel').remove(); $('#bell').focus(); } else closeModal(); return; }
   if ((e.key === 'Backspace' || e.key === 'BrowserBack' || e.key === 'GoBack') && location.hash.length > 2) { e.preventDefault(); history.back(); return; }
   const d = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key]; if (!d || t.type === 'range') return;
   dpad = true;
