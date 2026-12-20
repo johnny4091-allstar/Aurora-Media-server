@@ -36,7 +36,7 @@ import java.net.URL;
 class Updater {
     static final String ACTION_INSTALL_STATUS = "com.auroramediaserver.app.INSTALL_STATUS";
     private static final String RELEASES = "https://api.github.com/repos/johnny4091-allstar/Aurora-Media-server/releases/";
-    private static final String CONTROLLER = "https://aurora-media-server.netlify.app/api/updates/check";
+    private static final String CONTROLLER = "https://aurora-media-server.org/api/updates/check";
     private static final String ASSET = "Aurora-android.apk";
     private static final long CHECK_EVERY_MS = 12L * 60 * 60 * 1000;
 

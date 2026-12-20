@@ -34,7 +34,7 @@ type Updater struct {
 	Client  *http.Client
 	ExePath string // default os.Executable()
 
-	Controller string // the Aurora website, e.g. https://aurora-media-server.netlify.app ("" = none)
+	Controller string // the Aurora website, e.g. https://aurora-media-server.org ("" = none)
 	InstallID  string // anonymous id of this install, for gradual rollouts and version counts
 	App        string // which program the update controller is asked about: server (default) or requests
 	Asset      string // the release file to install; default AssetName()

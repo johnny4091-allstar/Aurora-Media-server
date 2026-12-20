@@ -48,7 +48,7 @@
   <h2 class="center">Three ways to run it on Linux</h2>
   <div class="ways">
     <div class="card"><span class="eyebrow">Recommended</span><h3>One command</h3><p>Downloads Aurora, checks it, installs ffmpeg, and sets it up as a service that starts with the computer. Run the same command again to update, or update from Aurora's settings.</p>
-      <div class="cmd"><code>curl -fsSL aurora-media-server.netlify.app/install.sh | sudo sh</code><button class="cp" type="button" aria-label="Copy the command"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg></button></div>
+      <div class="cmd"><code>curl -fsSL aurora-media-server.org/install.sh | sudo sh</code><button class="cp" type="button" aria-label="Copy the command"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg></button></div>
       <p class="sm">Aurora Requests: add <code>-s requests</code> at the end. To remove Aurora: add <code>-s uninstall</code>. <a href="install.sh">Read the script</a></p></div>
     <div class="card"><span class="eyebrow">Docker</span><h3>A container</h3><p>For servers that already run everything in Docker or on a NAS. Point it at your media folders and a folder for Aurora's data. <a href="https://github.com/johnny4091-allstar/Aurora-Media-server/blob/main/docker/compose.yaml">Full example</a></p>
       <pre class="cmd">services:

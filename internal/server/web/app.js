@@ -192,7 +192,7 @@ function cardAlbum(a) { return `<a class="card album" href="#/album/${enc(a.arti
 const ratioOf = items => items.some(i => i.poster) ? 'p' : 'w';
 function row(title, html, href) { return `<div class="rowhead"><h2>${esc(title)}</h2><button class="ib" data-scroll="-1" aria-label="Scroll left">${ic('left')}</button><button class="ib" data-scroll="1" aria-label="Scroll right">${ic('right')}</button>${href ? `<a class="seeall" href="${href}">See All ${ic('right', 18)}</a>` : ''}</div><div class="rowscroll">${html}</div>`; }
 const skeleton = () => `<div class="sk" style="height:34px;width:240px;margin:20px 0"></div><div class="grid p">${Array(12).fill('<div class="sk" style="aspect-ratio:2/3"></div>').join('')}</div>`;
-const SITE = 'https://aurora-media-server.netlify.app';
+const SITE = 'https://aurora-media-server.org';
 const passLocked = () => !!status.passRequired && !status.pass;
 const passWall = what => `<div class="empty passwall"><div class="passbadge">${ic('key', 34)}</div><h2>${what} part of Aurora Pass</h2>` +
   (me.admin ? `<p>Aurora Pass adds live TV and recording, watching away from home and faster conversion with your graphics card.</p><p><a href="#/admin/pass"><button>Enter your key</button></a> <a href="${SITE}/pricing.html" target="_blank" rel="noopener"><button class="ghost">See plans</button></a></p>`

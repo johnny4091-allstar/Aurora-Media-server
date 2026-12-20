@@ -19,8 +19,10 @@ import (
 // PublicKey is the licence server's Ed25519 key. Passes signed by anything else are refused.
 var PublicKey = "1XYxMPfSO3gAo5zJrR09CPxbZALUywyXoK+UB/Ufkxc="
 
-// DefaultServer is where keys are checked. AURORA_LICENSE_URL overrides it (for testing).
-const DefaultServer = "https://aurora-media-server.netlify.app"
+// DefaultServer is where keys are checked and updates are offered: the Aurora website. Older
+// versions use https://aurora-media-server.netlify.app, which serves the same site and must keep
+// working. AURORA_LICENSE_URL overrides it (for testing).
+const DefaultServer = "https://aurora-media-server.org"
 
 func ServerURL() string {
 	if u := strings.TrimRight(os.Getenv("AURORA_LICENSE_URL"), "/"); u != "" {

@@ -35,8 +35,8 @@ I = {
     "term": svg('<rect x="3" y="4" width="18" height="16" rx="2.500"/><path d="M7 9l3 3-3 3M12.500 15H17"/>'),
     "copy": svg('<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/>'),
 }
-SITE = "https://aurora-media-server.netlify.app"
-INSTALL = "curl -fsSL aurora-media-server.netlify.app/install.sh | sudo sh"
+SITE = "https://aurora-media-server.org"
+INSTALL = "curl -fsSL aurora-media-server.org/install.sh | sudo sh"
 PASS = '<span class="pass">Aurora Pass</span>'
 
 
@@ -507,6 +507,6 @@ with open(os.path.join(OUT, "admin.html"), "w") as f:
 print("built", sorted(f for f in os.listdir(OUT) if f.endswith(".html")))
 
 # ---------------------------------------------------------------- Linux install script
-# Served at /install.sh: "curl -fsSL aurora-media-server.netlify.app/install.sh | sudo sh"
+# Served at /install.sh: "curl -fsSL aurora-media-server.org/install.sh | sudo sh"
 import shutil
 shutil.copyfile(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "installer", "install.sh"), os.path.join(OUT, "install.sh"))
