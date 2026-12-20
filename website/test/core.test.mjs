@@ -234,4 +234,15 @@ test("update controller: newest by default, then hold, pause, rollout and requir
   assert.equal(g.stats.android.installs, 1);
   assert.deepEqual(g.stats.android.versions, [{ v: "1.0.20", n: 1 }]);
   assert.equal(g.stats.server.installs, 0);
+  // and what was changed, newest first
+  assert.equal(g.log[0].app, "server");
+  assert.equal(g.log[0].what, "rollout 60% → 0%, required: 1.0.20");
+  assert.equal(g.log[g.log.length - 1].what, "held at 1.0.20, new message");
+  assert.equal(g.log.length, 5);
+  // installs not heard from in 90 days are forgotten
+  const before = (await ctx.store.list("upd/seen/")).length;
+  ctx.now += 60 * DAY;
+  await adm("GET", "updates");
+  assert.ok(before > 100, "install records: " + before);
+  assert.equal((await ctx.store.list("upd/seen/")).length, 1); // only the phone seen 60 days ago is left
 });

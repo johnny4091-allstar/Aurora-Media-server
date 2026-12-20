@@ -116,8 +116,9 @@ class Updater {
                 final boolean required = pol != null && pol.optBoolean("required");
                 String endpoint = RELEASES + "latest";
                 if (mode.equals("paused") || mode.equals("wait")) {
+                    // Not "up to date": the owner paused updates, or this device's turn has not come yet.
                     prefs.edit().putLong("update_checked", System.currentTimeMillis()).apply();
-                    if (loud) act.runOnUiThread(() -> toast("Aurora is up to date (" + installedVersion(act) + ")."));
+                    if (loud) act.runOnUiThread(() -> toast("No update is offered to this device right now. You have " + installedVersion(act) + "."));
                     return;
                 }
                 if (mode.equals("hold")) {

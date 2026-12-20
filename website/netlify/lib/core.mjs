@@ -239,8 +239,7 @@ async function updateCheck(store, url, now) {
 async function updateAdmin(store, req, now) {
   if (req.method === "GET") {
     const p = await policy(store);
-    const keys = (await store.list("upd/seen/")).slice(0, 20000);
-    const seen = (await Promise.all(keys.map(async (k) => [k.split("/")[2], await store.get(k)]))).filter((x) => x[1]);
+    const seen = await seenInstalls(store, now);
     const stats = {};
     for (const a of APPS) {
       const recent = seen.filter(([app, r]) => app === a && now - r.at < 30 * DAY);
@@ -250,7 +249,7 @@ async function updateAdmin(store, req, now) {
         versions: Object.entries(by).sort((x, y) => cmpVer(y[0], x[0])).map(([v, n]) => ({ v, n })) };
     }
     const saved = (await store.get("upd/policy")) || {};
-    return json(200, { ok: true, policy: p, stats, updated: saved.updated || 0 });
+    return json(200, { ok: true, policy: p, stats, updated: saved.updated || 0, log: (await store.get("upd/log")) || [] });
   }
   if (req.method === "POST") {
     const b = await req.json().catch(() => ({}));
@@ -266,12 +265,47 @@ async function updateAdmin(store, req, now) {
     const rollout = Math.min(100, Math.max(0, Math.round(Number(r.rollout))));
     if (!Number.isFinite(rollout)) return fail(400, "bad_rollout", "Rollout is a percentage from 0 to 100.");
     const saved = (await store.get("upd/policy")) || {};
+    const before = { ...DEFAULT_RULE, ...(saved[app] || {}) };
     saved[app] = { mode: r.mode, version: r.mode === "hold" ? version : "", rollout, minimum, message: String(r.message || "").slice(0, 300).trim() };
     saved.updated = now;
     await store.set("upd/policy", saved);
+    // a short history of what was changed, newest first
+    const what = describeChange(before, saved[app]);
+    if (what) {
+      const log = (await store.get("upd/log")) || [];
+      log.unshift({ at: now, app, what });
+      await store.set("upd/log", log.slice(0, 30));
+    }
     return json(200, { ok: true, rule: saved[app] });
   }
   return fail(405, "bad_method", "Not allowed.");
+}
+
+// seenInstalls reads every install's last check-in, a batch at a time so a large number of
+// installs cannot overwhelm the store, and removes installs not heard from in 90 days.
+async function seenInstalls(store, now) {
+  const keys = (await store.list("upd/seen/")).slice(0, 50000), out = [], stale = [];
+  for (let i = 0; i < keys.length; i += 100) {
+    const part = await Promise.all(keys.slice(i, i + 100).map(async (k) => [k, await store.get(k)]));
+    for (const [k, r] of part) {
+      if (!r) continue;
+      if (now - r.at > 90 * DAY) stale.push(k); else out.push([k.split("/")[2], r]);
+    }
+  }
+  for (let i = 0; i < stale.length; i += 100) await Promise.all(stale.slice(i, i + 100).map((k) => store.del(k)));
+  return out;
+}
+
+// describeChange says in a few words what an owner changed, for the history list.
+function describeChange(a, b) {
+  const parts = [];
+  if (a.mode !== b.mode || a.version !== b.version) {
+    parts.push(b.mode === "hold" ? "held at " + b.version : b.mode === "paused" ? "paused" : "newest release");
+  }
+  if (a.rollout !== b.rollout) parts.push("rollout " + a.rollout + "% → " + b.rollout + "%");
+  if (a.minimum !== b.minimum) parts.push(b.minimum ? "required: " + b.minimum : "nothing required");
+  if (a.message !== b.message) parts.push(b.message ? "new message" : "message removed");
+  return parts.join(", ");
 }
 
 // ------------------------------------------------------------- admin
