@@ -38,6 +38,13 @@ CREATE TABLE IF NOT EXISTS live_favs(
   channel_id INTEGER NOT NULL REFERENCES live_channels(id) ON DELETE CASCADE, PRIMARY KEY(user_id, channel_id));
 `
 
+// StopProcesses ends every conversion and live stream, so no converter outlives the server
+// (a stopped or restarting server would otherwise leave them holding tuners and connections).
+func (s *Server) StopProcesses() {
+	s.TC.StopAll()
+	s.live().StopAll()
+}
+
 func (s *Server) live() *livetv.Streams {
 	s.liveOnce.Do(func() {
 		s.DB.Exec(liveSchema)
@@ -166,7 +173,8 @@ func (s *Server) storeChannels(source int64, chans []livetv.Channel) error {
 	defer tx.Rollback()
 	stamp := time.Now().UnixNano()
 	st, err := tx.Prepare(`INSERT INTO live_channels(source_id,key,name,number,logo,grp,tvg_id,url,sort,seen) VALUES(?,?,?,?,?,?,?,?,?,?)
-		ON CONFLICT(source_id,key) DO UPDATE SET name=excluded.name,number=excluded.number,logo=excluded.logo,grp=excluded.grp,tvg_id=excluded.tvg_id,url=excluded.url,sort=excluded.sort,seen=excluded.seen`)
+		ON CONFLICT(source_id,key) DO UPDATE SET name=excluded.name,number=excluded.number,logo=excluded.logo,grp=excluded.grp,
+		tvg_id=CASE WHEN excluded.tvg_id!='' THEN excluded.tvg_id ELSE live_channels.tvg_id END,url=excluded.url,sort=excluded.sort,seen=excluded.seen`)
 	if err != nil {
 		return err
 	}
@@ -176,6 +184,15 @@ func (s *Server) storeChannels(source int64, chans []livetv.Channel) error {
 			return err
 		}
 	}
+	// A channel whose address changed (some providers put a fresh token in every address) is the
+	// channel with the same name in this refresh: its series rules, favourites and bookings follow it.
+	same := `(SELECT n.id FROM live_channels n JOIN live_channels o ON o.id=%s.channel_id
+		WHERE n.source_id=o.source_id AND n.seen=? AND n.name=o.name ORDER BY n.sort LIMIT 1)`
+	gone := `channel_id IN (SELECT id FROM live_channels WHERE source_id=? AND seen!=?)`
+	for _, t := range []string{"live_rules", "live_favs"} {
+		tx.Exec(`UPDATE OR IGNORE `+t+` SET channel_id=`+fmt.Sprintf(same, t)+` WHERE `+gone+` AND `+fmt.Sprintf(same, t)+` IS NOT NULL`, stamp, source, stamp, stamp)
+	}
+	tx.Exec(`UPDATE live_recordings SET channel_id=`+fmt.Sprintf(same, "live_recordings")+` WHERE status='scheduled' AND `+gone+` AND `+fmt.Sprintf(same, "live_recordings")+` IS NOT NULL`, stamp, source, stamp, stamp)
 	tx.Exec(`DELETE FROM live_channels WHERE source_id=? AND seen!=?`, source, stamp) // channels the source dropped
 	tx.Exec(`UPDATE live_sources SET last_at=?,last_error='' WHERE id=?`, time.Now().Unix(), source)
 	return tx.Commit()

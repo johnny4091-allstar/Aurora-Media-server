@@ -395,19 +395,24 @@ func (s *Server) saveProgress(w http.ResponseWriter, r *http.Request) {
 // ---- sidecar subtitles (.srt / .vtt next to the video) ----
 
 func sidecarSubs(video string) []string {
-	base := strings.TrimSuffix(video, filepath.Ext(video))
+	dir := filepath.Dir(video)
+	stem := strings.TrimSuffix(filepath.Base(video), filepath.Ext(video)) + "."
+	ents, err := os.ReadDir(dir)
+	if err != nil {
+		return nil
+	}
 	var out []string
-	matches, _ := filepath.Glob(escapeGlob(base) + "*")
-	for _, m := range matches {
-		ext := strings.ToLower(filepath.Ext(m))
-		if ext == ".srt" || ext == ".vtt" {
-			out = append(out, m)
+	for _, e := range ents {
+		n := e.Name()
+		if e.IsDir() || len(n) <= len(stem) || !strings.EqualFold(n[:len(stem)], stem) {
+			continue
+		}
+		if ext := strings.ToLower(filepath.Ext(n)); ext == ".srt" || ext == ".vtt" {
+			out = append(out, filepath.Join(dir, n))
 		}
 	}
 	return out
 }
-
-func escapeGlob(s string) string { return regexp.MustCompile(`[\[\]*?\\]`).ReplaceAllString(s, `\$0`) }
 
 func (s *Server) listSubs(w http.ResponseWriter, r *http.Request) {
 	p, ok := s.mediaPath(r)

@@ -348,6 +348,9 @@ func (s *Server) ping(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.touchPlay(r, pathID(r), b.Position, b.Duration, b.Paused, b.Stopped)
+	if !b.Stopped { // a paused player keeps its conversion
+		s.TC.TouchMedia(pathID(r))
+	}
 	writeJSON(w, 200, map[string]bool{"ok": true})
 }
 

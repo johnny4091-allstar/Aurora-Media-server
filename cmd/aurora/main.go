@@ -126,7 +126,8 @@ func run(ctx context.Context, dataDir string, restart func()) error {
 	remoteDone := make(chan struct{})
 	go func() { srv.Remote.Run(ctx); close(remoteDone) }()
 	defer func() { <-remoteDone }() // let it close the router port before exiting
-	srv.Restart = restart
+	srv.Restart = func() { srv.StopProcesses(); restart() }
+	defer srv.StopProcesses() // the server is stopping: end conversions and live streams too
 	srv.StartBackground(ctx)
 
 	hs := &http.Server{Addr: fmt.Sprintf(":%d", cfg.Port), Handler: srv.Handler()}

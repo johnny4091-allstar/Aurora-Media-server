@@ -133,12 +133,41 @@ func (s *Server) applyRules() {
 		s.DB.Exec(`INSERT INTO live_recordings(channel_id,channel,title,descr,start,stop,user,rule_id,created_at) VALUES(?,?,?,?,?,?,?,?,?)`,
 			h.ch, h.chName, h.t, h.d, h.start, h.stop, h.user, h.rule, now)
 	}
+	// An episode the guide moved (20:00 became 20:05): the old time slot now holds something
+	// else in the guide, so its booking goes. Without guide data for that time, it stays.
+	s.DB.Exec(`DELETE FROM live_recordings WHERE status='scheduled' AND rule_id>0 AND start>?
+		AND NOT EXISTS(SELECT 1 FROM live_channels c JOIN live_programs p ON p.source_id=c.source_id AND p.tvg_id=c.tvg_id
+			WHERE c.id=live_recordings.channel_id AND p.start=live_recordings.start AND p.title=live_recordings.title COLLATE NOCASE)
+		AND EXISTS(SELECT 1 FROM live_channels c JOIN live_programs p ON p.source_id=c.source_id AND p.tvg_id=c.tvg_id
+			WHERE c.id=live_recordings.channel_id AND p.start<=live_recordings.start AND p.stop>live_recordings.start)`, now+60)
+	// Cancelled episodes are remembered for a while so the rule does not book them again.
+	s.DB.Exec(`DELETE FROM live_recordings WHERE status='cancelled' AND stop<?`, now-3*86400)
 }
 
 func (s *Server) startDue(ctx context.Context) {
 	before, after := s.dvrPads()
 	now := time.Now()
-	// Anything whose time passed while the server was off, or before it could start.
+	// Anything whose time passed while the server was off, or before it could start. What was
+	// recorded before that is kept and can be played like any finished recording.
+	if rows, err := s.DB.Query(`SELECT id,file,size FROM live_recordings WHERE status='scheduled' AND stop<=? AND size>0 AND file!=''`, now.Add(-after).Unix()); err == nil {
+		type part struct {
+			id   int64
+			file string
+			size int64
+		}
+		var parts []part
+		for rows.Next() {
+			var p part
+			rows.Scan(&p.id, &p.file, &p.size)
+			parts = append(parts, p)
+		}
+		rows.Close()
+		for _, p := range parts {
+			if _, err := os.Stat(p.file); err == nil {
+				s.finishRecording(p.id, p.file, p.size)
+			}
+		}
+	}
 	s.DB.Exec(`UPDATE live_recordings SET status=CASE WHEN size>0 THEN 'done' ELSE 'failed' END,
 		error=CASE WHEN size>0 THEN error ELSE 'Aurora was not running at the time of this programme' END WHERE status='scheduled' AND stop<=?`, now.Add(-after).Unix())
 	rows, err := s.DB.Query(`SELECT id,channel_id,title,stop FROM live_recordings WHERE status='scheduled' AND start<=? ORDER BY start`, now.Add(before).Unix())
@@ -243,7 +272,7 @@ func (s *Server) record(ctx context.Context, id, channel int64, until time.Time)
 	for ctx.Err() == nil && time.Now().Before(until) {
 		args := []string{"-hide_banner", "-loglevel", "error"}
 		if strings.HasPrefix(url, "http://") || strings.HasPrefix(url, "https://") {
-			args = append(args, "-user_agent", livetv.UserAgent, "-reconnect", "1", "-reconnect_streamed", "1", "-reconnect_delay_max", "4")
+			args = append(args, "-user_agent", livetv.UserAgent, "-rw_timeout", "20000000", "-reconnect", "1", "-reconnect_streamed", "1", "-reconnect_delay_max", "4")
 		}
 		args = append(args, "-fflags", "+genpts+discardcorrupt", "-i", url, "-map", "0:v:0?", "-map", "0:a?", "-c", "copy", "-f", "mpegts", "pipe:1")
 		cmd := exec.CommandContext(ctx, bin, args...)
@@ -303,6 +332,10 @@ func (s *Server) record(ctx context.Context, id, channel int64, until time.Time)
 		}
 	}
 	out.Close()
+	if s.dvrCtx != nil && s.dvrCtx.Err() != nil && time.Now().Before(until) {
+		s.DB.Exec(`UPDATE live_recordings SET size=? WHERE id=?`, size, id)
+		return // Aurora is stopping: the recording resumes into the same file when it starts again
+	}
 	if size == 0 {
 		os.Remove(file) // an empty file left by a channel that never sent anything
 		if lastErr == "" {
@@ -348,14 +381,11 @@ func (s *Server) finishRecording(id int64, file string, size int64) {
 		if fi != nil {
 			mtime = fi.ModTime().Unix()
 		}
-		res, err := s.DB.Exec(`INSERT INTO media(library_id,path,kind,title,year,duration,size,mtime,overview,added_at,manual,match_at) VALUES(?,?,'recording',?,?,?,?,?,?,?,1,?)
+		_, err := s.DB.Exec(`INSERT INTO media(library_id,path,kind,title,year,duration,size,mtime,overview,added_at,manual,match_at) VALUES(?,?,'recording',?,?,?,?,?,?,?,1,?)
 			ON CONFLICT(path) DO UPDATE SET duration=excluded.duration,size=excluded.size,mtime=excluded.mtime`,
 			lib, file, title, time.Unix(start, 0).Year(), dur, size, mtime, strings.TrimSpace(chName+" · "+time.Unix(start, 0).Format("Mon 2 Jan 2006, 15:04")+"\n\n"+descr), time.Now().Unix(), time.Now().Unix())
 		if err == nil {
-			mediaID, _ = res.LastInsertId()
-			if mediaID == 0 {
-				s.DB.QueryRow(`SELECT id FROM media WHERE path=?`, file).Scan(&mediaID)
-			}
+			s.DB.QueryRow(`SELECT id FROM media WHERE path=?`, file).Scan(&mediaID)
 		}
 	}
 	s.DB.Exec(`UPDATE live_recordings SET status='done',size=?,media_id=?,error='' WHERE id=?`, size, mediaID, id)
@@ -389,7 +419,7 @@ func (s *Server) listRecordings(w http.ResponseWriter, r *http.Request) {
 	u := userFrom(r)
 	rows, err := s.DB.Query(`SELECT x.id,x.channel_id,x.channel,x.title,x.descr,x.start,x.stop,x.status,x.size,x.error,x.user,x.rule_id!=0,x.media_id,
 		COALESCE(p.position,0),COALESCE(p.watched,0),COALESCE(m.duration,0)
-		FROM live_recordings x LEFT JOIN media m ON m.id=x.media_id LEFT JOIN progress p ON p.media_id=x.media_id AND p.user_id=? ORDER BY x.start DESC LIMIT 500`, u.ID)
+		FROM live_recordings x LEFT JOIN media m ON m.id=x.media_id LEFT JOIN progress p ON p.media_id=x.media_id AND p.user_id=? WHERE x.status!='cancelled' ORDER BY x.start DESC LIMIT 500`, u.ID)
 	if err != nil {
 		fail(w, 500, err.Error())
 		return
@@ -463,6 +493,8 @@ func (s *Server) addRecording(w http.ResponseWriter, r *http.Request) {
 	}
 	var id int64
 	var status string
+	// Booking by hand undoes an earlier "don't record this episode".
+	s.DB.Exec(`DELETE FROM live_recordings WHERE channel_id=? AND start=? AND status='cancelled'`, b.ChannelID, b.Start)
 	if s.DB.QueryRow(`SELECT id,status FROM live_recordings WHERE channel_id=? AND start=? AND status IN('scheduled','recording')`, b.ChannelID, b.Start).Scan(&id, &status) == nil {
 		if ruleID != 0 {
 			s.DB.Exec(`UPDATE live_recordings SET rule_id=? WHERE id=?`, ruleID, id)
@@ -517,7 +549,13 @@ func (s *Server) delRecording(w http.ResponseWriter, r *http.Request) {
 	if mediaID != 0 {
 		s.DB.Exec(`DELETE FROM media WHERE id=? AND kind='recording'`, mediaID)
 	}
-	s.DB.Exec(`DELETE FROM live_recordings WHERE id=?`, id)
+	var rule int64
+	s.DB.QueryRow(`SELECT rule_id FROM live_recordings WHERE id=?`, id).Scan(&rule)
+	if rule > 0 { // keep a note, or the series rule books the same episode again within a minute
+		s.DB.Exec(`UPDATE live_recordings SET status='cancelled',file='',media_id=0,size=0 WHERE id=?`, id)
+	} else {
+		s.DB.Exec(`DELETE FROM live_recordings WHERE id=?`, id)
+	}
 	writeJSON(w, 200, map[string]string{"result": "deleted"})
 }
 

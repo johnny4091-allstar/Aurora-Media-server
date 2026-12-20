@@ -630,7 +630,10 @@ func TestReviewFixes(t *testing.T) {
 	codes := make(chan int, 10)
 	for i := 0; i < 10; i++ {
 		wg.Add(1)
-		go func() { defer wg.Done(); codes <- sam.do("POST", "/api/requests", map[string]any{"kind": "movie", "tmdbId": 603}, nil) }()
+		go func() {
+			defer wg.Done()
+			codes <- sam.do("POST", "/api/requests", map[string]any{"kind": "movie", "tmdbId": 603}, nil)
+		}()
 	}
 	wg.Wait()
 	close(codes)

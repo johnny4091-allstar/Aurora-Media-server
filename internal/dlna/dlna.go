@@ -39,7 +39,8 @@ func (s *Server) guard(h http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		host, _, _ := net.SplitHostPort(r.RemoteAddr)
 		ip := net.ParseIP(host)
-		if !s.Enabled() || ip == nil || !(ip.IsPrivate() || ip.IsLoopback() || ip.IsLinkLocalUnicast()) {
+		proxied := r.Header.Get("X-Forwarded-For") != "" || r.Header.Get("Forwarded") != "" || r.Header.Get("X-Real-Ip") != "" || r.Header.Get("Cf-Connecting-Ip") != ""
+		if !s.Enabled() || ip == nil || proxied || !(ip.IsPrivate() || ip.IsLoopback() || ip.IsLinkLocalUnicast()) {
 			http.NotFound(w, r)
 			return
 		}
@@ -314,8 +315,11 @@ func (s *Server) Browse(id string, metadata bool, start, count int, base string)
 		return b.String(), 1, 1, nil
 	}
 	total = len(subs) + len(items)
+	if start < 0 {
+		start = 0
+	}
 	end := total
-	if count > 0 && start+count < end {
+	if count > 0 && count < end-start {
 		end = start + count
 	}
 	for i := start; i < end; i++ {

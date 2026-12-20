@@ -176,3 +176,16 @@ func TestArgs(t *testing.T) {
 		t.Error("an unknown stream should be converted, to be safe")
 	}
 }
+
+func TestXMLTVTimeLayouts(t *testing.T) {
+	want := time.Date(2026, 3, 4, 20, 30, 0, 0, time.UTC).Unix()
+	for _, s := range []string{"20260304203000 +0000", "20260304203000+0000", "20260304203000 +00:00", "20260304213000+01:00",
+		"20260304203000", "202603042030 +0000", "202603042030+0000", "202603042030", " 20260304153000 -0500 "} {
+		if got := xmltvTime(s); got != want {
+			t.Errorf("xmltvTime(%q) = %d, want %d", s, got, want)
+		}
+	}
+	if xmltvTime("not a time") != 0 {
+		t.Error("garbage should give 0")
+	}
+}
