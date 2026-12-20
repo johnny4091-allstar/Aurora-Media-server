@@ -45,7 +45,7 @@ func (s *Server) HWEncoder() string {
 	if !s.PassOK() {
 		return ""
 	}
-	return s.Cfg.HWEncoder
+	return s.Cfg.Text(&s.Cfg.HWEncoder)
 }
 
 func (s *Server) needPass(h http.HandlerFunc) http.HandlerFunc {

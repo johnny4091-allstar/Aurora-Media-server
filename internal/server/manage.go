@@ -26,7 +26,7 @@ import (
 )
 
 func (s *Server) serverName() string {
-	if n := strings.TrimSpace(s.Cfg.ServerName); n != "" {
+	if n := strings.TrimSpace(s.Cfg.Text(&s.Cfg.ServerName)); n != "" {
 		return n
 	}
 	if h, _ := os.Hostname(); h != "" {
@@ -724,16 +724,27 @@ func (s *Server) restoreBackup(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer z.Close()
+	os.Remove(filepath.Join(s.Cfg.DataDir, "config.json.restore"))
+	// The database goes last: the settings are only picked up together with it.
+	files := make([]*zip.File, 0, 2)
 	for _, f := range z.File {
-		if f.Name != "aurora.db" {
-			continue
+		if f.Name == "config.json" && f.UncompressedSize64 < 4<<20 {
+			files = append([]*zip.File{f}, files...)
+		} else if f.Name == "aurora.db" {
+			files = append(files, f)
 		}
+	}
+	for _, f := range files {
 		in, err := f.Open()
 		if err != nil {
 			fail(w, 500, err.Error())
 			return
 		}
-		tmp := filepath.Join(s.Cfg.DataDir, "aurora.db.restore.part")
+		target := "aurora.db.restore"
+		if f.Name == "config.json" {
+			target = "config.json.restore"
+		}
+		tmp := filepath.Join(s.Cfg.DataDir, target+".part")
 		out, err := os.Create(tmp)
 		if err == nil {
 			_, err = io.Copy(out, in)
@@ -743,10 +754,11 @@ func (s *Server) restoreBackup(w http.ResponseWriter, r *http.Request) {
 		}
 		in.Close()
 		if err == nil {
-			err = os.Rename(tmp, filepath.Join(s.Cfg.DataDir, "aurora.db.restore"))
+			err = os.Rename(tmp, filepath.Join(s.Cfg.DataDir, target))
 		}
 		if err != nil {
 			os.Remove(tmp)
+			os.Remove(filepath.Join(s.Cfg.DataDir, "config.json.restore"))
 			fail(w, 500, err.Error())
 			return
 		}

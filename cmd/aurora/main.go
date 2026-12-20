@@ -79,9 +79,9 @@ func run(ctx context.Context, dataDir string, restart func()) error {
 	defer d.Close()
 
 	transcode.ExtraDir = filepath.Join(dataDir, "ffmpeg")
-	ffprobe := func() string { return transcode.Find(cfg.FFprobePath, "ffprobe") }
+	ffprobe := func() string { return transcode.Find(cfg.Text(&cfg.FFprobePath), "ffprobe") }
 	tm := meta.New(func() string { // the admin's own key wins over the one built into the release
-		if k := strings.TrimSpace(cfg.TMDBKey); k != "" {
+		if k := strings.TrimSpace(cfg.Text(&cfg.TMDBKey)); k != "" {
 			return k
 		}
 		return meta.BuiltinKey
@@ -90,7 +90,7 @@ func run(ctx context.Context, dataDir string, restart func()) error {
 		tm.Base = strings.TrimRight(b, "/")
 	}
 	sc := &scanner.Scanner{DB: d, FFprobePath: ffprobe, Enrich: tm.Find}
-	tc := transcode.New(filepath.Join(dataDir, "transcode"), func() string { return transcode.Find(cfg.FFmpegPath, "ffmpeg") })
+	tc := transcode.New(filepath.Join(dataDir, "transcode"), func() string { return transcode.Find(cfg.Text(&cfg.FFmpegPath), "ffmpeg") })
 	upd := updater.New(cfg.UpdateRepo)
 	// The update controller on the Aurora website decides which version this install gets.
 	// It only learns the version and an anonymous number made from this server's id.
@@ -102,7 +102,7 @@ func run(ctx context.Context, dataDir string, restart func()) error {
 	if runtime.GOOS == "windows" {
 		go func() {
 			for {
-				if transcode.Find(cfg.FFmpegPath, "ffmpeg") != "" && transcode.Find(cfg.FFprobePath, "ffprobe") != "" {
+				if transcode.Find(cfg.Text(&cfg.FFmpegPath), "ffmpeg") != "" && transcode.Find(cfg.Text(&cfg.FFprobePath), "ffprobe") != "" {
 					return
 				}
 				log.Print("ffmpeg is missing: downloading it")
@@ -122,8 +122,8 @@ func run(ctx context.Context, dataDir string, restart func()) error {
 	srv := server.New(cfg, d, sc, tc, upd)
 	srv.TMDB = tm
 	tc.Encoder = srv.HWEncoder // the graphics card only with Aurora Pass
-	srv.DLNA = &dlna.Server{DB: d, Enabled: func() bool { return cfg.DLNAEnabled }, Name: func() string { return cfg.DLNAName }, UUID: cfg.DLNAUUID, Version: version.Current,
-		Port: func() int { return cfg.Port }, FFmpeg: func() string { return transcode.Find(cfg.FFmpegPath, "ffmpeg") }, VideoArgs: func() []string { return transcode.EncoderArgs(srv.HWEncoder()) }}
+	srv.DLNA = &dlna.Server{DB: d, Enabled: func() bool { return cfg.DLNAEnabled }, Name: func() string { return cfg.Text(&cfg.DLNAName) }, UUID: cfg.DLNAUUID, Version: version.Current,
+		Port: func() int { return cfg.Port }, FFmpeg: func() string { return transcode.Find(cfg.Text(&cfg.FFmpegPath), "ffmpeg") }, VideoArgs: func() []string { return transcode.EncoderArgs(srv.HWEncoder()) }}
 	go srv.DLNA.RunSSDP(ctx)
 	srv.Remote = &remote.Manager{Enabled: func() bool { return cfg.RemoteAccess && srv.PassOK() }, Port: func() int { return cfg.HTTPSPort }}
 	remoteDone := make(chan struct{})

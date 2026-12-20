@@ -70,6 +70,24 @@ func Load(dataDir string) (*Config, error) {
 	} else if !os.IsNotExist(err) {
 		return nil, err
 	}
+	// A restore from the admin panel brings back the settings saved with the backup, except
+	// what belongs to this PC: its ports, licence, server id and file locations.
+	// Only together with a database restore, which the next step of starting up swaps in.
+	restore := filepath.Join(dataDir, "config.json.restore")
+	if _, err := os.Stat(filepath.Join(dataDir, "aurora.db.restore")); err != nil {
+		os.Remove(restore)
+	} else if b, err := os.ReadFile(restore); err == nil {
+		port, https, secret, uuid, pass := c.Port, c.HTTPSPort, c.StreamSecret, c.DLNAUUID, c.Pass
+		ffmpeg, ffprobe, cert, key, schema := c.FFmpegPath, c.FFprobePath, c.TLSCert, c.TLSKey, c.Schema
+		tasks := c.Tasks
+		c.Tasks = nil
+		if json.Unmarshal(b, c) != nil {
+			c.Tasks = tasks
+		}
+		c.Port, c.HTTPSPort, c.StreamSecret, c.DLNAUUID, c.Pass = port, https, secret, uuid, pass
+		c.FFmpegPath, c.FFprobePath, c.TLSCert, c.TLSKey, c.Schema = ffmpeg, ffprobe, cert, key, schema
+		defer os.Remove(restore) // after the merged settings are saved below
+	}
 	if c.Port == 0 {
 		c.Port = 2026
 	}
@@ -104,6 +122,14 @@ func Load(dataDir string) (*Config, error) {
 		c.DLNAName = "Aurora on " + host
 	}
 	return c, c.Save()
+}
+
+// Text reads a text setting under the lock: a setting saved at the same moment cannot hand
+// back half of the old value and half of the new one.
+func (c *Config) Text(field *string) string {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return *field
 }
 
 func (c *Config) Save() error {
