@@ -17,6 +17,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -519,6 +520,33 @@ func TestManualMatchAndLimits(t *testing.T) {
 	b, _ := json.Marshal(map[string]string{"name": "admin", "password": "secret123"})
 	if r, _ := anon.Post(e.ts.URL+"/api/login", "application/json", bytes.NewReader(b)); r.StatusCode != 429 {
 		t.Fatalf("locked-out IP must stay blocked even with the right password: %d", r.StatusCode)
+	}
+}
+
+func TestLoginLimitParallel(t *testing.T) {
+	e := setup(t)
+	e.do("POST", "/api/setup", map[string]string{"name": "admin", "password": "secret123"}, nil)
+	var wg sync.WaitGroup
+	var mu sync.Mutex
+	codes := map[int]int{}
+	for i := 0; i < 30; i++ {
+		wg.Add(1)
+		go func(i int) {
+			defer wg.Done()
+			b, _ := json.Marshal(map[string]string{"name": "admin", "password": "wrong" + itoa(int64(i))})
+			r, err := http.Post(e.ts.URL+"/api/login", "application/json", bytes.NewReader(b))
+			if err != nil {
+				return
+			}
+			r.Body.Close()
+			mu.Lock()
+			codes[r.StatusCode]++
+			mu.Unlock()
+		}(i)
+	}
+	wg.Wait()
+	if codes[401] > 10 || codes[429] < 20 {
+		t.Fatalf("30 guesses at once: %v (at most 10 may be checked)", codes)
 	}
 }
 
@@ -1315,5 +1343,27 @@ func TestTaskSchedules(t *testing.T) {
 	}
 	if c := e.do("PUT", "/api/tasks/nothing/schedule", map[string]any{"mode": "off"}, nil); c != 404 {
 		t.Fatalf("unknown task: %d", c)
+	}
+}
+
+func TestPasswordChangeSignsOutOtherDevices(t *testing.T) {
+	e := setup(t)
+	e.do("POST", "/api/setup", map[string]string{"name": "admin", "password": "secret123"}, nil)
+	jar, _ := cookiejar.New(nil)
+	other := &env{t, e.db, e.tm, e.ts, &http.Client{Jar: jar}, e.lib}
+	if c := other.do("POST", "/api/login", map[string]string{"name": "admin", "password": "secret123"}, nil); c != 200 {
+		t.Fatalf("second device sign-in = %d", c)
+	}
+	if c := e.do("POST", "/api/me/password", map[string]string{"old": "wrong", "new": "newsecret1"}, nil); c != 403 {
+		t.Fatalf("wrong current password = %d", c)
+	}
+	if c := e.do("POST", "/api/me/password", map[string]string{"old": "secret123", "new": "newsecret1"}, nil); c != 200 {
+		t.Fatalf("change = %d", c)
+	}
+	if c := e.do("GET", "/api/me", nil, nil); c != 200 {
+		t.Fatalf("the device that changed it was signed out: %d", c)
+	}
+	if c := other.do("GET", "/api/me", nil, nil); c != 401 {
+		t.Fatalf("the other device is still signed in: %d", c)
 	}
 }

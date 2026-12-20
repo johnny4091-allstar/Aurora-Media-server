@@ -118,7 +118,8 @@ func isHTTP(s string) bool {
 func Args(input, dir string, l Layout, encoder string) (args []string, mode string) {
 	a := []string{"-hide_banner", "-loglevel", "error"}
 	if isHTTP(input) {
-		a = append(a, "-user_agent", UserAgent, "-reconnect", "1", "-reconnect_streamed", "1", "-reconnect_delay_max", "4")
+		// rw_timeout: a source that stays silent for 20 seconds counts as dropped, not as playing
+		a = append(a, "-user_agent", UserAgent, "-rw_timeout", "20000000", "-reconnect", "1", "-reconnect_streamed", "1", "-reconnect_delay_max", "4")
 	}
 	a = append(a, "-fflags", "+genpts+discardcorrupt", "-i", input, "-sn", "-dn")
 	switch {
@@ -196,6 +197,17 @@ func (m *Streams) Open(id int64, input, viewer string) (string, error) {
 		m.mu.Unlock()
 	}()
 	return dir, nil
+}
+
+// StopAll ends every channel stream, when the server stops or restarts, so no converter keeps
+// a provider connection or tuner busy.
+func (m *Streams) StopAll() {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	for id, s := range m.subs {
+		s.cancel()
+		delete(m.subs, id)
+	}
 }
 
 // Wait blocks until the channel's playlist exists. It fails when the stream ends first.

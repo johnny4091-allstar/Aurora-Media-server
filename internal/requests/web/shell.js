@@ -132,7 +132,7 @@ $('#usermenu').onclick = e => {
 
 /* ---------- pages ---------- */
 async function route() {
-  const id = ++navId, h = decodeURIComponent(location.hash.slice(1)) || '/';
+  let h = location.hash.slice(1); try { h = decodeURIComponent(h); } catch { } h = h || '/'; const id = ++navId;
   if (h === '/' || h === '') { location.replace(reqOn() ? '#/discover' : '#/settings/profile'); return; }
   const tab = (h.match(/^\/settings(?:\/(\w+))?$/) || [])[1];
   $$('#nav a').forEach(a => a.classList.toggle('on', a.dataset.r === h || (h.startsWith(a.dataset.r + '/') && a.dataset.r !== '/discover') || (h.startsWith(a.dataset.r + '?'))

@@ -16,6 +16,7 @@ import (
 	"log"
 	"net"
 	"net/http"
+	"runtime"
 	"strconv"
 	"strings"
 	"sync"
@@ -297,6 +298,10 @@ func (s *Server) setup(w http.ResponseWriter, r *http.Request) {
 		fail(w, 409, "already set up")
 		return
 	}
+	if !localSetup(r) {
+		fail(w, 403, "For safety, Aurora Requests is set up on the PC it runs on: open http://localhost:"+strconv.Itoa(s.Cfg.Port)+" there.")
+		return
+	}
 	var b struct {
 		URL      string `json:"url"`
 		Name     string `json:"name"`
@@ -308,7 +313,7 @@ func (s *Server) setup(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	ip, _, _ := net.SplitHostPort(r.RemoteAddr)
-	if !s.limiter.allow(ip) {
+	if !s.limiter.take(ip, 10) {
 		fail(w, 429, "too many failed attempts: try again in 15 minutes")
 		return
 	}
@@ -316,10 +321,10 @@ func (s *Server) setup(w http.ResponseWriter, r *http.Request) {
 	defer cancel()
 	key, me, err := linkAurora(ctx, b.URL, b.Name, b.Password, b.Key)
 	if err != nil {
-		s.limiter.fail(ip)
 		fail(w, 400, err.Error())
 		return
 	}
+	s.limiter.reset(ip)
 	s.Cfg.Lock()
 	s.Cfg.AuroraURL, s.Cfg.AuroraKey = normURL(b.URL), key
 	s.Cfg.Unlock()
@@ -354,7 +359,13 @@ func (s *Server) login(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	ip, _, _ := net.SplitHostPort(r.RemoteAddr)
-	if !s.limiter.allow(ip) {
+	who := ip + "|" + strings.ToLower(strings.TrimSpace(b.Name))
+	if !s.limiter.take(who, 10) {
+		fail(w, 429, "too many failed attempts: try again in 15 minutes")
+		return
+	}
+	if !s.limiter.take("ip|"+ip, 50) {
+		s.limiter.undo(who)
 		fail(w, 429, "too many failed attempts: try again in 15 minutes")
 		return
 	}
@@ -363,14 +374,16 @@ func (s *Server) login(w http.ResponseWriter, r *http.Request) {
 	u, err := s.aurora().verify(ctx, strings.TrimSpace(b.Name), b.Password)
 	if err != nil {
 		if err == errWrongLogin {
-			s.limiter.fail(ip)
 			fail(w, 401, "wrong name or password")
-		} else {
+		} else { // Aurora could not be asked: not a wrong guess
+			s.limiter.undo(who)
+			s.limiter.undo("ip|" + ip)
 			fail(w, 502, err.Error())
 		}
 		return
 	}
-	s.limiter.reset(ip)
+	s.limiter.reset(who)
+	s.limiter.undo("ip|" + ip)
 	s.upsertUser(u)
 	s.startSession(w, u.ID)
 	writeJSON(w, 200, user{u.ID, u.Name, u.Admin})
@@ -537,43 +550,72 @@ func pathID(r *http.Request) int64 {
 	return id
 }
 
-// limiter blocks an address after 10 failed sign-ins within 15 minutes.
+// limiter counts sign-in attempts per key over 15 minutes. An attempt is counted before the
+// password is checked, so many guesses sent at once cannot all slip in before the first failure
+// is written down; undo takes back an attempt that turned out not to be a wrong guess.
 type limiter struct {
 	mu sync.Mutex
 	m  map[string][]time.Time
 }
 
-func (l *limiter) recent(ip string) []time.Time {
+func (l *limiter) recent(key string) []time.Time {
 	var keep []time.Time
-	for _, t := range l.m[ip] {
+	for _, t := range l.m[key] {
 		if time.Since(t) < 15*time.Minute {
 			keep = append(keep, t)
 		}
 	}
-	l.m[ip] = keep
+	if keep == nil {
+		delete(l.m, key)
+	} else {
+		l.m[key] = keep
+	}
 	return keep
 }
 
-func (l *limiter) allow(ip string) bool {
+// take counts an attempt, or reports false when the key already used its n attempts.
+func (l *limiter) take(key string, n int) bool {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	if l.m == nil {
 		l.m = map[string][]time.Time{}
 	}
-	return len(l.recent(ip)) < 10
+	if len(l.m) > 10000 { // forget keys with nothing recent
+		for k := range l.m {
+			l.recent(k)
+		}
+	}
+	r := l.recent(key)
+	if len(r) >= n {
+		return false
+	}
+	l.m[key] = append(r, time.Now())
+	return true
 }
 
-func (l *limiter) fail(ip string) {
+func (l *limiter) undo(key string) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
-	if l.m == nil {
-		l.m = map[string][]time.Time{}
+	if r := l.m[key]; len(r) > 0 {
+		l.m[key] = r[:len(r)-1]
 	}
-	l.m[ip] = append(l.recent(ip), time.Now())
 }
 
-func (l *limiter) reset(ip string) {
+func (l *limiter) reset(key string) {
 	l.mu.Lock()
-	delete(l.m, ip)
+	delete(l.m, key)
 	l.mu.Unlock()
+}
+
+// localSetup reports whether a first-time setup request may claim this server. On Windows the
+// installer opens the setup page on the PC itself, and nobody else on the network (a café's
+// Wi-Fi, say) may make themselves the administrator first. Elsewhere servers are often set up
+// from another computer at home, so addresses on the local network are allowed too.
+func localSetup(r *http.Request) bool {
+	host, _, _ := net.SplitHostPort(r.RemoteAddr)
+	ip := net.ParseIP(host)
+	if ip == nil {
+		return false
+	}
+	return ip.IsLoopback() || runtime.GOOS != "windows" && (ip.IsPrivate() || ip.IsLinkLocalUnicast())
 }

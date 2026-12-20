@@ -86,7 +86,7 @@ func (t *TMDB) Find(ctx context.Context, kind, title string, year int) (Found, e
 		}
 		resp, err := t.Client.Do(t.request(ctx, key, endpoint, q))
 		if err != nil {
-			return nil, err
+			return nil, hideURL(err)
 		}
 		defer resp.Body.Close()
 		if resp.StatusCode != 200 {
@@ -217,7 +217,7 @@ func (t *TMDB) Search(ctx context.Context, kind, query string) ([]Candidate, err
 	req := t.request(ctx, key, endpoint, url.Values{"query": {query}})
 	resp, err := t.Client.Do(req)
 	if err != nil {
-		return nil, err
+		return nil, hideURL(err)
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode != 200 {

@@ -115,17 +115,26 @@ func pad(n int) string {
 
 var (
 	reSeasonDir = regexp.MustCompile(`(?i)^(season|series|staffel|saison|temporada)?[ ._-]*\d{1,3}$|^s\d{1,3}$|^specials?$|^extras?$`)
-	reShowYear  = regexp.MustCompile(`^(.+?)[ ._-]*[\(\[]?((?:19[3-9]|20\d)\d)[\)\]]?$`)
-	reShowLand  = regexp.MustCompile(`(?i)^(.+?)[ ._-]*[\(\[]?(US|UK|AU|CA|NZ|IE)[\)\]]?$`)
+	reShowYear  = regexp.MustCompile(`^(.+?)(?:[ ._-]+|[ ._-]*[\(\[])((?:19[3-9]|20\d)\d)[\)\]]?$`)
+	reShowLand  = regexp.MustCompile(`(?i)^(.+?)(?:[ ._-]+|[ ._-]*([\(\[]))(US|UK|AU|CA|NZ|IE)[\)\]]?$`)
 )
+
+// landCode tells a country code at the end of a show's name from a word: "Ghosts (US)",
+// "Ghosts US" and "Ghosts.us" have one, "This Is Us" does not.
+func landCode(name string, bracketed bool, code string) bool {
+	if bracketed || code == strings.ToUpper(code) {
+		return true
+	}
+	return code == strings.ToLower(code) && name != strings.ToLower(name)
+}
 
 // CanonShow writes the different ways people name the same show one way, so episodes named
 // "Ghosts.US", "Ghosts (US)" and "Ghosts us" land in "Ghosts (US)", and "Ghosts 2021" and
 // "Ghosts (2021)" both in "Ghosts (2021)". A name that is only a year ("1923") stays as it is.
 func CanonShow(s string) string {
 	s = clean(s)
-	if m := reShowLand.FindStringSubmatch(s); m != nil && strings.TrimSpace(m[1]) != "" {
-		return CanonShow(m[1]) + " (" + strings.ToUpper(m[2]) + ")"
+	if m := reShowLand.FindStringSubmatch(s); m != nil && strings.TrimSpace(m[1]) != "" && landCode(m[1], m[2] != "", m[3]) {
+		return CanonShow(m[1]) + " (" + strings.ToUpper(m[3]) + ")"
 	}
 	if m := reShowYear.FindStringSubmatch(s); m != nil && strings.TrimSpace(clean(m[1])) != "" {
 		if y, _ := strconv.Atoi(m[2]); y <= time.Now().Year()+1 {

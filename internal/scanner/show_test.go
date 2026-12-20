@@ -7,6 +7,8 @@ import (
 
 func TestCanonShow(t *testing.T) {
 	for in, want := range map[string]string{
+		"Battlestar Galactica": "Battlestar Galactica", "Spartacus": "Spartacus", "Lassie": "Lassie", "This Is Us": "This Is Us",
+		"This.Is.Us": "This Is Us", "Shameless (us)": "Shameless (US)", "Ghosts[UK]": "Ghosts (UK)", "Ghosts2021": "Ghosts2021",
 		"Ghosts US": "Ghosts (US)", "Ghosts (US)": "Ghosts (US)", "Ghosts.us": "Ghosts (US)",
 		"Ghosts 2021": "Ghosts (2021)", "Ghosts (2021)": "Ghosts (2021)", "1923": "1923",
 		"The Office UK": "The Office (UK)", "Breaking Bad": "Breaking Bad", "Doctor Who 2005": "Doctor Who (2005)",

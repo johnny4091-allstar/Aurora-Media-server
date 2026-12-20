@@ -82,9 +82,9 @@ func (s *Server) listEncoders(w http.ResponseWriter, r *http.Request) {
 func (s *Server) testEncoder(w http.ResponseWriter, r *http.Request) {
 	var b struct{ Encoder string }
 	ok := false
-	for _, e := range hwEncoders {
-		if readJSON(r, &b) && b.Encoder == e {
-			ok = true
+	if readJSON(r, &b) { // the body can be read only once
+		for _, e := range hwEncoders {
+			ok = ok || b.Encoder == e
 		}
 	}
 	if !ok || s.ffmpeg() == "" {

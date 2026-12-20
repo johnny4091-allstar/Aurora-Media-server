@@ -419,7 +419,8 @@ func Discover(ctx context.Context) []Tuner {
 
 func xmltvTime(s string) int64 {
 	s = strings.TrimSpace(s)
-	for _, layout := range []string{"20060102150405 -0700", "20060102150405", "200601021504 -0700", "200601021504"} {
+	for _, layout := range []string{"20060102150405 -0700", "20060102150405-0700", "20060102150405 -07:00", "20060102150405-07:00", "20060102150405 MST",
+		"20060102150405", "200601021504 -0700", "200601021504-0700", "200601021504"} {
 		if t, err := time.Parse(layout, s); err == nil {
 			return t.Unix()
 		}

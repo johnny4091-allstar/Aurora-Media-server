@@ -293,7 +293,7 @@ function rqSearchRow(q, found) {
 async function pageTitle(kind, id) {
   const d = await rqApi(`/discover/${kind}/${id}`), x = d.extras || {}, tv = kind === 'tv';
   document.title = d.title + ' · Aurora';
-  const open = tv ? (d.seasons || []).filter(s => !s.status || s.status === 'partial') : [];
+  const open = tv ? (d.seasons || []).filter(s => (!s.status || s.status === 'partial') && !s.asked) : [];
   const askable = (tv ? open.length > 0 : !d.status) && (!x.blocked || can(PM.manage)) && canReq(kind);
   const mine = (x.requests || []).filter(o => o.userId === RQ.me.id && ['pending', 'approved', 'processing', 'failed'].includes(o.status));
   const play = tv ? (d.show ? playButton(0, d.show) + (inAurora() ? `<a href="#/show/${enc(d.show)}"><button class="ghost">Episodes</button></a>` : '') : '') : playButton(d.mediaId);
@@ -388,7 +388,7 @@ async function openRequest(kind, id, d) {
   if (!d) d = await rqApi(`/discover/${kind}/${id}`);
   const [info, opts] = await Promise.all([rqInfo(true), can(PM.advanced) || can(PM.manage) ? rqApi('/requests/options?kind=' + kind).catch(() => []) : []]);
   const q = tv ? info.tv : info.movie, whole = tv && info.wholeSeries;
-  const seasons = tv ? d.seasons || [] : [], openS = s => !s.status || s.status === 'partial';
+  const seasons = tv ? d.seasons || [] : [], openS = s => (!s.status || s.status === 'partial') && !s.asked;
   const avail = seasons.filter(openS);
   const quota = q.limit ? `<div class="quota ${q.left === 0 ? 'out' : ''}">${ic('info', 20)}<span><b>${q.left} of ${q.limit}</b> ${tv ? 'season' : 'movie'} requests left for the next ${q.days} days</span><span class="qb"><i style="width:${Math.round(100 * q.left / q.limit)}%"></i></span></div>` : '';
   const adv = opts.length ? `<div class="adv"><h3>${ic('tune', 16)}Where it goes</h3><div class="g3"><label>Server<select id="rqsv">${opts.map(o => `<option value="${esc(o.id)}" ${o.default ? 'selected' : ''}>${esc(o.name)}${o.default ? ' (default)' : ''}</option>`).join('')}</select></label>
@@ -468,6 +468,7 @@ function reqButtons(o, compact) {
   return `<div class="act">${b.join('')}</div>`;
 }
 function wireReqButtons(root, after) {
+  if (!root) return; // an empty list has no buttons
   $$('[data-ract]', root).forEach(btn => btn.onclick = async e => {
     e.preventDefault(); const id = btn.dataset.rid, a = btn.dataset.ract;
     try {

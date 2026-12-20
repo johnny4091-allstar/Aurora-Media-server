@@ -133,6 +133,23 @@ public class MainActivity extends Activity {
         handleIntent(intent);
     }
 
+    /**
+     * Whether a link points at the Aurora server itself. A text comparison would also let in
+     * "http://host:2026@elsewhere" or "http://host:20260.elsewhere", and pages there must
+     * never get the app's bridge.
+     */
+    private boolean sameSite(Uri u) {
+        Uri b = Uri.parse(base);
+        return u.getScheme() != null && u.getScheme().equalsIgnoreCase(b.getScheme())
+                && u.getHost() != null && u.getHost().equalsIgnoreCase(b.getHost())
+                && u.getUserInfo() == null && portOf(u) == portOf(b);
+    }
+
+    private static int portOf(Uri u) {
+        int p = u.getPort();
+        return p != -1 ? p : "https".equalsIgnoreCase(u.getScheme()) ? 443 : 80;
+    }
+
     private void handleIntent(Intent intent) {
         if (intent != null && Updater.ACTION_INSTALL_STATUS.equals(intent.getAction())) {
             updater.onInstallStatus(intent);
@@ -317,7 +334,7 @@ public class MainActivity extends Activity {
             @Override
             public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest req) {
                 Uri u = req.getUrl();
-                if (req.isForMainFrame() && !u.toString().startsWith(base)) { // links to other sites open in the browser
+                if (req.isForMainFrame() && !sameSite(u)) { // links to other sites open in the browser
                     try {
                         startActivity(new Intent(Intent.ACTION_VIEW, u));
                     } catch (Exception ignored) {

@@ -29,15 +29,19 @@ func (s *Server) listLibraries(w http.ResponseWriter, r *http.Request) {
 	}
 	defer rows.Close()
 	out := []library{}
-	s.scanMu.Lock()
-	defer s.scanMu.Unlock()
 	for rows.Next() {
 		var l library
 		rows.Scan(&l.ID, &l.Name, &l.Kind, &l.Path, &l.Items)
-		l.Scanning = s.scanning[l.ID]
 		out = append(out, l)
 	}
 	rows.Close()
+	// The scan lock is never held while waiting for the database: with every connection taken
+	// by callers waiting for the lock, that would stop the server.
+	s.scanMu.Lock()
+	for i := range out {
+		out[i].Scanning = s.scanning[out[i].ID]
+	}
+	s.scanMu.Unlock()
 	for i := range out {
 		out[i].Paths = s.libraryPaths(out[i].ID, out[i].Path)
 	}

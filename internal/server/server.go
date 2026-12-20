@@ -338,7 +338,7 @@ func randToken() string {
 	return hex.EncodeToString(b)
 }
 
-func (s *Server) ffmpeg() string  { return transcode.Find(s.Cfg.FFmpegPath, "ffmpeg") }
-func (s *Server) ffprobe() string { return transcode.Find(s.Cfg.FFprobePath, "ffprobe") }
+func (s *Server) ffmpeg() string  { return transcode.Find(s.Cfg.Text(&s.Cfg.FFmpegPath), "ffmpeg") }
+func (s *Server) ffprobe() string { return transcode.Find(s.Cfg.Text(&s.Cfg.FFprobePath), "ffprobe") }
 
 func baseName(p string) string { return filepath.Base(p) }

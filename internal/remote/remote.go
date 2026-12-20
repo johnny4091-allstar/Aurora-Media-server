@@ -320,8 +320,7 @@ func (m *Manager) Sync(ctx context.Context) {
 		disc = Discover
 	}
 	gw, err := disc(ctx)
-	if err != nil {
-		m.gw, m.mapped = nil, 0
+	if err != nil { // keep what was opened, so turning this off later can still close it
 		m.set("error", "Your router did not answer. It either has UPnP turned off or does not support it. Turn on “UPnP” in your router's settings, or forward TCP port "+fmt.Sprint(port)+" to this PC by hand.", "")
 		return
 	}

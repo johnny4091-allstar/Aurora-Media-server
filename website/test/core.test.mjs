@@ -211,7 +211,8 @@ test("update controller: newest by default, then hold, pause, rollout and requir
   await adm("POST", "updates", { app: "server", rule: { mode: "latest", rollout: 30 } });
   const ids = Array.from({ length: 200 }, (_, i) => "install-" + String(i).padStart(4, "0"));
   const at30 = new Set();
-  for (const id of ids) if ((await chk("server", "1.0.19", id)).mode === "latest") at30.add(id);
+  for (const [i, id] of ids.entries()) { ctx.ip = "10.2." + (i >> 8) + "." + (i & 255); if ((await chk("server", "1.0.19", id)).mode === "latest") at30.add(id); }
+  ctx.ip = "10.0.0.1";
   assert.ok(at30.size > 30 && at30.size < 100, "rollout 30% gave " + at30.size + " of 200");
   await adm("POST", "updates", { app: "server", rule: { mode: "latest", rollout: 60 } });
   for (const id of at30) assert.equal((await chk("server", "1.0.19", id)).mode, "latest");
@@ -234,4 +235,22 @@ test("update controller: newest by default, then hold, pause, rollout and requir
   assert.equal(g.stats.android.installs, 1);
   assert.deepEqual(g.stats.android.versions, [{ v: "1.0.20", n: 1 }]);
   assert.equal(g.stats.server.installs, 0);
+  // and what was changed, newest first
+  assert.equal(g.log[0].app, "server");
+  assert.equal(g.log[0].what, "rollout 60% → 0%, required: 1.0.20");
+  assert.equal(g.log[g.log.length - 1].what, "held at 1.0.20, new message");
+  assert.equal(g.log.length, 5);
+  // one address cannot fill the counts with made-up installs
+  ctx.ip = "203.0.113.9";
+  for (let i = 0; i < 50; i++) await chk("android", "1.0.20", "made-up-" + String(i).padStart(4, "0"));
+  ctx.ip = "10.0.0.1";
+  assert.equal((await adm("GET", "updates")).stats.android.installs, 31);
+  assert.equal((await ctx.store.list("upd/seen/android/")).length, 32); // and the phone from 40 days ago
+  // installs not heard from in 90 days are forgotten
+  const before = (await ctx.store.list("upd/seen/")).length;
+  ctx.now += 60 * DAY;
+  await adm("GET", "updates");
+  assert.ok(before > 100, "install records: " + before);
+  assert.equal((await ctx.store.list("upd/seen/")).length, 31); // only the phones seen 60 days ago are left
+  assert.equal((await ctx.store.list("upd/new/")).length, 0); // and yesterday's counts are gone
 });

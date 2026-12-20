@@ -13,11 +13,16 @@ func Open(dataDir string) (*sql.DB, error) {
 	// A restore asked for in the admin panel: swap the restored database in before opening it.
 	live, restored := filepath.Join(dataDir, "aurora.db"), filepath.Join(dataDir, "aurora.db.restore")
 	if _, err := os.Stat(restored); err == nil {
-		os.Rename(live, live+".before-restore")
-		os.Remove(live + "-wal")
+		// The copy kept from before keeps its write-ahead log, which may hold the latest changes.
+		before := live + ".before-restore"
+		os.Remove(before + "-wal")
+		os.Remove(before + "-shm")
+		os.Rename(live, before)
+		os.Rename(live+"-wal", before+"-wal")
 		os.Remove(live + "-shm")
 		if err := os.Rename(restored, live); err != nil {
-			os.Rename(live+".before-restore", live)
+			os.Rename(before, live)
+			os.Rename(before+"-wal", live+"-wal")
 		}
 	}
 	d, err := sql.Open("sqlite", "file:"+filepath.ToSlash(filepath.Join(dataDir, "aurora.db"))+"?_pragma=busy_timeout(5000)&_pragma=journal_mode(WAL)&_pragma=foreign_keys(1)")

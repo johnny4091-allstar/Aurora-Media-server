@@ -198,7 +198,8 @@ type libIndex struct {
 
 var libCache struct {
 	sync.Mutex
-	idx *libIndex
+	idx  *libIndex
+	busy bool // a refresh is under way
 }
 
 func emptyIndex() *libIndex {
@@ -208,11 +209,32 @@ func emptyIndex() *libIndex {
 // library is what Aurora has, asked for again when the last answer is more than a minute old.
 func (s *Server) library() *libIndex {
 	libCache.Lock()
-	defer libCache.Unlock()
 	old := libCache.idx
-	if old != nil && time.Since(old.at) < time.Minute {
+	if old != nil && (time.Since(old.at) < time.Minute || libCache.busy) {
+		libCache.Unlock()
+		return old // fresh enough, or someone is already asking Aurora
+	}
+	for old == nil && libCache.busy { // the very first answer: wait for it
+		libCache.Unlock()
+		time.Sleep(50 * time.Millisecond)
+		libCache.Lock()
+		old = libCache.idx
+	}
+	if old != nil && (time.Since(old.at) < time.Minute || libCache.busy) {
+		libCache.Unlock()
 		return old
 	}
+	libCache.busy = true
+	libCache.Unlock()
+	x := s.fetchLibrary(old)
+	libCache.Lock()
+	libCache.idx, libCache.busy = x, false
+	libCache.Unlock()
+	return x
+}
+
+// fetchLibrary asks Aurora what is in the libraries. On failure it keeps what was known.
+func (s *Server) fetchLibrary(old *libIndex) *libIndex {
 	sig := ""
 	if old != nil && old.err == nil {
 		sig = old.sig
@@ -236,18 +258,18 @@ func (s *Server) library() *libIndex {
 	defer cancel()
 	err := s.aurora().do(ctx, "GET", "/api/catalog?sig="+url.QueryEscape(sig), nil, &c)
 	if err != nil {
-		if old != nil { // keep what we knew; try again shortly
-			old.at, old.err = time.Now().Add(-45*time.Second), err
-			return old
-		}
 		x := emptyIndex()
+		if old != nil { // keep what we knew; try again shortly
+			cp := *old
+			x = &cp
+		}
 		x.at, x.err = time.Now().Add(-45*time.Second), err
-		libCache.idx = x
 		return x
 	}
 	if c.Same && old != nil {
-		old.at, old.err = time.Now(), nil
-		return old
+		cp := *old
+		cp.at, cp.err = time.Now(), nil
+		return &cp
 	}
 	x := emptyIndex()
 	x.sig, x.at = c.Sig, time.Now()
@@ -287,7 +309,6 @@ func (s *Server) library() *libIndex {
 			x.showKeys[scanner.ShowKey(sh.Name)] = si
 		}
 	}
-	libCache.idx = x
 	return x
 }
 
@@ -295,7 +316,9 @@ func (s *Server) library() *libIndex {
 func forgetLibrary() {
 	libCache.Lock()
 	if libCache.idx != nil {
-		libCache.idx.at = time.Time{}
+		cp := *libCache.idx
+		cp.at = time.Time{}
+		libCache.idx = &cp
 	}
 	libCache.Unlock()
 }
@@ -356,6 +379,10 @@ func (s *Server) syncUsers(ctx context.Context) error {
 }
 
 func (s *Server) upsertUser(u auroraUser) {
+	var was string
+	if s.DB.QueryRow(`SELECT name FROM users WHERE id=?`, u.ID).Scan(&was) == nil && !strings.EqualFold(was, u.Name) {
+		s.DB.Exec(`DELETE FROM users WHERE id=?`, u.ID)
+	}
 	adm := 0
 	if u.Admin {
 		adm = 1

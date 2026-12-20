@@ -597,3 +597,68 @@ func TestIssues(t *testing.T) {
 }
 
 func i64(n int64) string { return strconv.FormatInt(n, 10) }
+
+// Fixes from the code review: approval cannot be skipped, seasons are not asked for twice,
+// quick double clicks make one request, odd input does not misbehave, and the TMDb key stays hidden.
+func TestReviewFixes(t *testing.T) {
+	e := setup(t)
+	sam, kim := e.as("Sam", "secret2"), e.as("Kim", "secret3")
+	e.aurora.addEpisode("Breaking Bad", 1396, 1, 1, 101) // season 1: 1 of 2 episodes
+	requests.ForgetLibrary()
+	var r1 reqItem
+	if code := sam.do("POST", "/api/requests", map[string]any{"kind": "tv", "tmdbId": 1396, "seasons": []int{1}}, &r1); code != 201 || r1.Status != "pending" {
+		t.Fatalf("request for a partly present season: %d %+v", code, r1)
+	}
+	if code := kim.do("POST", "/api/requests", map[string]any{"kind": "tv", "tmdbId": 1396, "seasons": []int{1}}, nil); code != 409 {
+		t.Fatalf("the same season requested twice: %d", code)
+	}
+	e.check()
+	if it := e.waitStatus(r1.ID, "pending"); it.Status != "pending" {
+		t.Fatalf("a waiting request moved on by itself: %+v", it)
+	}
+	if code := e.do("POST", "/api/requests/"+i64(r1.ID)+"/approve", nil, nil); code != 200 {
+		t.Fatalf("approve: %d", code)
+	}
+	// a whole series means the seasons that are out (3 is half out, so 1 is taken: 2 and 3)
+	var r2 reqItem
+	if code := kim.do("POST", "/api/requests", map[string]any{"kind": "tv", "tmdbId": 1396}, &r2); code != 201 || len(r2.Seasons) != 2 || r2.Seasons[0] != 2 {
+		t.Fatalf("whole series: %d %+v", code, r2)
+	}
+
+	// ten quick clicks, one request
+	var wg sync.WaitGroup
+	codes := make(chan int, 10)
+	for i := 0; i < 10; i++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			codes <- sam.do("POST", "/api/requests", map[string]any{"kind": "movie", "tmdbId": 603}, nil)
+		}()
+	}
+	wg.Wait()
+	close(codes)
+	made := 0
+	for c := range codes {
+		if c == 201 {
+			made++
+		}
+	}
+	if made != 1 {
+		t.Fatalf("%d requests for one movie", made)
+	}
+
+	if code := sam.do("GET", "/api/requests?filter=downloading&page=-1", nil, nil); code != 200 {
+		t.Fatalf("page -1: %d", code)
+	}
+	if code := e.do("POST", "/api/requests/undefined/decline", nil, nil); code != 404 {
+		t.Fatalf("decline of request \"undefined\": %d", code)
+	}
+
+	// when TMDb cannot be reached, the error says so without the address (and its key)
+	e.srv.TMDB.Base = "http://127.0.0.1:1"
+	e.srv.TMDB.Key = func() string { return "secret-tmdb-key" }
+	var fail map[string]string
+	if code := sam.do("GET", "/api/discover/movie/555", nil, &fail); code != 502 || strings.Contains(fail["error"], "secret-tmdb-key") {
+		t.Fatalf("TMDb error: %d %v", code, fail)
+	}
+}

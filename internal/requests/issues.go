@@ -87,6 +87,7 @@ func (s *Server) getIssues(w http.ResponseWriter, r *http.Request) {
 		args = append(args, st)
 	}
 	page, _ := strconv.Atoi(r.URL.Query().Get("page"))
+	page = max(0, min(page, 100000))
 	list := s.issues(where+" ORDER BY i.updated_at DESC, i.id DESC LIMIT 21 OFFSET ?", append(args, page*20)...)
 	more := len(list) > 20
 	if more {
@@ -213,8 +214,11 @@ func (s *Server) addIssue(w http.ResponseWriter, r *http.Request) {
 	s.logEvent("issue", "alert", u.Name, u.Name+" reported a problem with "+where, issueTypes[b.Type]+": "+text)
 	s.notify(news{Kind: "issue", Title: "Problem reported", Text: u.Name + " reported a problem with " + where + ": " + strings.ToLower(issueTypes[b.Type]) + ". “" + cleanText(text, 200) + "”",
 		Subject: title, Image: poster, Link: "#/issues/" + strconv.FormatInt(id, 10), Managers: true, Except: u.ID, Data: map[string]any{"issue": id, "type": b.Type, "user": u.Name}})
-	l := s.issues("i.id=?", id)
-	writeJSON(w, 201, l[0])
+	if l := s.issues("i.id=?", id); len(l) > 0 {
+		writeJSON(w, 201, l[0])
+		return
+	}
+	writeJSON(w, 201, map[string]int64{"id": id})
 }
 
 func (s *Server) addComment(w http.ResponseWriter, r *http.Request) {
