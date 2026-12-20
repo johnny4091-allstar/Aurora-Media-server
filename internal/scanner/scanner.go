@@ -52,7 +52,7 @@ func (s *Scanner) Scan(ctx context.Context, libID int64) (added, removed int, er
 			log.Printf("scan: folder %s cannot be read, keeping its items: %v", root, e)
 			continue
 		}
-		if err = s.walk(ctx, libID, kind, root, seen, &added); err != nil {
+		if err = s.walk(ctx, libID, kind, root, seen, &offline, &added); err != nil {
 			return
 		}
 	}
@@ -89,14 +89,20 @@ func under(p string, folders []string) bool {
 }
 
 // walk adds and updates the files of one folder.
-func (s *Scanner) walk(ctx context.Context, libID int64, kind, root string, seen map[string]bool, count *int) error {
+// A subfolder or file that cannot be read is added to offline, so its items are kept.
+func (s *Scanner) walk(ctx context.Context, libID int64, kind, root string, seen map[string]bool, offline *[]string, count *int) error {
 	added := 0
 	defer func() { *count += added }()
 	return filepath.WalkDir(root, func(p string, d fs.DirEntry, werr error) error {
 		if ctx.Err() != nil {
 			return ctx.Err()
 		}
-		if werr != nil || d.IsDir() {
+		if werr != nil {
+			log.Printf("scan: %s cannot be read, keeping its items: %v", p, werr)
+			*offline = append(*offline, p)
+			return nil
+		}
+		if d.IsDir() {
 			return nil
 		}
 		ext := strings.ToLower(filepath.Ext(p))
@@ -205,9 +211,9 @@ func (s *Scanner) Match(ctx context.Context, libID int64, all bool) (matched int
 		if j.show != "" {
 			kind = "show"
 			q, year = SplitYear(j.show)
-			if m := reShowLand.FindStringSubmatch(j.show); m != nil { // keep "(US)" for the lookup
+			if m := reShowLand.FindStringSubmatch(j.show); m != nil && landCode(m[1], m[2] != "", m[3]) { // keep "(US)" for the lookup
 				t, y := SplitYear(m[1])
-				q, year = t+" ("+strings.ToUpper(m[2])+")", y
+				q, year = t+" ("+strings.ToUpper(m[3])+")", y
 			}
 		}
 		f, err := s.Enrich(ctx, kind, q, year)

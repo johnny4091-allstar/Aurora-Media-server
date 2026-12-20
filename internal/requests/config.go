@@ -9,6 +9,8 @@ import (
 	"runtime"
 	"strings"
 	"sync"
+
+	"github.com/johnny4091-allstar/aurora-media-server/internal/safefile"
 )
 
 // Config is Aurora Requests' own settings, kept in config.json in its data folder.
@@ -77,7 +79,7 @@ func (c *Config) Save() error {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	b, _ := json.MarshalIndent(c, "", "  ")
-	return os.WriteFile(filepath.Join(c.DataDir, "config.json"), b, 0o600)
+	return safefile.Write(filepath.Join(c.DataDir, "config.json"), b, 0o600)
 }
 
 func (c *Config) Lock()   { c.mu.Lock() }

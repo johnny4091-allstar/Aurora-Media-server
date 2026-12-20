@@ -111,7 +111,7 @@ func (s *Server) verifyLogin(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	who := strings.ToLower(strings.TrimSpace(c.Name))
-	if !s.limiter.allow("requests:" + who) {
+	if !s.limiter.take("requests:"+who, 10) {
 		fail(w, 429, "too many failed attempts — try again in 15 minutes")
 		return
 	}
@@ -120,7 +120,6 @@ func (s *Server) verifyLogin(w http.ResponseWriter, r *http.Request) {
 	var adm int
 	err := s.DB.QueryRow(`SELECT id,name,hash,admin FROM users WHERE name=?`, strings.TrimSpace(c.Name)).Scan(&u.ID, &u.Name, &hash, &adm)
 	if err != nil || bcrypt.CompareHashAndPassword([]byte(hash), []byte(c.Password)) != nil {
-		s.limiter.fail("requests:" + who)
 		if len(who) > 40 {
 			who = who[:40]
 		}

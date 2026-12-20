@@ -9,6 +9,8 @@ import (
 	"path/filepath"
 	"runtime"
 	"sync"
+
+	"github.com/johnny4091-allstar/aurora-media-server/internal/safefile"
 )
 
 type Config struct {
@@ -108,7 +110,7 @@ func (c *Config) Save() error {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	b, _ := json.MarshalIndent(c, "", "  ")
-	return os.WriteFile(filepath.Join(c.DataDir, "config.json"), b, 0o644)
+	return safefile.Write(filepath.Join(c.DataDir, "config.json"), b, 0o644)
 }
 
 // Pass is this server's Aurora Pass.

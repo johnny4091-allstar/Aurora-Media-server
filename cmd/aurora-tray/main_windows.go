@@ -155,7 +155,11 @@ func address() string {
 	c := struct {
 		Port int `json:"port"`
 	}{Port: 2026}
-	if b, err := os.ReadFile(filepath.Join(dir, "config.json")); err == nil {
+	// tray.json is the one file in Aurora's data folder that every account may read; servers
+	// from before it existed left config.json readable instead.
+	if b, err := os.ReadFile(filepath.Join(dir, "tray.json")); err == nil {
+		json.Unmarshal(b, &c)
+	} else if b, err := os.ReadFile(filepath.Join(dir, "config.json")); err == nil {
 		json.Unmarshal(b, &c)
 	}
 	if c.Port == 0 {

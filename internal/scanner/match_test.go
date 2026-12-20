@@ -173,3 +173,29 @@ func TestSameShowMerged(t *testing.T) {
 		t.Fatalf("after second scan: %v, lookups %v", got, queries)
 	}
 }
+
+func TestUnreadableSubfolderKeepsItems(t *testing.T) {
+	if os.Geteuid() <= 0 { // root reads anything; Windows has no chmod
+		t.Skip("needs an ordinary user on Linux or macOS")
+	}
+	d, err := db.Open(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer d.Close()
+	shows := t.TempDir()
+	sub := filepath.Join(shows, "Doctor Who (2005)")
+	os.MkdirAll(sub, 0o755)
+	os.WriteFile(filepath.Join(sub, "Doctor.Who.2005.S01E01.mkv"), []byte("x"), 0o644)
+	os.WriteFile(filepath.Join(shows, "Ghosts.US.S01E01.mkv"), []byte("x"), 0o644)
+	d.Exec(`INSERT INTO libraries(id,name,kind,path) VALUES(1,'T','show',?)`, shows)
+	sc := &scanner.Scanner{DB: d}
+	if a, _, err := sc.Scan(context.Background(), 1); err != nil || a != 2 {
+		t.Fatalf("first scan: %d %v", a, err)
+	}
+	os.Chmod(sub, 0)
+	defer os.Chmod(sub, 0o755)
+	if _, r, err := sc.Scan(context.Background(), 1); err != nil || r != 0 {
+		t.Fatalf("a folder that cannot be read lost %d items (%v)", r, err)
+	}
+}

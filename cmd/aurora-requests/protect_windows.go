@@ -10,8 +10,12 @@ import (
 
 // protect lets only the system and administrators into the data folder: it holds Aurora's
 // access key, this server's API key, Radarr/Sonarr keys, mail passwords and sign-in sessions.
-// ProgramData is otherwise readable by every account on the PC.
+// ProgramData is otherwise readable by every account on the PC. Only as the Windows service:
+// run by hand, the folder may be one the person's own account must keep using.
 func protect(dir string) {
+	if !isService {
+		return
+	}
 	sd, err := windows.SecurityDescriptorFromString("D:P(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)")
 	if err != nil {
 		log.Printf("protect data folder: %v", err)

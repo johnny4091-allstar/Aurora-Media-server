@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net"
 	"net/http"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -96,7 +97,13 @@ func (s *Server) login(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	ip, _, _ := net.SplitHostPort(r.RemoteAddr)
-	if !s.limiter.allow(ip) {
+	who := ip + "|" + strings.ToLower(strings.TrimSpace(c.Name))
+	if !s.limiter.take(who, 10) {
+		fail(w, 429, "too many failed attempts — try again in 15 minutes")
+		return
+	}
+	if !s.limiter.take("ip|"+ip, 50) {
+		s.limiter.undo(who)
 		fail(w, 429, "too many failed attempts — try again in 15 minutes")
 		return
 	}
@@ -105,17 +112,17 @@ func (s *Server) login(w http.ResponseWriter, r *http.Request) {
 	var adm int
 	err := s.DB.QueryRow(`SELECT id,name,hash,admin FROM users WHERE name=?`, strings.TrimSpace(c.Name)).Scan(&u.ID, &u.Name, &hash, &adm)
 	if err != nil || bcrypt.CompareHashAndPassword([]byte(hash), []byte(c.Password)) != nil {
-		s.limiter.fail(ip)
 		app, device := clientOf(r)
-		who := strings.TrimSpace(c.Name)
-		if len(who) > 40 {
-			who = who[:40]
+		name := strings.TrimSpace(c.Name)
+		if len(name) > 40 {
+			name = name[:40]
 		}
-		s.logEvent("signin_failed", "alert", who, "Failed sign-in attempt for "+who, fmt.Sprintf("From %s, %s on %s", ip, app, device))
+		s.logEvent("signin_failed", "alert", name, "Failed sign-in attempt for "+name, fmt.Sprintf("From %s, %s on %s", ip, app, device))
 		fail(w, 401, "wrong name or password")
 		return
 	}
-	s.limiter.reset(ip)
+	s.limiter.reset(who)
+	s.limiter.undo("ip|" + ip)
 	u.Admin = adm == 1
 	tok := randToken()
 	exp := time.Now().Add(30 * 24 * time.Hour)
@@ -156,50 +163,88 @@ func (s *Server) changePassword(w http.ResponseWriter, r *http.Request) {
 	}
 	var hash string
 	u := userFrom(r)
+	key := "password|" + strconv.FormatInt(u.ID, 10)
+	if !s.limiter.take(key, 10) {
+		fail(w, 429, "too many failed attempts — try again in 15 minutes")
+		return
+	}
 	s.DB.QueryRow(`SELECT hash FROM users WHERE id=?`, u.ID).Scan(&hash)
 	if bcrypt.CompareHashAndPassword([]byte(hash), []byte(b.Old)) != nil {
 		fail(w, 403, "current password is wrong")
 		return
 	}
-	nh, _ := bcrypt.GenerateFromPassword([]byte(b.New), bcrypt.DefaultCost)
-	s.DB.Exec(`UPDATE users SET hash=? WHERE id=?`, string(nh), u.ID)
+	s.limiter.reset(key)
+	nh, err := bcrypt.GenerateFromPassword([]byte(b.New), bcrypt.DefaultCost)
+	if err != nil {
+		fail(w, 400, "that password cannot be used")
+		return
+	}
+	if _, err := s.DB.Exec(`UPDATE users SET hash=? WHERE id=?`, string(nh), u.ID); err != nil {
+		fail(w, 500, err.Error())
+		return
+	}
+	// Every other device signed in as this person must sign in again with the new password.
+	current := ""
+	if c, err := r.Cookie("aurora_session"); err == nil {
+		current = c.Value
+	}
+	s.DB.Exec(`DELETE FROM sessions WHERE user_id=? AND token!=?`, u.ID, current)
 	writeJSON(w, 200, map[string]bool{"ok": true})
 }
 
-// limiter blocks an IP after 10 failed logins within 15 minutes.
+// limiter counts sign-in attempts per key over 15 minutes. An attempt is counted before the
+// password is checked, so many guesses sent at once cannot all slip in before the first failure
+// is written down; undo takes back an attempt that turned out not to be a wrong guess.
 type limiter struct {
 	mu sync.Mutex
 	m  map[string][]time.Time
 }
 
-func (l *limiter) recent(ip string) []time.Time {
+func (l *limiter) recent(key string) []time.Time {
 	var keep []time.Time
-	for _, t := range l.m[ip] {
+	for _, t := range l.m[key] {
 		if time.Since(t) < 15*time.Minute {
 			keep = append(keep, t)
 		}
 	}
-	l.m[ip] = keep
+	if keep == nil {
+		delete(l.m, key)
+	} else {
+		l.m[key] = keep
+	}
 	return keep
 }
-func (l *limiter) allow(ip string) bool {
+
+// take counts an attempt, or reports false when the key already used its n attempts.
+func (l *limiter) take(key string, n int) bool {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	if l.m == nil {
 		l.m = map[string][]time.Time{}
 	}
-	return len(l.recent(ip)) < 10
+	if len(l.m) > 10000 { // forget keys with nothing recent
+		for k := range l.m {
+			l.recent(k)
+		}
+	}
+	r := l.recent(key)
+	if len(r) >= n {
+		return false
+	}
+	l.m[key] = append(r, time.Now())
+	return true
 }
-func (l *limiter) fail(ip string) {
+
+func (l *limiter) undo(key string) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
-	if l.m == nil {
-		l.m = map[string][]time.Time{}
+	if r := l.m[key]; len(r) > 0 {
+		l.m[key] = r[:len(r)-1]
 	}
-	l.m[ip] = append(l.recent(ip), time.Now())
 }
-func (l *limiter) reset(ip string) {
+
+func (l *limiter) reset(key string) {
 	l.mu.Lock()
-	delete(l.m, ip)
+	delete(l.m, key)
 	l.mu.Unlock()
 }

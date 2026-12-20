@@ -172,7 +172,11 @@ func (s *Server) resetPassword(w http.ResponseWriter, r *http.Request) {
 		fail(w, 500, err.Error())
 		return
 	}
-	res, _ := s.DB.Exec(`UPDATE users SET hash=? WHERE id=?`, string(h), pathID(r))
+	res, err := s.DB.Exec(`UPDATE users SET hash=? WHERE id=?`, string(h), pathID(r))
+	if err != nil {
+		fail(w, 500, err.Error())
+		return
+	}
 	if n, _ := res.RowsAffected(); n == 0 {
 		fail(w, 404, "no such user")
 		return

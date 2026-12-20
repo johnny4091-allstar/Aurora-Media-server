@@ -61,10 +61,13 @@ func main() {
 
 // run starts the server and blocks until ctx is cancelled. restart is invoked after a self-update.
 func run(ctx context.Context, dataDir string, restart func()) error {
+	ctx, cancel := context.WithCancel(ctx) // also ends the background work when the port cannot be opened
+	defer cancel()
 	cfg, err := config.Load(dataDir)
 	if err != nil {
 		return err
 	}
+	protect(dataDir, cfg.Port)
 	if f, err := os.OpenFile(filepath.Join(dataDir, "aurora.log"), os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o644); err == nil {
 		defer f.Close()
 		log.SetOutput(multi(os.Stderr, f))
@@ -125,12 +128,12 @@ func run(ctx context.Context, dataDir string, restart func()) error {
 	srv.Remote = &remote.Manager{Enabled: func() bool { return cfg.RemoteAccess && srv.PassOK() }, Port: func() int { return cfg.HTTPSPort }}
 	remoteDone := make(chan struct{})
 	go func() { srv.Remote.Run(ctx); close(remoteDone) }()
-	defer func() { <-remoteDone }() // let it close the router port before exiting
+	defer func() { cancel(); <-remoteDone }() // let it close the router port before exiting
 	srv.Restart = func() { srv.StopProcesses(); restart() }
 	defer srv.StopProcesses() // the server is stopping: end conversions and live streams too
 	srv.StartBackground(ctx)
 
-	hs := &http.Server{Addr: fmt.Sprintf(":%d", cfg.Port), Handler: srv.Handler()}
+	hs := &http.Server{Addr: fmt.Sprintf(":%d", cfg.Port), Handler: srv.Handler(), ReadHeaderTimeout: 20 * time.Second}
 	go func() {
 		<-ctx.Done()
 		c, cancel := context.WithTimeout(context.Background(), 5*time.Second)
@@ -141,7 +144,7 @@ func run(ctx context.Context, dataDir string, restart func()) error {
 		if tlsCfg, err := server.EnsureCert(dataDir, cfg.TLSCert, cfg.TLSKey); err != nil {
 			log.Printf("HTTPS disabled: %v", err)
 		} else {
-			hts := &http.Server{Addr: fmt.Sprintf(":%d", cfg.HTTPSPort), Handler: srv.Handler(), TLSConfig: tlsCfg}
+			hts := &http.Server{Addr: fmt.Sprintf(":%d", cfg.HTTPSPort), Handler: srv.Handler(), TLSConfig: tlsCfg, ReadHeaderTimeout: 20 * time.Second}
 			go func() {
 				if err := hts.ListenAndServeTLS("", ""); err != nil && err != http.ErrServerClosed {
 					log.Printf("HTTPS listener: %v", err)
