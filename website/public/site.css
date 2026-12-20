@@ -247,3 +247,20 @@ select.fld{appearance:none}
 @media (max-width:920px){.ugrid{grid-template-columns:1fr}.ustats{border-left:0;padding-left:0}.ulog div{grid-template-columns:1fr}}
 
 .reqdl{display:flex;gap:22px;align-items:flex-start;text-align:left}.reqdl .ico{flex:none}.reqdl h3{margin:6px 0 8px}.reqdl p{margin:0 0 16px}.reqdl small{margin-left:10px}
+
+/* Linux: commands and the three ways to install */
+.dl.four{grid-template-columns:repeat(4,1fr)}
+.cmd{display:flex;align-items:center;gap:10px;margin-top:16px;background:#05050a;border:1px solid var(--line);border-radius:12px;padding:11px 12px 11px 14px;font:500 .8rem/1.5 ui-monospace,"Cascadia Mono",Menlo,Consolas,monospace;color:#d9d7f2;white-space:pre-wrap;word-break:break-all;text-align:left}
+a.cmd{text-decoration:none;transition:border-color .15s}a.cmd:hover{border-color:#5b4fd6}a.cmd svg{width:18px;height:18px;flex:none;color:var(--mut)}
+pre.cmd{display:block;margin:16px 0 0;white-space:pre;overflow:auto}
+.cmd code{flex:1;font:inherit}
+.cp{background:var(--card2);border:1px solid var(--line);color:var(--mut);border-radius:8px;padding:6px;display:grid;place-items:center;cursor:pointer;flex:none}
+.cp svg{width:18px;height:18px}.cp.done{color:#4ade80;border-color:#2f7a4e}
+.ways{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1.25fr) minmax(0,1fr);gap:20px;margin-top:36px;text-align:left}
+.ways .card{display:flex;flex-direction:column;min-width:0}
+.ways p a{color:#b9a2ff}
+.ways p.sm{font-size:.88rem;margin-top:12px}
+.ways p.sm a{color:#b9a2ff}
+.ways code{font:500 .85em ui-monospace,Menlo,Consolas,monospace;color:#d9d7f2}
+@media (max-width:1100px){.dl.four{grid-template-columns:repeat(2,minmax(0,1fr))}.ways{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:640px){.dl.four{grid-template-columns:minmax(0,1fr)}}

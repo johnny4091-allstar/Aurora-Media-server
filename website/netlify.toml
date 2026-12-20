@@ -1,2 +1,10 @@
 [build]
   publish = "public"
+
+# The Linux install script: readable in a browser, and never cached for long, so a fixed
+# script reaches people quickly.
+[[headers]]
+  for = "/install.sh"
+  [headers.values]
+    Content-Type = "text/plain; charset=utf-8"
+    Cache-Control = "public, max-age=300"

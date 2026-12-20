@@ -1,0 +1,6 @@
+# The images only need the Linux programs the workflow built into dist/.
+*
+!dist/aurora-linux-*
+!dist/aurora-requests-linux-*
+dist/*.sha256
+dist/*.tar.gz

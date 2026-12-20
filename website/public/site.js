@@ -13,6 +13,16 @@
     menu.setAttribute("aria-expanded", open ? "true" : "false");
   });
 
+  // copy a command to the clipboard
+  $$(".cp").forEach(function (b) {
+    b.addEventListener("click", function () {
+      var c = b.parentNode.querySelector("code"); if (!c || !navigator.clipboard) return;
+      navigator.clipboard.writeText(c.textContent).then(function () {
+        b.classList.add("done"); setTimeout(function () { b.classList.remove("done"); }, 1500);
+      });
+    });
+  });
+
   // reveal on scroll
   var rv = $$(".rv");
   if ("IntersectionObserver" in window) {

@@ -1,0 +1,27 @@
+# Aurora with Docker Compose. Change the media folder on the left of ":/media" to yours, then:
+#
+#   docker compose up -d
+#
+# and open http://<this computer's address>:2026. To update: docker compose pull && docker compose up -d
+services:
+  aurora:
+    image: ghcr.io/johnny4091-allstar/aurora:latest
+    container_name: aurora
+    # The host's network, so smart TVs can find Aurora (DLNA) and casting works.
+    network_mode: host
+    volumes:
+      - ./aurora-data:/data          # Aurora's settings, database and recordings
+      - /srv/media:/media:ro         # your movies, shows and music (add more lines for more folders)
+    # Intel or AMD graphics for faster video conversion (needs Aurora Pass): uncomment.
+    # devices:
+    #   - /dev/dri:/dev/dri
+    restart: unless-stopped
+
+  # Optional: Aurora Requests, on port 2028.
+  # requests:
+  #   image: ghcr.io/johnny4091-allstar/aurora-requests:latest
+  #   container_name: aurora-requests
+  #   network_mode: host
+  #   volumes:
+  #     - ./aurora-requests-data:/data
+  #   restart: unless-stopped

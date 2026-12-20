@@ -32,7 +32,11 @@ I = {
     "down": svg('<path d="M12 4v11M7.500 11l4.500 4.500 4.500-4.500M5 20h14"/>'),
     "heart": svg('<path d="M12 20s-7.500-4.600-7.500-10.200A4.300 4.300 0 0 1 12 7.300a4.300 4.300 0 0 1 7.500 2.500C19.500 15.400 12 20 12 20z"/>'),
     "menu": svg('<path d="M4 7h16M4 12h16M4 17h16"/>'),
+    "term": svg('<rect x="3" y="4" width="18" height="16" rx="2.500"/><path d="M7 9l3 3-3 3M12.500 15H17"/>'),
+    "copy": svg('<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/>'),
 }
+SITE = "https://aurora-media-server.netlify.app"
+INSTALL = "curl -fsSL aurora-media-server.netlify.app/install.sh | sudo sh"
 PASS = '<span class="pass">Aurora Pass</span>'
 
 
@@ -111,7 +115,7 @@ PHONES = ('<div class="phones"><div class="phone"><img src="img/phone-home.jpg" 
 BAND = """<div class="band rv"><div class="in">
   <h2>Set it up tonight. Watch it tonight.</h2>
   <p>Aurora is free to download and takes a few minutes to install. No account, no card.</p>
-  <div class="cta"><a class="btn pri" href="download.html">%s Download for Windows</a><a class="btn sec" href="pricing.html">See pricing</a></div>
+  <div class="cta"><a class="btn pri" href="download.html">%s Download free</a><a class="btn sec" href="pricing.html">See pricing</a></div>
 </div></div>""" % I["down"]
 
 WAIT = """<div class="ov" id="wait" role="dialog" aria-modal="true" aria-labelledby="wt"><div class="dlg">
@@ -132,14 +136,14 @@ WAIT = """<div class="ov" id="wait" role="dialog" aria-modal="true" aria-labelle
 home = """<section class="hero"><div class="glow"></div><div class="wrap">
   <span class="eyebrow">Your own streaming service</span>
   <h1>Everything you own,<br><span class="grad">on every screen.</span></h1>
-  <p class="lead">Aurora turns your Windows PC into a home for your movies, shows, music and live TV, and streams them to your phone, TV and browser.</p>
+  <p class="lead">Aurora turns your Windows or Linux computer into a home for your movies, shows, music and live TV, and streams them to your phone, TV and browser.</p>
   <div class="cta"><a class="btn pri" href="download.html">{down} Download free</a><a class="btn sec" href="features.html">See what it does</a></div>
-  <p class="sub">Free for Windows 10 and 11 &middot; Android and Android TV app included</p>
+  <p class="sub">Free for Windows and Linux &middot; Android and Android TV app included</p>
   <div class="shot rv"><div class="bar"><i></i><i></i><i></i></div><img src="img/home.jpg" alt="The Aurora home screen with rows of movies and shows" width="1600" height="1000"></div>
 </div></section>
 
 <div class="strip"><div class="wrap">
-  <span>{win} Windows server</span><span>{phone} Android phones</span><span>{tv} Android TV</span><span>{globe} Any web browser</span><span>{cast} Chromecast</span><span>{tv} Smart TVs (DLNA)</span>
+  <span>{win} Windows server</span><span>{term} Linux server</span><span>{phone} Android phones</span><span>{tv} Android TV</span><span>{globe} Any web browser</span><span>{cast} Chromecast</span><span>{tv} Smart TVs (DLNA)</span>
 </div></div>
 
 {s1}{s2}{s3}
@@ -163,7 +167,7 @@ home = """<section class="hero"><div class="glow"></div><div class="wrap">
 
 {band}
 """.format(
-    down=I["down"], win=I["win"], phone=I["phone"], tv=I["tv"], globe=I["globe"], cast=I["cast"], band=BAND,
+    down=I["down"], win=I["win"], term=I["term"], phone=I["phone"], tv=I["tv"], globe=I["globe"], cast=I["cast"], band=BAND,
     s1=split("Your library", "It sorts itself out",
              "Point Aurora at the folders where your files live. It works out what each one is, finds the poster and the description, and keeps your place in everything you watch.",
              ["Movies, TV shows and music, each in its own library",
@@ -191,7 +195,7 @@ home = """<section class="hero"><div class="glow"></div><div class="wrap">
     card("lock", "Private by design", "Your files stay on your computer. No sign-up, no tracking, nothing uploaded."))
 
 page("index.html", "Aurora Media Server: your movies, shows and live TV on every screen",
-     "Aurora turns your Windows PC into your own streaming service for movies, shows, music and live TV. Free to download.", home)
+     "Aurora turns your Windows or Linux computer into your own streaming service for movies, shows, music and live TV. Free to download.", home)
 
 # ---------------------------------------------------------------- features
 features = """<section class="pagehero"><div class="glow"></div><div class="wrap">
@@ -342,34 +346,58 @@ page("pricing.html", "Pricing | Aurora Media Server",
 download = """<section class="pagehero"><div class="glow"></div><div class="wrap">
   <span class="eyebrow">Download</span>
   <h1>Get <span class="grad">Aurora</span></h1>
-  <p class="lead">Install the server on the Windows PC that holds your files, then open it on anything.</p>
-  <div class="dl">
+  <p class="lead">Install the server on the Windows or Linux computer that holds your files, then open it on anything.</p>
+  <div class="dl four">
     <div class="card"><div class="ico">{win}</div><h3>Aurora for Windows</h3><p>The server, with everything it needs included. Installs as a background service and starts with your PC.</p><a class="btn pri wide" href="{dl}AuroraSetup.exe">{down} Download installer</a><small data-version>Latest version</small><small>Windows 10 or 11, 64-bit</small></div>
+    <div class="card"><div class="ico">{term}</div><h3>Aurora for Linux</h3><p>The same server as a background service that starts with the computer. One command installs it, with ffmpeg from your system's own software store.</p><a class="btn pri wide" href="#linux">{term} How to install</a><small data-version>Latest version</small><small>Ubuntu, Debian, Fedora, Raspberry Pi OS and most others &middot; 64-bit PC or ARM</small></div>
     <div class="card"><div class="ico">{phone}</div><h3>Android and Android TV</h3><p>One app for phones, tablets and TVs. Open the file on your device to install it, then type your server's address.</p><a class="btn sec wide" href="{dl}Aurora-android.apk">{down} Download app (APK)</a><small data-version>Latest version</small><small>Android 7 or newer</small></div>
-    <div class="card"><div class="ico">{globe}</div><h3>Everything else</h3><p>iPhone, iPad, Mac, Linux, smart TV browser: open your server's address in the browser. No download needed.</p><a class="btn sec wide" href="support.html">How to connect</a><small>Works in Chrome, Edge, Safari and Firefox</small></div>
+    <div class="card"><div class="ico">{globe}</div><h3>Everything else</h3><p>iPhone, iPad, Mac, smart TV browser: open your server's address in the browser. No download needed.</p><a class="btn sec wide" href="support.html">How to connect</a><small>Works in Chrome, Edge, Safari and Firefox</small></div>
   </div>
 </div></section>
 
 <section style="padding-top:30px"><div class="wrap center">
   <h2>Up and running in three steps</h2>
   <div class="steps" style="text-align:left">
-    <div class="card"><h3>Install</h3><p>Run the installer on your Windows PC. Aurora opens in your browser when it finishes.</p></div>
+    <div class="card"><h3>Install</h3><p>Run the installer on your Windows PC, or the install command on Linux. Then open Aurora in your browser.</p></div>
     <div class="card"><h3>Add your folders</h3><p>Create your admin login, then tell Aurora where your movies, shows and music are.</p></div>
     <div class="card"><h3>Press play</h3><p>Open Aurora on your phone, TV or another computer and sign in.</p></div>
   </div>
   <p class="fine">Windows may show a blue "Windows protected your PC" box the first time, because the installer is new. Choose "More info", then "Run anyway".<br>Prefer a single file without an installer? <a href="{dl}aurora-windows-amd64.exe">Download aurora.exe</a>. Older versions are on the <a href="{repo}/releases">releases page</a>.</p>
 </div></section>
 
+<section id="linux" style="padding-top:10px;scroll-margin-top:90px"><div class="wrap">
+  <h2 class="center">Three ways to run it on Linux</h2>
+  <div class="ways">
+    <div class="card"><span class="eyebrow">Recommended</span><h3>One command</h3><p>Downloads Aurora, checks it, installs ffmpeg, and sets it up as a service that starts with the computer. Run the same command again to update, or update from Aurora's settings.</p>
+      <div class="cmd"><code>{install}</code><button class="cp" type="button" aria-label="Copy the command">{copy}</button></div>
+      <p class="sm">Aurora Requests: add <code>-s requests</code> at the end. To remove Aurora: add <code>-s uninstall</code>. <a href="install.sh">Read the script</a></p></div>
+    <div class="card"><span class="eyebrow">Docker</span><h3>A container</h3><p>For servers that already run everything in Docker or on a NAS. Point it at your media folders and a folder for Aurora's data. <a href="{repo}/blob/main/docker/compose.yaml">Full example</a></p>
+      <pre class="cmd">services:
+  aurora:
+    image: ghcr.io/johnny4091-allstar/aurora
+    network_mode: host
+    volumes:
+      - ./aurora-data:/data
+      - /srv/media:/media:ro
+    restart: unless-stopped</pre>
+      <p class="sm">Aurora Requests: <code>ghcr.io/johnny4091-allstar/aurora-requests</code></p></div>
+    <div class="card"><span class="eyebrow">Advanced</span><h3>Just the program</h3><p>A single file to run however you like. You install ffmpeg and set up the service yourself; a read-me inside says how.</p>
+      <a class="cmd" href="{dl}aurora-linux-amd64.tar.gz">{down}<code>aurora-linux-amd64.tar.gz</code></a>
+      <a class="cmd" href="{dl}aurora-linux-arm64.tar.gz">{down}<code>aurora-linux-arm64.tar.gz</code></a>
+      <p class="sm">64-bit PC (amd64) or ARM (arm64, such as a Raspberry Pi 4 or 5).</p></div>
+  </div>
+</div></section>
+
 <section id="requests" style="padding-top:10px"><div class="wrap">
   <div class="card reqdl"><div class="ico">{down}</div><div><span class="eyebrow">Optional</span><h3>Aurora Requests</h3>
-  <p>A separate server where the people who use your Aurora find new movies and series and ask for the ones you do not have yet. It runs on its own address (port 2028), on the same PC or another one, and people sign in with their Aurora accounts. Connect it to Aurora under Settings → Request server to show it inside Aurora too.</p>
-  <a class="btn sec" href="{dl}AuroraRequestsSetup.exe">{down} Download Aurora Requests</a> <small data-version>Latest version</small></div></div>
+  <p>A separate server where the people who use your Aurora find new movies and series and ask for the ones you do not have yet. It runs on its own address (port 2028), on the same computer or another one, and people sign in with their Aurora accounts. Connect it to Aurora under Settings → Request server to show it inside Aurora too.</p>
+  <a class="btn sec" href="{dl}AuroraRequestsSetup.exe">{down} Download for Windows</a> <a class="btn sec" href="#linux">{term} Linux</a> <small data-version>Latest version</small></div></div>
 </div></section>
 {band}
-""".format(win=I["win"], phone=I["phone"], globe=I["globe"], down=I["down"], dl=DL, repo=REPO, band=BAND)
+""".format(win=I["win"], phone=I["phone"], globe=I["globe"], down=I["down"], term=I["term"], copy=I["copy"], install=INSTALL, dl=DL, repo=REPO, band=BAND)
 
 page("download.html", "Download | Aurora Media Server",
-     "Download Aurora Media Server for Windows and the Android and Android TV app. Free.", download, "download.html")
+     "Download Aurora Media Server for Windows or Linux, and the Android and Android TV app. Free.", download, "download.html")
 
 # ---------------------------------------------------------------- support
 support = """<section class="pagehero"><div class="glow"></div><div class="wrap">
@@ -380,14 +408,15 @@ support = """<section class="pagehero"><div class="glow"></div><div class="wrap"
 
 <section style="padding-top:20px"><div class="wrap">
   <div class="grid">
-    <div class="card"><div class="ico">{down}</div><h3>Getting started</h3><p>Install Aurora on Windows, create your login and add your first library. <a href="download.html" style="color:#b9a2ff">Go to downloads</a></p></div>
+    <div class="card"><div class="ico">{down}</div><h3>Getting started</h3><p>Install Aurora on Windows or Linux, create your login and add your first library. <a href="download.html" style="color:#b9a2ff">Go to downloads</a></p></div>
     <div class="card"><div class="ico">{phone}</div><h3>Connecting a device</h3><p>On the same Wi-Fi, open <b>http://your-pc-address:2026</b> in a browser, or type the same address into the Android app.</p></div>
     <div class="card"><div class="ico">{heart}</div><h3>Something not working?</h3><p>Tell us what happened and we will look into it. <a href="{repo}/issues" style="color:#b9a2ff">Report a problem</a></p></div>
   </div>
 
   <h2 class="center" id="faq" style="margin-top:90px;scroll-margin-top:90px">Common questions</h2>
   <div class="faq">
-    <details><summary>What do I need to run Aurora?</summary><p>A PC with Windows 10 or 11 that stays on while you watch, and your media files on that PC or a drive connected to it. That is all.</p></details>
+    <details><summary>What do I need to run Aurora?</summary><p>A PC with Windows 10 or 11, or a computer with Linux (a 64-bit PC or a Raspberry Pi 4 or 5), that stays on while you watch, and your media files on that computer or a drive connected to it. That is all.</p></details>
+    <details><summary>How do I update or remove Aurora on Linux?</summary><p>Aurora updates itself from Settings, like on Windows. You can also run the install command again. To remove it, run the install command with <b>-s uninstall</b> at the end; your media is never touched. With Docker, pull the new image and recreate the container.</p></details>
     <details><summary>How should I name my files?</summary><p>Movies: <b>Name (Year).mkv</b>. Shows: <b>Show Name S01E02.mkv</b>, ideally in a folder per show. Music: <b>Artist / Album / 01 - Track</b>. Aurora handles most other naming too.</p></details>
     <details><summary>Why are some posters missing?</summary><p>Posters and descriptions come from an online film database. Add the free key in Settings, then run "Refresh posters". If one title is wrong, open it and choose "Fix match".</p></details>
     <details><summary>How do I watch on my TV?</summary><p>On Android TV, install the Aurora app. On other TVs, use Chromecast from your browser, turn on DLNA in Settings so the TV sees Aurora as a source, or open Aurora in the TV's web browser.</p></details>
@@ -476,3 +505,8 @@ with open(os.path.join(OUT, "admin.html"), "w") as f:
 <body><div id="app"></div><script src="admin.js"></script></body></html>
 """)
 print("built", sorted(f for f in os.listdir(OUT) if f.endswith(".html")))
+
+# ---------------------------------------------------------------- Linux install script
+# Served at /install.sh: "curl -fsSL aurora-media-server.netlify.app/install.sh | sudo sh"
+import shutil
+shutil.copyfile(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "installer", "install.sh"), os.path.join(OUT, "install.sh"))

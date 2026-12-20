@@ -38,6 +38,7 @@ type Updater struct {
 	InstallID  string // anonymous id of this install, for gradual rollouts and version counts
 	App        string // which program the update controller is asked about: server (default) or requests
 	Asset      string // the release file to install; default AssetName()
+	Manual     string // set when this install cannot replace itself (in Docker): how to update it instead
 }
 
 func (u *Updater) asset() string {
@@ -60,9 +61,10 @@ type Release struct {
 	URL       string `json:"url"`
 	Available bool   `json:"available"`
 	Current   string `json:"current"`
-	Required  bool   `json:"required"` // the owner made this update required: it installs by itself
-	Waiting   bool   `json:"waiting"`  // updates are paused, or this install is not in the rollout yet
-	Message   string `json:"message"`  // the owner's note about the update
+	Required  bool   `json:"required"`         // the owner made this update required: it installs by itself
+	Waiting   bool   `json:"waiting"`          // updates are paused, or this install is not in the rollout yet
+	Message   string `json:"message"`          // the owner's note about the update
+	Manual    string `json:"manual,omitempty"` // how to update this install by hand (it cannot replace itself)
 	assetURL  string
 	sumURL    string
 }
@@ -162,7 +164,7 @@ func (u *Updater) Check(ctx context.Context) (*Release, error) {
 	if err := json.NewDecoder(resp.Body).Decode(&gh); err != nil {
 		return nil, err
 	}
-	r := &Release{Tag: gh.Tag, Notes: gh.Body, URL: gh.URL, Current: version.Current}
+	r := &Release{Tag: gh.Tag, Notes: gh.Body, URL: gh.URL, Current: version.Current, Manual: u.Manual}
 	want := u.asset()
 	for _, a := range gh.Assets {
 		switch a.Name {
@@ -184,6 +186,9 @@ func (u *Updater) Check(ctx context.Context) (*Release, error) {
 func (u *Updater) Apply(ctx context.Context, r *Release) error {
 	if !r.Available {
 		return errors.New("no update available")
+	}
+	if u.Manual != "" {
+		return errors.New(u.Manual)
 	}
 	exe := u.ExePath
 	if exe == "" {
@@ -217,6 +222,9 @@ func (u *Updater) Apply(ctx context.Context, r *Release) error {
 	os.Remove(oldPath)
 	if err := os.Rename(exe, oldPath); err != nil {
 		os.Remove(newPath)
+		if errors.Is(err, os.ErrPermission) {
+			return fmt.Errorf("Aurora may not replace its own program file (%s). Update it the way it was installed: on Linux, run the install command again", exe)
+		}
 		return err
 	}
 	if err := os.Rename(newPath, exe); err != nil {

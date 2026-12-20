@@ -28,14 +28,47 @@ func (o Options) Key(id int64) string {
 	return fmt.Sprintf("%d-a%d-s%d%s%s%s%s", id, o.Audio, o.BurnSub, flag(o.CopyVideo, "v"), flag(o.FMP4, "f"), flag(o.CopyAudio, "c"), flag(o.NoVideo, "n"))
 }
 
-// EncoderArgs returns the video-encoder arguments for a (possibly hardware) H.264 encoder.
-func EncoderArgs(enc string) []string {
+// VAAPIDevice is the graphics card that VA-API (Intel and AMD graphics on Linux) encodes on.
+var VAAPIDevice = "/dev/dri/renderD128"
+
+// hwUpload is the filter that hands decoded frames to the graphics card, for the encoders
+// that only take frames already in its memory ("" for the others).
+func hwUpload(enc string) string {
+	if enc == "h264_vaapi" {
+		return "format=nv12,hwupload"
+	}
+	return ""
+}
+
+// codecArgs are the arguments that choose and set up the encoder itself.
+func codecArgs(enc string) []string {
 	switch enc {
 	case "", "libx264":
 		return []string{"-c:v", "libx264", "-preset", "veryfast", "-pix_fmt", "yuv420p"}
+	case "h264_vaapi": // the device is a global option, so it may follow the input
+		return []string{"-vaapi_device", VAAPIDevice, "-c:v", enc, "-b:v", "6M"}
 	default: // hardware encoders: keep arguments minimal for compatibility between ffmpeg builds
 		return []string{"-c:v", enc, "-pix_fmt", "yuv420p", "-b:v", "6M"}
 	}
+}
+
+// EncoderArgs returns the video-encoder arguments for a (possibly hardware) H.264 encoder.
+func EncoderArgs(enc string) []string { return VideoArgs(enc, "") }
+
+// VideoArgs returns the arguments that encode the video with enc after the video filter the
+// caller needs ("" = none), adding what the graphics card needs to receive the frames.
+func VideoArgs(enc, filter string) []string {
+	if up := hwUpload(enc); up != "" {
+		if filter != "" {
+			filter += ","
+		}
+		filter += up
+	}
+	var a []string
+	if filter != "" {
+		a = append(a, "-vf", filter)
+	}
+	return append(a, codecArgs(enc)...)
 }
 
 // BuildArgs assembles the ffmpeg command line for an HLS transcode.
@@ -46,7 +79,11 @@ func BuildArgs(input, dir string, o Options) []string {
 	case o.NoVideo:
 		a = append(a, "-vn")
 	case o.BurnSub >= 0:
-		a = append(a, "-filter_complex", fmt.Sprintf("[0:v:0][0:s:%d]overlay[v]", o.BurnSub), "-map", "[v]")
+		g := fmt.Sprintf("[0:v:0][0:s:%d]overlay", o.BurnSub)
+		if up := hwUpload(o.Encoder); up != "" {
+			g += "," + up // a stream made by a filter graph cannot take another -vf
+		}
+		a = append(a, "-filter_complex", g+"[v]", "-map", "[v]")
 	default:
 		a = append(a, "-map", "0:v:0?")
 	}
@@ -59,6 +96,8 @@ func BuildArgs(input, dir string, o Options) []string {
 		if fmp4 {
 			a = append(a, "-tag:v", "hvc1")
 		}
+	case o.BurnSub >= 0:
+		a = append(a, codecArgs(o.Encoder)...)
 	default:
 		a = append(a, EncoderArgs(o.Encoder)...)
 	}

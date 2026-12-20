@@ -2,8 +2,10 @@ package server
 
 import (
 	"context"
+	"github.com/johnny4091-allstar/aurora-media-server/internal/transcode"
 	"net/http"
 	"os/exec"
+	"runtime"
 	"strings"
 	"time"
 )
@@ -62,7 +64,20 @@ func nz(n int) any {
 	return n
 }
 
-var hwEncoders = []string{"h264_nvenc", "h264_qsv", "h264_amf", "h264_videotoolbox"}
+var hwEncoders = []string{"h264_nvenc", "h264_qsv", "h264_amf", "h264_vaapi", "h264_videotoolbox"}
+
+// encoderHere reports whether an encoder can exist on this operating system at all.
+func encoderHere(e string) bool {
+	switch e {
+	case "h264_vaapi":
+		return runtime.GOOS == "linux"
+	case "h264_videotoolbox":
+		return runtime.GOOS == "darwin"
+	case "h264_amf":
+		return runtime.GOOS == "windows"
+	}
+	return true
+}
 
 // listEncoders reports which hardware H.264 encoders this ffmpeg build contains.
 func (s *Server) listEncoders(w http.ResponseWriter, r *http.Request) {
@@ -70,7 +85,7 @@ func (s *Server) listEncoders(w http.ResponseWriter, r *http.Request) {
 	if bin := s.ffmpeg(); bin != "" {
 		b, _ := exec.Command(bin, "-hide_banner", "-encoders").Output()
 		for _, e := range hwEncoders {
-			if strings.Contains(string(b), e) {
+			if encoderHere(e) && strings.Contains(string(b), e) {
 				out = append(out, e)
 			}
 		}
@@ -93,7 +108,8 @@ func (s *Server) testEncoder(w http.ResponseWriter, r *http.Request) {
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), 20*time.Second)
 	defer cancel()
-	out, err := exec.CommandContext(ctx, s.ffmpeg(), "-hide_banner", "-loglevel", "error", "-f", "lavfi", "-i", "testsrc=size=640x360:rate=15", "-frames:v", "10", "-pix_fmt", "yuv420p", "-c:v", b.Encoder, "-f", "null", "-").CombinedOutput()
+	args := append([]string{"-hide_banner", "-loglevel", "error", "-f", "lavfi", "-i", "testsrc=size=640x360:rate=15", "-frames:v", "10"}, transcode.VideoArgs(b.Encoder, "")...)
+	out, err := exec.CommandContext(ctx, s.ffmpeg(), append(args, "-f", "null", "-")...).CombinedOutput()
 	if err != nil {
 		writeJSON(w, 200, map[string]any{"ok": false, "error": strings.TrimSpace(string(out))})
 		return
