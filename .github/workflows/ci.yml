@@ -318,8 +318,8 @@ jobs:
         run: |
           docker build -f docker/Dockerfile --target aurora -t aurora-ci .
           docker build -f docker/Dockerfile --target requests -t aurora-requests-ci .
-          docker run -d --name a --restart unless-stopped -p 3026:2026 aurora-ci
-          docker run -d --name r -p 3028:2028 aurora-requests-ci
+          docker run -d --name aurora-run --restart unless-stopped -p 3026:2026 aurora-ci
+          docker run -d --name requests-run -p 3028:2028 aurora-requests-ci
           for i in $(seq 1 30); do curl -sf http://127.0.0.1:3026/api/status > /dev/null && curl -sf http://127.0.0.1:3028/api/status > /dev/null && break; sleep 1; done
           curl -sf http://127.0.0.1:3026/api/status | tee dstatus.json; echo
           grep -q '"ffmpeg":true' dstatus.json
@@ -328,5 +328,5 @@ jobs:
           curl -sf -c dck -H 'Content-Type: application/json' -d '{"name":"admin","password":"secret123"}' http://127.0.0.1:3026/api/setup
           curl -sf -b dck -X POST http://127.0.0.1:3026/api/restart
           sleep 6
-          test "$(docker inspect -f '{{.RestartCount}}' a)" -ge 1
+          test "$(docker inspect -f '{{.RestartCount}}' aurora-run)" -ge 1
           curl -sf http://127.0.0.1:3026/api/status > /dev/null
