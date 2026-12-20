@@ -97,6 +97,9 @@ func run(ctx context.Context, dataDir string, restart func()) error {
 	upd.Controller = license.ServerURL()
 	idSum := sha256.Sum256([]byte("updates:" + cfg.Pass.Server))
 	upd.InstallID = hex.EncodeToString(idSum[:16])
+	if os.Getenv("AURORA_DOCKER") != "" {
+		upd.Manual = "This server runs in Docker, where an update is a new image: run \"docker compose pull\" and then \"docker compose up -d\" (or pull the image and recreate the container)."
+	}
 	// Without ffmpeg, Dolby/DTS sound stays silent and many files will not play. The installer
 	// ships it; a server that only ever updated itself in place gets it here.
 	if runtime.GOOS == "windows" {

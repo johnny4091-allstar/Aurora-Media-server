@@ -1,4 +1,4 @@
-# Publishes a release with the Windows build. Two ways to start it:
+# Publishes a release with the Windows, Linux and Android builds and the Docker images. Two ways to start it:
 #   1. GitHub UI: Actions tab -> "Release" -> "Run workflow" -> enter a version (no terminal needed)
 #   2. Push a tag like v1.2.0
 # The in-app updater consumes these exact asset names.
@@ -122,3 +122,90 @@ jobs:
           files: |
             Aurora-android.apk
             Aurora-android.apk.sha256
+
+  # Linux: the programs for 64-bit PCs and 64-bit ARM (Raspberry Pi 4 and 5), their checksums
+  # (the install script and in-app updates check them), the plain downloads, and the Docker
+  # images on GitHub's container registry.
+  linux:
+    needs: release
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      packages: write
+    env:
+      VERSION: ${{ github.event.inputs.version || github.ref_name }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with: { go-version-file: go.mod }
+      - name: Build
+        env:
+          TMDB_API_KEY: ${{ secrets.TMDB_API_KEY }}
+        run: |
+          V="${VERSION#v}"
+          echo "TAG=v$V" >> "$GITHUB_ENV"
+          echo "VER=$V" >> "$GITHUB_ENV"
+          K="$(printf %s "$TMDB_API_KEY" | tr -d '[:space:]')"
+          M=github.com/johnny4091-allstar/aurora-media-server/internal
+          mkdir dist
+          for arch in amd64 arm64; do
+            for app in aurora aurora-requests; do
+              f="$app-linux-$arch"
+              CGO_ENABLED=0 GOOS=linux GOARCH=$arch go build -trimpath -ldflags "-s -w -X $M/version.Current=$V -X $M/meta.BuiltinKey=$K" -o "dist/$f" "./cmd/$app"
+              (cd dist && sha256sum "$f" > "$f.sha256")
+              # The plain download: the program, its service file and a short read-me.
+              d="$(mktemp -d)"; mkdir "$d/$app"
+              cp "dist/$f" "$d/$app/$app"
+              if [ "$app" = aurora ]; then w=""; else w=requests; fi
+              sh installer/install.sh $w --print-unit > "$d/$app/$app.service"
+              sh installer/install.sh $w --print-readme > "$d/$app/README.txt"
+              tar -C "$d" -czf "dist/$f.tar.gz" "$app"
+            done
+          done
+          ls -la dist
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ env.TAG }}
+          fail_on_unmatched_files: true
+          files: |
+            dist/aurora-linux-amd64
+            dist/aurora-linux-amd64.sha256
+            dist/aurora-linux-amd64.tar.gz
+            dist/aurora-linux-arm64
+            dist/aurora-linux-arm64.sha256
+            dist/aurora-linux-arm64.tar.gz
+            dist/aurora-requests-linux-amd64
+            dist/aurora-requests-linux-amd64.sha256
+            dist/aurora-requests-linux-amd64.tar.gz
+            dist/aurora-requests-linux-arm64
+            dist/aurora-requests-linux-arm64.sha256
+            dist/aurora-requests-linux-arm64.tar.gz
+      - uses: docker/setup-qemu-action@v3
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Docker image for Aurora Media Server
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: docker/Dockerfile
+          target: aurora
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: |
+            ghcr.io/johnny4091-allstar/aurora:latest
+            ghcr.io/johnny4091-allstar/aurora:${{ env.VER }}
+      - name: Docker image for Aurora Requests
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: docker/Dockerfile
+          target: requests
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: |
+            ghcr.io/johnny4091-allstar/aurora-requests:latest
+            ghcr.io/johnny4091-allstar/aurora-requests:${{ env.VER }}

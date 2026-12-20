@@ -12,6 +12,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/johnny4091-allstar/aurora-media-server/internal/transcode"
 )
 
 type session struct {
@@ -131,13 +133,8 @@ func Args(input, dir string, l Layout, encoder string) (args []string, mode stri
 		a = append(a, "-map", "0:v:0", "-map", "0:a:0?", "-c:v", "copy")
 	default:
 		mode = "convert"
-		a = append(a, "-map", "0:v:0?", "-map", "0:a:0?", "-vf", "yadif=0:-1:1")
-		switch encoder {
-		case "", "libx264":
-			a = append(a, "-c:v", "libx264", "-preset", "veryfast", "-crf", "23", "-pix_fmt", "yuv420p")
-		default:
-			a = append(a, "-c:v", encoder, "-pix_fmt", "yuv420p", "-b:v", "6M")
-		}
+		a = append(a, "-map", "0:v:0?", "-map", "0:a:0?")
+		a = append(a, transcode.VideoArgs(encoder, "yadif=0:-1:1")...)
 		a = append(a, "-g", "100")
 	}
 	a = append(a, "-c:a", "aac", "-ac", "2", "-b:a", "160k", "-af", "aresample=async=1",

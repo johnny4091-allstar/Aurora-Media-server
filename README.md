@@ -1,6 +1,6 @@
 # Aurora Media Server
 
-A self-hosted media server for Windows (single `aurora.exe`, also runs on Linux/macOS for development). Website: https://aurora-media-server.netlify.app
+A self-hosted media server for Windows and Linux (one program: `aurora.exe` on Windows, `aurora` on Linux). Website: https://aurora-media-server.netlify.app
 
 ## Features
 - **Libraries** for Movies, TV Shows and Music with automatic filename parsing (`Name (2010).mkv`, `Show.S01E02.mkv`, `Artist/Album/01 - Track.flac`)
@@ -23,6 +23,7 @@ A self-hosted media server for Windows (single `aurora.exe`, also runs on Linux/
 - **Aurora Pass**: a paid key (Settings → Aurora Pass) for live TV and recording, watching away from home and graphics card conversion. Keys are checked with the licence server in `website/` and keep working for two weeks without internet. Nothing is locked until the pass is put on sale
 - **Tray icon** (`AuroraTray.exe`, source in `cmd/aurora-tray`): shows that the server is running, opens it in the browser, and starts, stops or restarts it. It is carried inside `aurora.exe` in release builds and starts when you sign in to Windows
 - **Windows service** with auto-restart; installer builds via Inno Setup
+- **Linux**: a one-command installer (systemd service), Docker images, and plain downloads for 64-bit PCs and ARM
 
 ## Chromecast
 Click the cast icon in the top bar (Chrome/Edge). The video moves to the TV and the player becomes a remote (play/pause, seek, volume, subtitles, next episode). Files a Chromecast can't decode (MKV, HEVC, …) are transcoded to H.264/AAC HLS automatically.
@@ -52,8 +53,21 @@ aurora.exe -service install        # (admin prompt) install + start as a Windows
 First visit creates the admin account. Put `ffmpeg.exe`/`ffprobe.exe` next to `aurora.exe` (or set the path in Settings) to enable transcoding and durations.
 Data lives in `%ProgramData%\Aurora` (override with `-data` or `AURORA_DATA`).
 
+## Linux
+One command (Ubuntu, Debian, Fedora, Raspberry Pi OS and other systemd systems; 64-bit PC or ARM):
+```
+curl -fsSL https://aurora-media-server.netlify.app/install.sh | sudo sh               # install or update
+curl -fsSL https://aurora-media-server.netlify.app/install.sh | sudo sh -s requests   # Aurora Requests
+curl -fsSL https://aurora-media-server.netlify.app/install.sh | sudo sh -s uninstall  # remove (add --purge to delete data)
+```
+The script (`installer/install.sh`, published by `website/build.py`) checks the download against its `.sha256`, installs ffmpeg from the system's packages, makes a system account (`aurora`), puts the program in `/opt/aurora` and its data in `/var/lib/aurora`, sets up `aurora.service`, opens the ports if ufw or firewalld is on, and prints the address. The service account owns `/opt/aurora`, so Settings → Updates works; restarting is done by exiting and letting systemd start it again.
+
+Docker (`docker/Dockerfile`, example in `docker/compose.yaml`): `ghcr.io/johnny4091-allstar/aurora` and `ghcr.io/johnny4091-allstar/aurora-requests`, for amd64 and arm64. Data goes in `/data`. Pass `/dev/dri` for Intel or AMD graphics (VA-API). In a container Aurora does not replace itself: pull the new image instead.
+
+Plain downloads: `aurora-linux-amd64.tar.gz` and `aurora-linux-arm64.tar.gz` hold the program, a service file and a read-me.
+
 ## Releasing / updating
-Push a tag (`git tag v0.2.0 && git push --tag`). `.github/workflows/release.yml` builds `aurora-windows-amd64.exe`, its `.sha256`, and `AuroraSetup.exe`. Running servers pick it up from Settings → Updates (or automatically if enabled). An update without a matching checksum asset is refused.
+Push a tag (`git tag v0.2.0 && git push --tag`), or run the Release workflow. `.github/workflows/release.yml` builds `aurora-windows-amd64.exe`, its `.sha256`, and `AuroraSetup.exe`; `aurora-linux-amd64` and `aurora-linux-arm64` with their `.sha256` and `.tar.gz`; the same for Aurora Requests; the Android app; and pushes the Docker images. Running servers pick it up from Settings → Updates (or automatically if enabled). An update without a matching checksum asset is refused.
 
 ## Develop
 ```
@@ -67,4 +81,5 @@ GOOS=windows GOARCH=amd64 go build ./cmd/aurora
 - Burn-in of image subtitles is implemented and unit-tested at the command level but has not been run against a real PGS file
 - Chromecast and DLNA have been tested against mocks/unit tests, not real devices
 - Seeking in a live HLS transcode is limited to what ffmpeg has produced; no multi-bitrate adaptive streaming
-- Per-user library permissions, parental controls, music playlists, system-tray app, update signing (integrity is SHA-256 over HTTPS from your repo)
+- Per-user library permissions, parental controls, music playlists, update signing (integrity is SHA-256 over HTTPS from your repo)
+- The Linux VA-API encoder has been checked at the command level, not on real Intel or AMD hardware

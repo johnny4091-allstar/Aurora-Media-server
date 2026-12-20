@@ -206,6 +206,7 @@ async function pageSettings(tab) {
         try {
           const r = await api('/update/check');
           if (!r.available) return flash($('#um'), r.waiting ? 'Updates are paused for now.' : 'Aurora Requests is up to date.');
+          if (r.manual) return $('#um').innerHTML = `Version ${esc(r.tag)} is available. ${esc(r.manual)}`;
           $('#um').innerHTML = `Version ${esc(r.tag)} is available. <button class="sm" id="uapply">Install it now</button>`;
           $('#uapply').onclick = async () => { flash($('#um'), 'Installing… the page reloads in a moment.', 'mut'); try { await api('/update/apply', 'POST'); setTimeout(() => location.reload(), 8000); } catch (e) { flash($('#um'), e.message, 'err'); } };
         } catch (e) { flash($('#um'), e.message, 'err'); }

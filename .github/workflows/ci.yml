@@ -261,3 +261,72 @@ jobs:
         with:
           name: android-screenshots
           path: screenshots
+
+  # Linux: the one-command installer on a real systemd machine (install, run again to update,
+  # restart, Aurora Requests, remove), then both Docker images.
+  linux:
+    runs-on: ubuntu-latest
+    env:
+      DL: http://127.0.0.1:8765
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with: { go-version-file: go.mod }
+      - name: Build the Linux programs and serve them like a release
+        run: |
+          mkdir dist
+          for app in aurora aurora-requests; do
+            CGO_ENABLED=0 go build -trimpath -ldflags "-X github.com/johnny4091-allstar/aurora-media-server/internal/version.Current=9.9.9" -o "dist/$app-linux-amd64" "./cmd/$app"
+            (cd dist && sha256sum "$app-linux-amd64" > "$app-linux-amd64.sha256")
+          done
+          (cd dist && nohup python3 -m http.server 8765 > /dev/null 2>&1 &)
+          for i in $(seq 1 10); do curl -sf "$DL/aurora-linux-amd64.sha256" > /dev/null && break; sleep 1; done
+      - name: Install with the one command
+        run: |
+          sudo env AURORA_DOWNLOAD="$DL" sh installer/install.sh
+          systemctl is-active aurora
+          test "$(stat -c %U /opt/aurora/aurora)" = aurora   # so it can install its own updates
+          curl -sf http://127.0.0.1:2026/api/status | tee status.json; echo
+          grep -q '"os":"linux"' status.json
+          grep -q '"ffmpeg":true' status.json
+          curl -sf -c ck -H 'Content-Type: application/json' -d '{"name":"admin","password":"secret123"}' http://127.0.0.1:2026/api/setup
+      - name: Run it again, as an update, and keep everything
+        run: |
+          sudo env AURORA_DOWNLOAD="$DL" sh installer/install.sh | tee again.txt
+          grep -q "is running" again.txt
+          curl -sf -b ck http://127.0.0.1:2026/api/me   # still signed in: the data was kept
+      - name: Restart from Aurora comes back under systemd
+        run: |
+          curl -sf -b ck -X POST http://127.0.0.1:2026/api/restart
+          sleep 6
+          systemctl is-active aurora
+          curl -sf http://127.0.0.1:2026/api/status > /dev/null
+      - name: Aurora Requests with the one command
+        run: |
+          sudo env AURORA_DOWNLOAD="$DL" sh installer/install.sh requests
+          systemctl is-active aurora-requests
+          curl -sf http://127.0.0.1:2028/api/status
+      - name: Remove both
+        run: |
+          sudo sh installer/install.sh uninstall --purge
+          sudo sh installer/install.sh requests uninstall
+          if systemctl is-active aurora; then exit 1; fi
+          test ! -e /opt/aurora && test ! -e /var/lib/aurora && test ! -e /etc/systemd/system/aurora.service
+          if id aurora; then exit 1; fi
+          test -d /var/lib/aurora-requests   # kept without --purge
+      - name: Docker images
+        run: |
+          docker build -f docker/Dockerfile --target aurora -t aurora-ci .
+          docker build -f docker/Dockerfile --target requests -t aurora-requests-ci .
+          docker run -d --name aurora-run --restart unless-stopped -p 3026:2026 aurora-ci
+          docker run -d --name requests-run -p 3028:2028 aurora-requests-ci
+          for i in $(seq 1 30); do curl -sf http://127.0.0.1:3026/api/status > /dev/null && curl -sf http://127.0.0.1:3028/api/status > /dev/null && break; sleep 1; done
+          curl -sf http://127.0.0.1:3026/api/status | tee dstatus.json; echo
+          grep -q '"ffmpeg":true' dstatus.json
+          curl -sf http://127.0.0.1:3028/api/status; echo
+          # setting up from another address on the home network is allowed on Linux
+          curl -sf -c dck -H 'Content-Type: application/json' -d '{"name":"admin","password":"secret123"}' http://127.0.0.1:3026/api/setup
+          curl -sf -b dck -X POST http://127.0.0.1:3026/api/restart
+          sleep 6
+          test "$(docker inspect -f '{{.RestartCount}}' aurora-run)" -ge 1
+          curl -sf http://127.0.0.1:3026/api/status > /dev/null

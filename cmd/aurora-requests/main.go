@@ -96,6 +96,9 @@ func run(ctx context.Context, dataDir string, port int, restart func()) error {
 	srv = requests.New(cfg, db, tm)
 	upd := updater.New(cfg.UpdateRepo)
 	upd.App, upd.Asset = "requests", assetName()
+	if os.Getenv("AURORA_DOCKER") != "" {
+		upd.Manual = "This server runs in Docker, where an update is a new image: run \"docker compose pull\" and then \"docker compose up -d\" (or pull the image and recreate the container)."
+	}
 	upd.Controller = license.ServerURL()
 	sum := sha256.Sum256([]byte("updates:requests:" + cfg.APIKey))
 	upd.InstallID = hex.EncodeToString(sum[:16])
