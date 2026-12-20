@@ -179,7 +179,11 @@ class Updater {
                         try {
                             act.startActivity(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + act.getPackageName())));
                         } catch (Exception e) {
-                            act.startActivity(new Intent(Settings.ACTION_SECURITY_SETTINGS));
+                            try {
+                                act.startActivity(new Intent(Settings.ACTION_SECURITY_SETTINGS));
+                            } catch (Exception ignored) { // some TVs have neither screen
+                                toast("Allow Aurora to install apps in Android's settings, then choose Update again.");
+                            }
                         }
                         prefs.edit().putLong("update_checked", 0).apply(); // offer again on return
                     })
@@ -237,13 +241,21 @@ class Updater {
                 for (int n; (n = in.read(buf)) > 0; ) os.write(buf, 0, n);
                 session.fsync(os);
             }
-            Intent back = new Intent(act, MainActivity.class).setAction(ACTION_INSTALL_STATUS);
+            // The answer comes back to MainActivity, which other apps can also start: a secret
+            // made for this install tells Android's answer apart from a forged one.
+            byte[] r = new byte[16];
+            new java.security.SecureRandom().nextBytes(r);
+            String secret = android.util.Base64.encodeToString(r, android.util.Base64.NO_WRAP);
+            prefs.edit().putString("install_secret", secret).apply();
+            Intent back = new Intent(act, MainActivity.class).setAction(ACTION_INSTALL_STATUS).putExtra("secret", secret);
             int flags = PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= 31 ? PendingIntent.FLAG_MUTABLE : 0);
             session.commit(PendingIntent.getActivity(act, 1, back, flags).getIntentSender());
         }
     }
 
     void onInstallStatus(Intent intent) {
+        String secret = prefs.getString("install_secret", "");
+        if (secret.isEmpty() || !secret.equals(intent.getStringExtra("secret"))) return; // not from Android's installer
         int status = intent.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE);
         if (status == PackageInstaller.STATUS_PENDING_USER_ACTION) {
             Intent confirm = intent.getParcelableExtra(Intent.EXTRA_INTENT);

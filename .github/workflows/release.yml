@@ -57,14 +57,18 @@ jobs:
       - name: Installer
         shell: pwsh
         run: |
+          # Each installer must build: PowerShell only reports the last command's failure.
           iscc "/DAppVersion=$env:VER" installer\aurora.iss
+          if ($LASTEXITCODE -ne 0) { throw "the Aurora installer did not build" }
           iscc "/DAppVersion=$env:VER" installer\requests.iss
+          if ($LASTEXITCODE -ne 0) { throw "the Aurora Requests installer did not build" }
       - uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ env.TAG }}
           target_commitish: ${{ github.sha }}
           name: Aurora Media Server ${{ env.TAG }}
           generate_release_notes: true
+          fail_on_unmatched_files: true
           files: |
             dist/aurora-windows-amd64.exe
             dist/aurora-windows-amd64.exe.sha256
@@ -101,7 +105,9 @@ jobs:
             export AURORA_KEYSTORE="$RUNNER_TEMP/aurora.jks"
             echo "Android signing key: from repository secret"
           else
-            echo "::warning::No ANDROID_KEYSTORE_B64 secret: this APK is signed with a throwaway key and cannot be updated in place"
+            # A throwaway key would make every phone and TV refuse to update in place.
+            echo "::error::No ANDROID_KEYSTORE_B64 secret: the APK must be signed with the release key"
+            exit 1
           fi
           cd android
           AURORA_VERSION="$V" gradle --no-daemon testReleaseUnitTest assembleRelease
@@ -112,6 +118,7 @@ jobs:
       - uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ env.TAG }}
+          fail_on_unmatched_files: true
           files: |
             Aurora-android.apk
             Aurora-android.apk.sha256

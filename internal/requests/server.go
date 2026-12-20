@@ -16,6 +16,7 @@ import (
 	"log"
 	"net"
 	"net/http"
+	"runtime"
 	"strconv"
 	"strings"
 	"sync"
@@ -295,6 +296,10 @@ func (s *Server) status(w http.ResponseWriter, r *http.Request) {
 func (s *Server) setup(w http.ResponseWriter, r *http.Request) {
 	if s.connected() {
 		fail(w, 409, "already set up")
+		return
+	}
+	if !localSetup(r) {
+		fail(w, 403, "For safety, Aurora Requests is set up on the PC it runs on: open http://localhost:"+strconv.Itoa(s.Cfg.Port)+" there.")
 		return
 	}
 	var b struct {
@@ -600,4 +605,17 @@ func (l *limiter) reset(key string) {
 	l.mu.Lock()
 	delete(l.m, key)
 	l.mu.Unlock()
+}
+
+// localSetup reports whether a first-time setup request may claim this server. On Windows the
+// installer opens the setup page on the PC itself, and nobody else on the network (a café's
+// Wi-Fi, say) may make themselves the administrator first. Elsewhere servers are often set up
+// from another computer at home, so addresses on the local network are allowed too.
+func localSetup(r *http.Request) bool {
+	host, _, _ := net.SplitHostPort(r.RemoteAddr)
+	ip := net.ParseIP(host)
+	if ip == nil {
+		return false
+	}
+	return ip.IsLoopback() || runtime.GOOS != "windows" && (ip.IsPrivate() || ip.IsLinkLocalUnicast())
 }

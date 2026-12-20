@@ -13,6 +13,7 @@
 //   sys/fail/<ip>        wrong admin passwords, for the lockout
 //   upd/policy           the update controller's rules for each app
 //   upd/seen/<app>/<id>  the version one install last reported (anonymous id)
+//   upd/new/<address>    how many new installs one address added today (made-up ids are capped)
 import crypto from "node:crypto";
 
 const DAY = 86400e3;
@@ -212,7 +213,18 @@ async function policy(store) {
 // so raising the rollout from 10% to 50% only adds installs, never swaps them.
 export const bucket = (id) => crypto.createHash("sha256").update(String(id)).digest().readUInt32BE(0) % 100;
 
-async function updateCheck(store, url, now) {
+const NEW_PER_DAY = 30; // a household or office has a few installs; a script making up ids has thousands
+// newInstallOK counts a first check-in from an address and says whether it may be recorded.
+async function newInstallOK(store, ip, now) {
+  const k = "upd/new/" + crypto.createHash("sha256").update(ip || "?").digest("hex").slice(0, 24), day = Math.floor(now / DAY);
+  const c = await store.get(k);
+  const n = c && c.day === day ? c.n : 0;
+  if (n >= NEW_PER_DAY) return false;
+  await store.set(k, { day, n: n + 1 });
+  return true;
+}
+
+async function updateCheck(store, url, now, ip) {
   const app = url.searchParams.get("app") || "";
   const version = (url.searchParams.get("version") || "").replace(/^v/, "");
   const id = (url.searchParams.get("id") || "").slice(0, 64);
@@ -222,7 +234,7 @@ async function updateCheck(store, url, now) {
   if (/^[A-Za-z0-9_-]{8,64}$/.test(id) && VER.test(version)) {
     const k = "upd/seen/" + app + "/" + crypto.createHash("sha256").update(id).digest("hex").slice(0, 32);
     const was = await store.get(k);
-    if (!was || was.v !== version || now - was.at > 12 * 3600e3) await store.set(k, { v: version, at: now });
+    if (was ? was.v !== version || now - was.at > 12 * 3600e3 : await newInstallOK(store, ip, now)) await store.set(k, { v: version, at: now });
   }
   const inRollout = !id || bucket(id) < rule.rollout;
   const required = !!(rule.minimum && VER.test(version) && cmpVer(version, rule.minimum) < 0);
@@ -292,6 +304,8 @@ async function seenInstalls(store, now) {
       if (now - r.at > 90 * DAY) stale.push(k); else out.push([k.split("/")[2], r]);
     }
   }
+  // the daily counts of new installs only matter for today
+  for (const k of await store.list("upd/new/")) { const c = await store.get(k); if (!c || c.day < Math.floor(now / DAY)) stale.push(k); }
   for (let i = 0; i < stale.length; i += 100) await Promise.all(stale.slice(i, i + 100).map((k) => store.del(k)));
   return out;
 }
@@ -392,7 +406,7 @@ export async function handle(req, ctx) {
     if (path === "license/status" && req.method === "GET")
       return json(200, { ok: true, onSale: /^(1|yes|true|on)$/i.test(env.AURORA_PASS_ON_SALE || "") });
     if (path === "updates/check" && req.method === "GET")
-      return updateCheck(store, new URL(req.url), now);
+      return updateCheck(store, new URL(req.url), now, ip);
     if (path === "license/activate" && req.method === "POST")
       return activate(store, await req.json().catch(() => ({})), now);
     if (path === "license/deactivate" && req.method === "POST")
