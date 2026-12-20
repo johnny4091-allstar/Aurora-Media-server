@@ -386,7 +386,11 @@ func (s *Server) setAccess(w http.ResponseWriter, r *http.Request) {
 	} else {
 		b.Perms = -1
 	}
-	res, _ := s.DB.Exec(`UPDATE users SET perms=?,movie_quota=?,movie_days=?,tv_quota=?,tv_days=? WHERE id=?`, b.Perms, clamp(b.MovieQuota), clamp(b.MovieDays), clamp(b.TVQuota), clamp(b.TVDays), pathID(r))
+	res, err := s.DB.Exec(`UPDATE users SET perms=?,movie_quota=?,movie_days=?,tv_quota=?,tv_days=? WHERE id=?`, b.Perms, clamp(b.MovieQuota), clamp(b.MovieDays), clamp(b.TVQuota), clamp(b.TVDays), pathID(r))
+	if err != nil {
+		fail(w, 500, err.Error())
+		return
+	}
 	if n, _ := res.RowsAffected(); n == 0 {
 		fail(w, 404, "not found")
 		return

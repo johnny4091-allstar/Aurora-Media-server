@@ -354,7 +354,8 @@ func (s *Server) login(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	ip, _, _ := net.SplitHostPort(r.RemoteAddr)
-	if !s.limiter.allow(ip) {
+	who := ip + "|" + strings.ToLower(strings.TrimSpace(b.Name))
+	if !s.limiter.allow(who) || !s.limiter.allowN("ip|"+ip, 50) {
 		fail(w, 429, "too many failed attempts: try again in 15 minutes")
 		return
 	}
@@ -363,14 +364,15 @@ func (s *Server) login(w http.ResponseWriter, r *http.Request) {
 	u, err := s.aurora().verify(ctx, strings.TrimSpace(b.Name), b.Password)
 	if err != nil {
 		if err == errWrongLogin {
-			s.limiter.fail(ip)
+			s.limiter.fail(who)
+			s.limiter.fail("ip|" + ip)
 			fail(w, 401, "wrong name or password")
 		} else {
 			fail(w, 502, err.Error())
 		}
 		return
 	}
-	s.limiter.reset(ip)
+	s.limiter.reset(who)
 	s.upsertUser(u)
 	s.startSession(w, u.ID)
 	writeJSON(w, 200, user{u.ID, u.Name, u.Admin})
@@ -554,13 +556,22 @@ func (l *limiter) recent(ip string) []time.Time {
 	return keep
 }
 
-func (l *limiter) allow(ip string) bool {
+func (l *limiter) allow(ip string) bool { return l.allowN(ip, 10) }
+
+func (l *limiter) allowN(ip string, n int) bool {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	if l.m == nil {
 		l.m = map[string][]time.Time{}
 	}
-	return len(l.recent(ip)) < 10
+	if len(l.m) > 10000 { // forget addresses with nothing recent
+		for k := range l.m {
+			if len(l.recent(k)) == 0 {
+				delete(l.m, k)
+			}
+		}
+	}
+	return len(l.recent(ip)) < n
 }
 
 func (l *limiter) fail(ip string) {

@@ -58,7 +58,7 @@ func (s *Server) managers() []int64 {
 		if p < 0 {
 			p = def
 		}
-		if adm == 1 || (!s.Cfg.Requests.Off && p&PermManage != 0) {
+		if adm == 1 || (!s.settings().Off && p&PermManage != 0) {
 			out = append(out, id)
 		}
 	}
@@ -214,7 +214,8 @@ func sendAgent(ctx context.Context, a Agent, ev news, appURL string, emails []st
 		}
 		return post(ctx, a.URL, map[string]any{"username": "Aurora", "embeds": []any{embed}}, nil)
 	case "slack":
-		text := "*" + ev.Title + "*\n" + ev.Text
+		se := strings.NewReplacer("&", "&amp;", "<", "&lt;", ">", "&gt;")
+		text := "*" + se.Replace(ev.Title) + "*\n" + se.Replace(ev.Text)
 		if link != "" {
 			text += "\n<" + link + "|Open in Aurora>"
 		}

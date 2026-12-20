@@ -144,7 +144,7 @@ func (s *Server) annotate(items []dItem, r *http.Request, discover bool) []dItem
 		}
 		rows.Close()
 	}
-	hide := discover && s.Cfg.Requests.HideAvailable
+	hide := discover && s.settings().HideAvailable
 	out := items[:0]
 	seen := map[string]bool{}
 	for _, it := range items {
@@ -170,7 +170,7 @@ func (s *Server) annotate(items []dItem, r *http.Request, discover bool) []dItem
 				it.Status = shown(reqs[key])
 			}
 		}
-		if hide && it.Status == "available" {
+		if hide && it.Status == "available" && it.Kind == "movie" { // a series may be only partly there
 			continue
 		}
 		out = append(out, it)
@@ -181,14 +181,14 @@ func (s *Server) annotate(items []dItem, r *http.Request, discover bool) []dItem
 // ---- TMDb settings ----
 
 func (s *Server) tmLang() string {
-	if l := strings.TrimSpace(s.Cfg.Requests.Language); l != "" {
+	if l := strings.TrimSpace(s.settings().Language); l != "" {
 		return l
 	}
 	return "en-US"
 }
 
 func (s *Server) tmRegion() string {
-	if r := strings.ToUpper(strings.TrimSpace(s.Cfg.Requests.Region)); len(r) == 2 {
+	if r := strings.ToUpper(strings.TrimSpace(s.settings().Region)); len(r) == 2 {
 		return r
 	}
 	return "US"
@@ -681,7 +681,24 @@ type seasonInfo struct {
 	Have     int    `json:"have"`
 	AirDate  string `json:"airDate"`
 	Poster   string `json:"poster,omitempty"`
-	Status   string `json:"status"` // available | partial | requested | processing | ""
+	Status   string `json:"status"`          // available | partial | requested | processing | ""
+	Asked    string `json:"asked,omitempty"` // requested | processing: an open request already covers it
+}
+
+// open says whether a season can still be asked for: not all there, and nobody asked yet.
+func (si seasonInfo) open() bool {
+	return (si.Status == "" || si.Status == "partial") && si.Asked == ""
+}
+
+// askedState is how an open request shows on a season: waiting, or on its way.
+func askedState(st string) string {
+	switch st {
+	case "pending", "failed":
+		return "requested"
+	case "approved", "processing", "partial":
+		return "processing"
+	}
+	return ""
 }
 
 // libSeasons counts the episodes on the server for each season of a series.
@@ -719,7 +736,7 @@ func (s *Server) seasons(d *tvDetails) (out []seasonInfo, overall, show string) 
 		if x.Number == 0 { // specials are not requested
 			continue
 		}
-		si := seasonInfo{Number: x.Number, Name: x.Name, Episodes: x.Episodes, AirDate: x.AirDate, Have: have[x.Number], Poster: meta.Img("w185", x.Poster)}
+		si := seasonInfo{Number: x.Number, Name: x.Name, Episodes: x.Episodes, AirDate: x.AirDate, Have: have[x.Number], Poster: meta.Img("w185", x.Poster), Asked: askedState(asked[x.Number])}
 		if d.Last != nil {
 			switch {
 			case x.Number < d.Last.Season:
@@ -734,7 +751,7 @@ func (s *Server) seasons(d *tvDetails) (out []seasonInfo, overall, show string) 
 		case si.Have > 0:
 			si.Status = "partial"
 		default:
-			si.Status = shown(asked[x.Number])
+			si.Status = si.Asked
 		}
 		if si.Aired > 0 {
 			airedSeasons++

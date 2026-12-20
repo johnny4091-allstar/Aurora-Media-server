@@ -63,6 +63,7 @@ func run(ctx context.Context, dataDir string, port int, restart func()) error {
 	if err != nil {
 		return err
 	}
+	protect(dataDir)
 	if port > 0 && port != cfg.Port {
 		cfg.Port = port
 		cfg.Save()

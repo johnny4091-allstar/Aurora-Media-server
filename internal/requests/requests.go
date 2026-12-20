@@ -31,8 +31,19 @@ const (
 	permDefault      = PermRequestMovie | PermRequestTV | PermIssues
 )
 
+// settings is a copy of the request settings, safe while an admin saves new ones.
+func (s *Server) settings() Settings {
+	s.Cfg.Lock()
+	defer s.Cfg.Unlock()
+	return s.Cfg.Requests
+}
+
+// addMu lets one request at a time through the checks, so two quick clicks cannot make two
+// requests for the same title or go past a limit.
+var addMu sync.Mutex
+
 func (s *Server) defaultPerms() int {
-	if p := s.Cfg.Requests.DefaultPerms; p != nil {
+	if p := s.settings().DefaultPerms; p != nil {
 		return *p & PermAll
 	}
 	return permDefault
@@ -43,7 +54,7 @@ func (s *Server) perms(u user) int {
 	if u.Admin {
 		return PermAll
 	}
-	if s.Cfg.Requests.Off {
+	if s.settings().Off {
 		return 0
 	}
 	p := -1
@@ -58,7 +69,7 @@ func (s *Server) me(w http.ResponseWriter, r *http.Request) {
 	var email string
 	s.DB.QueryRow(`SELECT email FROM users WHERE id=?`, u.ID).Scan(&email)
 	_, _, public := s.Cfg.aurora()
-	writeJSON(w, 200, map[string]any{"id": u.ID, "name": u.Name, "admin": u.Admin, "perms": s.perms(u), "email": email, "requestsOff": s.Cfg.Requests.Off,
+	writeJSON(w, 200, map[string]any{"id": u.ID, "name": u.Name, "admin": u.Admin, "perms": s.perms(u), "email": email, "requestsOff": s.settings().Off,
 		"auroraUrl": public, "version": version.Current})
 }
 
@@ -216,6 +227,9 @@ func (s *Server) listRequests(q reqQuery) []reqOut {
 }
 
 func (s *Server) oneRequest(id int64) *reqOut {
+	if id <= 0 {
+		return nil
+	}
 	l := s.listRequests(reqQuery{id: id})
 	if len(l) == 0 {
 		return nil
@@ -238,6 +252,7 @@ func (s *Server) getRequests(w http.ResponseWriter, r *http.Request) {
 	}
 	filter := v.Get("filter")
 	page, _ := strconv.Atoi(v.Get("page"))
+	page = max(0, min(page, 100000))
 	const per = 20
 	q := reqQuery{userID: owner, statuses: reqFilters[filter], sort: v.Get("sort"), viewer: u}
 	var items []reqOut
@@ -319,7 +334,7 @@ type quota struct {
 func (s *Server) quotas(u user) (movie, tv quota) {
 	mq, md, tq, td := -1, -1, -1, -1
 	s.DB.QueryRow(`SELECT movie_quota,movie_days,tv_quota,tv_days FROM users WHERE id=?`, u.ID).Scan(&mq, &md, &tq, &td)
-	rq := s.Cfg.Requests
+	rq := s.settings()
 	pick := func(own, def int) int {
 		if own >= 0 {
 			return own
@@ -350,11 +365,11 @@ func (s *Server) quotas(u user) (movie, tv quota) {
 
 func (s *Server) requestQuota(w http.ResponseWriter, r *http.Request) {
 	m, t := s.quotas(userFrom(r))
-	rows := s.Cfg.Requests.HiddenRows
+	rows := s.settings().HiddenRows
 	if rows == nil {
 		rows = []string{}
 	}
-	writeJSON(w, 200, map[string]any{"movie": m, "tv": t, "wholeSeries": s.Cfg.Requests.WholeSeries, "hiddenRows": rows})
+	writeJSON(w, 200, map[string]any{"movie": m, "tv": t, "wholeSeries": s.settings().WholeSeries, "hiddenRows": rows})
 }
 
 // ---- asking ----
@@ -379,13 +394,15 @@ func (s *Server) addRequest(w http.ResponseWriter, r *http.Request) {
 		need, auto = PermRequestTV, PermAutoTV
 	}
 	if p&need == 0 {
-		if s.Cfg.Requests.Off {
+		if s.settings().Off {
 			fail(w, 403, "Requests are switched off on this server")
 		} else {
 			fail(w, 403, "You are not allowed to request "+map[string]string{"movie": "movies", "tv": "series"}[b.Kind])
 		}
 		return
 	}
+	addMu.Lock()
+	defer addMu.Unlock()
 	var n int
 	if s.DB.QueryRow(`SELECT COUNT(*) FROM blocklist WHERE kind=? AND tmdb_id=?`, b.Kind, b.TMDBID).Scan(&n); n > 0 && p&PermManage == 0 {
 		fail(w, 403, "This title cannot be requested on this server")
@@ -423,9 +440,14 @@ func (s *Server) addRequest(w http.ResponseWriter, r *http.Request) {
 		for _, x := range b.Seasons {
 			want[x] = true
 		}
-		whole := s.Cfg.Requests.WholeSeries || len(b.Seasons) == 0
+		whole := s.settings().WholeSeries || len(b.Seasons) == 0
+		anyAired := false
 		for _, si := range info {
-			if (si.Status == "" || si.Status == "partial") && (whole || want[si.Number]) {
+			anyAired = anyAired || si.Aired > 0
+		}
+		for _, si := range info {
+			// a whole series means the seasons that are out; one not out yet is asked for by name
+			if si.open() && ((whole && (si.Aired > 0 || !anyAired)) || want[si.Number]) {
 				seasons = append(seasons, si.Number)
 			}
 		}
@@ -730,18 +752,33 @@ func (s *Server) sendRequest(id int64) {
 
 var dlCache struct {
 	sync.Mutex
-	at time.Time
-	m  map[string]*dl
+	at   time.Time
+	m    map[string]*dl
+	busy bool
 }
 
 // downloads asks every Radarr and Sonarr what is downloading, at most every 30 seconds.
 // Keys are "movie:<TMDb number>" and "tvdb:<TVDB number>".
 func (s *Server) downloads() map[string]*dl {
 	dlCache.Lock()
-	defer dlCache.Unlock()
-	if dlCache.m != nil && time.Since(dlCache.at) < 30*time.Second {
-		return dlCache.m
+	if dlCache.busy || (dlCache.m != nil && time.Since(dlCache.at) < 30*time.Second) {
+		m := dlCache.m // fresh enough, or someone is already asking Radarr and Sonarr
+		dlCache.Unlock()
+		if m == nil {
+			m = map[string]*dl{}
+		}
+		return m
 	}
+	dlCache.busy = true
+	dlCache.Unlock()
+	m := s.fetchDownloads()
+	dlCache.Lock()
+	dlCache.m, dlCache.at, dlCache.busy = m, time.Now(), false
+	dlCache.Unlock()
+	return m
+}
+
+func (s *Server) fetchDownloads() map[string]*dl {
 	s.Cfg.Lock()
 	svcs := append([]Service(nil), s.Cfg.Requests.Services...)
 	s.Cfg.Unlock()
@@ -786,7 +823,6 @@ func (s *Server) downloads() map[string]*dl {
 		}
 		m[k] = &dl{Pct: pct, Left: int64(a.eta.Seconds()), State: a.state}
 	}
-	dlCache.m, dlCache.at = m, time.Now()
 	return m
 }
 
@@ -823,10 +859,14 @@ func (s *Server) syncRequests(ctx context.Context) (string, error) {
 			for _, si := range info {
 				byNum[si.Number] = si
 			}
-			full, some := 0, false
+			out, full, some := 0, 0, false
 			for _, n := range o.Seasons {
 				si := byNum[n]
-				if si.Aired > 0 && si.Have >= si.Aired {
+				if si.Aired == 0 { // not out yet: it cannot be there, and does not hold the rest back
+					continue
+				}
+				out++
+				if si.Have >= si.Aired {
 					full++
 				}
 				if si.Have > 0 {
@@ -834,11 +874,14 @@ func (s *Server) syncRequests(ctx context.Context) (string, error) {
 				}
 			}
 			switch {
-			case len(o.Seasons) > 0 && full == len(o.Seasons):
+			case out > 0 && full == out:
 				state = "available"
 			case some:
 				state = "partial"
 			}
+		}
+		if state == "partial" && (o.Status == "pending" || o.Status == "failed") {
+			continue // still needs approving, or sending again
 		}
 		if state == "" || state == o.Status {
 			continue

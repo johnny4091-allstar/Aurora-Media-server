@@ -1,0 +1,28 @@
+//go:build windows
+
+package main
+
+import (
+	"log"
+
+	"golang.org/x/sys/windows"
+)
+
+// protect lets only the system and administrators into the data folder: it holds Aurora's
+// access key, this server's API key, Radarr/Sonarr keys, mail passwords and sign-in sessions.
+// ProgramData is otherwise readable by every account on the PC.
+func protect(dir string) {
+	sd, err := windows.SecurityDescriptorFromString("D:P(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)")
+	if err != nil {
+		log.Printf("protect data folder: %v", err)
+		return
+	}
+	dacl, _, err := sd.DACL()
+	if err != nil {
+		log.Printf("protect data folder: %v", err)
+		return
+	}
+	if err := windows.SetNamedSecurityInfo(dir, windows.SE_FILE_OBJECT, windows.DACL_SECURITY_INFORMATION|windows.PROTECTED_DACL_SECURITY_INFORMATION, nil, nil, dacl, nil); err != nil {
+		log.Printf("protect data folder: %v", err)
+	}
+}

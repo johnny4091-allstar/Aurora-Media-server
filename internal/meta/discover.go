@@ -39,7 +39,7 @@ func (t *TMDB) Get(ctx context.Context, endpoint string, q url.Values, ttl time.
 	}
 	resp, err := t.Client.Do(t.request(ctx, key, endpoint, q2))
 	if err != nil {
-		return err
+		return hideURL(err)
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode == 404 {
@@ -50,13 +50,24 @@ func (t *TMDB) Get(ctx context.Context, endpoint string, q url.Values, ttl time.
 	}
 	b, err := io.ReadAll(io.LimitReader(resp.Body, 16<<20))
 	if err != nil {
-		return err
+		return hideURL(err)
 	}
 	if err := json.Unmarshal(b, out); err != nil {
 		return err
 	}
-	t.keep(ck, b, ttl)
+	if len(b) <= 1<<20 { // keep everyday answers; an unusually large one is not worth the memory
+		t.keep(ck, b, ttl)
+	}
 	return nil
+}
+
+// hideURL drops the address from a network error: TMDb's short keys travel in it.
+func hideURL(err error) error {
+	var ue *url.Error
+	if errors.As(err, &ue) {
+		return fmt.Errorf("TMDb could not be reached (%v)", ue.Err)
+	}
+	return err
 }
 
 func (t *TMDB) recall(k string) ([]byte, bool) {
