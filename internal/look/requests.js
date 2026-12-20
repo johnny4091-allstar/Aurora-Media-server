@@ -468,6 +468,7 @@ function reqButtons(o, compact) {
   return `<div class="act">${b.join('')}</div>`;
 }
 function wireReqButtons(root, after) {
+  if (!root) return; // an empty list has no buttons
   $$('[data-ract]', root).forEach(btn => btn.onclick = async e => {
     e.preventDefault(); const id = btn.dataset.rid, a = btn.dataset.ract;
     try {

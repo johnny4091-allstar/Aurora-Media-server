@@ -2,7 +2,7 @@
 /* ---------- helpers ---------- */
 const $ = (s, e = document) => e.querySelector(s), $$ = (s, e = document) => [...e.querySelectorAll(s)];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const enc = encodeURIComponent;
+const enc = encodeURIComponent, undo = s => { try { return decodeURIComponent(s); } catch { return s; } }; // a stray "%" in a link must not stop the page
 const IC = {
   key: 'M12.65 10A5.99 5.99 0 0 0 7 6c-3.31 0-6 2.69-6 6s2.69 6 6 6a5.99 5.99 0 0 0 5.65-4H17v4h4v-4h2v-4H12.65zM7 14c-1.1 0-2-.9-2-2s.9-2 2-2 2 .9 2 2-.9 2-2 2z',
   clock: 'M11.99 2C6.47 2 2 6.48 2 12s4.47 10 9.99 10C17.52 22 22 17.52 22 12S17.52 2 11.99 2zM12 20c-4.42 0-8-3.58-8-8s3.58-8 8-8 8 3.58 8 8-3.58 8-8 8zm.5-13H11v6l5.25 3.15.75-1.23-4.5-2.67z',
@@ -78,9 +78,11 @@ function popup(anchor, items, host = anchor.parentElement) {
   items.forEach(it => {
     if (it === '-') return p.appendChild(document.createElement('hr'));
     const d = document.createElement('div'); d.textContent = it.label; if (it.on) d.className = 'on';
-    d.onclick = e => { e.stopPropagation(); p.remove(); it.fn(); }; p.appendChild(d);
+    d.tabIndex = 0; d.setAttribute('role', 'menuitem');
+    d.onclick = e => { e.stopPropagation(); p.remove(); if (dpad && anchor.isConnected) anchor.focus({ preventScroll: true }); it.fn(); }; p.appendChild(d);
   });
-  host.appendChild(p);
+  p.anchor = anchor; host.appendChild(p);
+  if (dpad) p.querySelector('div')?.focus({ preventScroll: true }); // a remote starts on the first choice
   setTimeout(() => document.addEventListener('click', () => p.remove(), { once: true }), 0);
 }
 
@@ -195,19 +197,33 @@ const passWall = what => `<div class="empty passwall"><div class="passbadge">${i
 const empty = (icon, msg, extra = '') => `<div class="empty"><div class="big">${ic(icon, 40)}</div><div>${msg}</div>${extra}</div>`;
 
 /* ---------- router ---------- */
+// A selector that finds the focused control again after the page is drawn anew.
+function focusKey(el) {
+  if (!el || el === document.body || !$('#app').contains(el)) return null;
+  if (el.id) return '#' + CSS.escape(el.id);
+  const a = [...el.attributes].find(x => x.name.startsWith('data-')) || el.getAttributeNode('href');
+  return a ? `${el.tagName.toLowerCase()}[${a.name}="${CSS.escape(a.value)}"]` : null;
+}
+// Whether someone is filling in a form on the page, which a refresh would wipe.
+const editing = () => $$('#app input, #app textarea, #app select').some(e => e === document.activeElement ||
+  (e.tagName === 'SELECT' ? [...e.options].some(o => o.selected !== o.defaultSelected) : e.type === 'checkbox' || e.type === 'radio' ? e.checked !== e.defaultChecked : e.value !== e.defaultValue));
+let lastRoute = null;
 async function route() {
-  const id = ++navId, h = decodeURIComponent(location.hash.slice(1)) || '/', app = $('#app');
+  const raw = location.hash.slice(1), id = ++navId, h = undo(raw) || '/', app = $('#app');
+  // The same page drawn again (a refresh) keeps its scroll position and the remote's focus.
+  const again = raw === lastRoute && !!me, y = scrollY, keep = again ? focusKey(document.activeElement) : null; lastRoute = raw;
   clearInterval(featTimer); document.body.classList.toggle('home', h === '/');
   $$('#nav a').forEach(a => a.classList.toggle('on', a.dataset.r === h || (a.dataset.r !== '/' && (h.startsWith(a.dataset.r + '/') || h.startsWith(a.dataset.r + '?')))));
   if (innerWidth <= 900) $('#nav a.on')?.scrollIntoView({ inline: 'nearest', block: 'nearest' }); // the bottom bar shows where you are
-  app.innerHTML = skeleton(); window.scrollTo(0, 0);
+  if (!again) { app.innerHTML = skeleton(); window.scrollTo(0, 0); }
+  afterRender = () => { }; // a page that sets none must not run the previous page's
   try {
     let m, html;
     if (h === '/') html = await pageHome();
     else if ((m = h.match(/^\/lib\/(\d+)$/))) html = await pageLib(+m[1], id);
     else if ((m = h.match(/^\/item\/(\d+)$/))) html = await pageItem(+m[1]);
     else if ((m = h.match(/^\/show\/(.+)$/))) html = await pageShow(m[1]);
-    else if ((m = h.match(/^\/album\/(.*?)\/(.*)$/))) html = await pageAlbum(m[1], m[2]);
+    else if ((m = raw.match(/^\/album\/([^/]*)\/(.*)$/))) html = await pageAlbum(undo(m[1]), undo(m[2])); // split before decoding: "AC/DC" has a slash
     else if (h === '/mylist') html = await pageMyList();
     else if (h.startsWith('/live') && passLocked()) { document.title = 'Live TV · Aurora'; afterRender = () => { }; html = passWall('Live TV and recording are'); }
     else if (h === '/live') html = await pageLive();
@@ -220,11 +236,12 @@ async function route() {
     if (id !== navId) return; // a newer navigation superseded this one
     if (html != null) app.innerHTML = html;
     afterRender();
+    if (again) { window.scrollTo(0, y); if (keep) $(keep)?.focus({ preventScroll: true }); }
     hideSplash();
   } catch (e) { if (id === navId) app.innerHTML = empty('info', esc(e.message), '<p><button onclick="route()">Retry</button></p>'); hideSplash(); }
 }
 let afterRender = () => { };
-window.addEventListener('hashchange', () => { if (P.id && !P.casting) closePlayer(); closeLive(); if (me) route(); });   // Back closes the player
+window.addEventListener('hashchange', () => { if (P.id && !P.casting) closePlayer(); closeLive(); if (!$('#modal').hidden) closeModal(); $$('.popup').forEach(p => p.remove()); if (me) route(); });   // Back closes the player and any dialog
 
 /* ---------- pages ---------- */
 async function pageHome() {
@@ -378,7 +395,6 @@ async function pageShow(name) {
 }
 
 async function pageAlbum(artist, album) {
-  artist = decodeURIComponent(artist); album = decodeURIComponent(album);
   const all = await api(`/media?kind=music&q=${enc(album || artist)}&sort=track&limit=500`);
   const tracks = all.filter(t => t.album === album && t.artist === artist);
   document.title = album + ' · Aurora';
@@ -573,7 +589,10 @@ function localLoad(start) {
     const h = P.hls = new Hls({ maxBufferLength: 60 }); h.loadSource(P.info.url); h.attachMedia(video);
     h.on(Hls.Events.ERROR, (_, d) => { if (!d.fatal) return; if (d.type === Hls.ErrorTypes.NETWORK_ERROR) h.startLoad(); else if (d.type === Hls.ErrorTypes.MEDIA_ERROR) h.recoverMediaError(); else toast('Playback failed: ' + d.details, { type: 'error' }); });
   } else video.src = P.info.url;
-  video.addEventListener('loadedmetadata', () => {
+  // Only the newest load's start position counts: an item switched before its video was ready
+  // must not move the next one.
+  video.removeEventListener('loadedmetadata', P.onMeta);
+  video.addEventListener('loadedmetadata', P.onMeta = () => {
     if (start > 0) video.currentTime = start;
     P.ready = true;
     if (P.burn >= 0) return;
@@ -632,6 +651,7 @@ $('#pmute').onclick = () => { if (P.casting) { CAST.rc.muteOrUnmute(); } else { 
 const fullscreen = () => document.fullscreenElement ? document.exitFullscreen() : $('#player').requestFullscreen?.();
 $('#pfs').onclick = fullscreen;
 $('#seek').addEventListener('pointerdown', () => seeking = true);
+['pointerup', 'pointercancel'].forEach(ev => addEventListener(ev, () => { if (seeking) setTimeout(() => seeking = false, 0); })); // a press that moved nothing sends no change
 $('#seek').addEventListener('input', e => { const d = cur().d; $('#prog').style.width = e.target.value / 10 + '%'; $('#ptime').textContent = `${clock(e.target.value / 1000 * d)} / ${clock(d)}`; });
 $('#seek').addEventListener('change', e => { seekTo(e.target.value / 1000 * cur().d); seeking = false; });
 $('#seek').addEventListener('pointermove', e => { const r = e.target.getBoundingClientRect(), f = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)), t = $('#seektip'); t.hidden = false; t.style.left = f * 100 + '%'; t.textContent = clock(f * cur().d); });
@@ -687,12 +707,42 @@ $('#aseek').oninput = e => { const ad = A.hls ? (A.q[A.i]?.duration || audio.dur
 $('#avol').oninput = e => { audio.volume = +e.target.value; store.set('avol', +e.target.value); };
 
 /* ---------- keyboard ---------- */
+// playerRemote lets a TV remote reach the player's buttons: OK shows them, left and right move
+// between them, up goes back to the picture, and a menu (subtitles, sound) is walked with up
+// and down. It reports whether it used the key.
+function playerRemote(e) {
+  const t = e.target, k = e.key, stops = sel => $$(sel).filter(x => !x.closest('[hidden]') && x.getBoundingClientRect().width > 0);
+  const menu = $('#player .popup');
+  if (menu) {
+    const items = stops('#player .popup>div');
+    if (k === 'Escape' || k === 'Backspace' || k === 'BrowserBack' || k === 'GoBack') { e.preventDefault(); menu.remove(); menu.anchor?.focus({ preventScroll: true }); return true; }
+    if (k === 'Enter' && t.matches?.('.popup>div')) { e.preventDefault(); t.click(); return true; }
+    if (k === 'ArrowUp' || k === 'ArrowDown') {
+      e.preventDefault(); const i = items.indexOf(t), n = items[i < 0 ? 0 : (i + (k === 'ArrowDown' ? 1 : -1) + items.length) % items.length];
+      n?.focus({ preventScroll: true }); return true;
+    }
+    return false;
+  }
+  const ctl = t.closest?.('#player') && t.matches?.('button, input[type=range]') ? t : null;
+  if (!ctl) {
+    if (k !== 'Enter') return false;
+    e.preventDefault(); ($('#ppp') || stops('#player button')[0])?.focus({ preventScroll: true }); return true;
+  }
+  if (k === 'Enter') return true; // the browser presses the button
+  if (k === 'ArrowUp') { e.preventDefault(); ctl.blur(); return true; }
+  if ((k === 'ArrowLeft' || k === 'ArrowRight') && ctl.type !== 'range') {
+    e.preventDefault(); const n = nextStop(ctl, stops('#player button, #player input[type=range]'), [k === 'ArrowRight' ? 1 : -1, 0]);
+    n?.focus({ preventScroll: true }); return true;
+  }
+  return ctl.type === 'range' && (k === 'ArrowLeft' || k === 'ArrowRight'); // the slider moves itself
+}
 document.addEventListener('keydown', e => {
   const typing = /INPUT|TEXTAREA|SELECT/.test(e.target.tagName) && e.target.type !== 'range';
   if (e.key === '/' && !typing) { e.preventDefault(); $('#search').focus(); return; }
   if (typing || e.ctrlKey || e.metaKey || e.altKey) return;
   if (!$('#player').hidden) {
     wake();
+    if (playerRemote(e)) return;
     const k = e.key.toLowerCase(), acts = {
       ' ': toggle, k: toggle, arrowleft: () => skip(-5), arrowright: () => skip(5), j: () => skip(-10), l: () => skip(10),
       arrowup: () => setVol(+$('#pvol').value + .05), arrowdown: () => setVol(+$('#pvol').value - .05), m: () => $('#pmute').click(), f: fullscreen,
@@ -928,7 +978,7 @@ async function pageRecordings() {
     $$('[data-rplay]').forEach(b => b.onclick = () => play(+b.dataset.rplay));
     $$('[data-rdel]').forEach(b => b.onclick = async () => {
       const st = b.dataset.st;
-      if ((st === 'done' || st === 'failed') && !confirm(st === 'done' ? 'Delete this recording? The video file is removed from the disk.' : 'Remove this entry?')) return;
+      if (st !== 'scheduled' && !confirm({ done: 'Delete this recording? The video file is removed from the disk.', recording: 'Stop this recording? What was recorded so far is kept.' }[st] || 'Remove this entry?')) return;
       try { await api('/live/recordings/' + b.dataset.rdel, 'DELETE'); toast(st === 'recording' ? 'Recording stopped. What was recorded so far is kept.' : st === 'scheduled' ? 'Recording cancelled' : 'Deleted'); } catch (e) { toast(e.message, { type: 'error' }); }
       route();
     });
@@ -1147,7 +1197,7 @@ async function pageAdmin(tab, nid) {
 
   if (tab === 'libraries') {
     const ls = await api('/libraries'); libs = ls;
-    if (ls.some(l => l.scanning)) setTimeout(() => { if (nid === navId) route(); }, 2500);
+    if (ls.some(l => l.scanning)) setTimeout(function again() { if (nid !== navId) return; if (editing()) return setTimeout(again, 2500); route(); }, 2500); // not while a new library is being typed in
     afterRender = () => {
       $('#browse').onclick = () => browse(val('#lp'));
       $('#addlib').onclick = async () => { try { await api('/libraries', 'POST', { name: val('#ln'), kind: val('#lk'), path: val('#lp') }); toast('Library added. Scanning…'); await boot(); location.hash = '/admin/libraries'; } catch (e) { flash($('#le'), e.message, 'err'); } };
@@ -1561,7 +1611,17 @@ async function browse(p, inp = '#lp', boxSel = '#fsbox') {
   $$('[data-fs]', box).forEach(d => d.onclick = () => browse(d.dataset.fs, inp, boxSel));
   $('#pick').onclick = () => { $(inp).value = r.path; box.innerHTML = ''; if (inp === '#lp' && !$('#ln').value) $('#ln').value = r.path.split(/[\\/]/).filter(Boolean).pop() || ''; };
 }
-document.addEventListener('DOMContentLoaded', () => boot()); // after requests.js has loaded too
+// After requests.js has loaded too. A server that is restarting (after an update or a restore)
+// is waited for instead of leaving a blank page.
+document.addEventListener('DOMContentLoaded', async () => {
+  for (let i = 0; ; i++) {
+    try { return await boot(); } catch (e) {
+      hideSplash(); $('#bar').hidden = $('#side').hidden = true;
+      $('#app').innerHTML = empty('info', 'Aurora is not answering yet', `<p class="mut">Trying again in a moment…</p><p class="mut" style="font-size:13px">${esc(e.message || '')}</p>`);
+      await new Promise(r => setTimeout(r, Math.min(10000, 2000 + i * 1000)));
+    }
+  }
+});
 
 /* ---------- modal + manual metadata match ---------- */
 /* a dialog; with a remote, the choice starts inside it and goes back where it was afterwards */
@@ -1636,9 +1696,9 @@ window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); instal
 if ('serviceWorker' in navigator && isSecureContext) navigator.serviceWorker.register('/sw.js').catch(() => { });
 
 /* ---------- remote-control / D-pad navigation (TV browsers, keyboards) ---------- */
-const FOCUSABLE = 'a.card, a[href], button:not([disabled]), input:not([type=hidden]), select, textarea, [data-play], [data-i], .chip[data-s], .mlist [data-pick], .tracks>div, .eplist>div, .chan, .sr[tabindex]';
+const FOCUSABLE = 'a.card, a[href], button:not([disabled]), input:not([type=hidden]):not([disabled]), select:not([disabled]), textarea:not([disabled]), [data-play], .chip[data-s], .mlist [data-pick], .tracks>div, .eplist>div, .chan, .sr[tabindex], .popup>div';
 function visibleFocusables() {
-  const box = !$('#modal').hidden ? $('#modal') : $('#bellpanel'); // an open dialog keeps the remote inside it
+  const box = $('.popup') || (!$('#modal').hidden ? $('#modal') : $('#bellpanel')); // an open menu or dialog keeps the remote inside it
   const list = $$(FOCUSABLE).filter(el => {
     if (box && !box.contains(el)) return false;
     if (el.closest('[hidden]') || el.closest('#player') && $('#player').hidden) return false;
@@ -1655,7 +1715,8 @@ function visibleFocusables() {
 let dpad = false;
 const firstStop = all => all.find(el => el.closest('#app') && el.matches('a.card, .tracks>div, .eplist>div, .chan, .hubtile, #app button')) || all.find(el => el.closest('#app')) || all[0];
 const mark = () => {
-  $$('[data-play]:not(a):not(button), .tracks>div, .eplist>div, .chip[data-s]').forEach(el => { if (!el.hasAttribute('tabindex')) el.tabIndex = 0; });
+  // every stop must be able to take focus, or the remote would get stuck in front of it
+  $$(FOCUSABLE).forEach(el => { if (el.tabIndex < 0 && !el.hasAttribute('tabindex')) el.tabIndex = 0; });
   // on a TV a new page starts with something already chosen, so the first press does something
   if (!dpad) return;
   clearTimeout(mark.t); mark.t = setTimeout(() => {
@@ -1665,20 +1726,22 @@ const mark = () => {
   }, 150);
 };
 new MutationObserver(mark).observe($('#app'), { childList: true, subtree: true });
+new MutationObserver(mark).observe($('#modal'), { childList: true, subtree: true });
 document.addEventListener('mousedown', () => { dpad = false; }, true);
 document.addEventListener('touchstart', () => { dpad = false; }, { capture: true, passive: true });
 document.addEventListener('keydown', e => {
   if (!$('#player').hidden || e.ctrlKey || e.metaKey || e.altKey) return;
   const t = e.target, typing = /INPUT|TEXTAREA|SELECT/.test(t.tagName) && t.type !== 'range' && t.type !== 'checkbox';
-  if (e.key === 'Enter' && t.matches?.('[data-play]:not(a):not(button), .tracks>div, .eplist>div, .chip[data-s], [data-pick], .chan, input[type=checkbox], input[type=radio]')) { e.preventDefault(); t.click(); return; }
+  if (e.key === 'Enter' && t.matches?.('[data-play]:not(a):not(button), .tracks>div, .eplist>div, .chip[data-s], [data-pick], .chan, .popup>div, input[type=checkbox], input[type=radio]')) { e.preventDefault(); t.click(); return; }
   if (typing) {
     if (e.key === 'Escape') t.blur();
-    // up and down still leave a text box, so a remote never gets stuck in one
-    if (!(e.key === 'ArrowUp' || e.key === 'ArrowDown') || t.tagName !== 'INPUT') return;
+    // the arrows still leave a text box or list at its edge, so a remote never gets stuck in one
+    if (!leaves(t, e.key)) return;
   }
+  if (['Escape', 'Backspace', 'BrowserBack', 'GoBack'].includes(e.key) && $('.popup') && !typing) { e.preventDefault(); const p = $('.popup'), a = p.anchor; p.remove(); a?.focus({ preventScroll: true }); return; }
   if (['Escape', 'Backspace', 'BrowserBack', 'GoBack'].includes(e.key) && (!$('#modal').hidden || $('#bellpanel'))) { e.preventDefault(); if ($('#bellpanel')) { $('#bellpanel').remove(); $('#bell').focus(); } else closeModal(); return; }
   if ((e.key === 'Backspace' || e.key === 'BrowserBack' || e.key === 'GoBack') && location.hash.length > 2) { e.preventDefault(); history.back(); return; }
-  const d = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key]; if (!d || t.type === 'range') return;
+  const d = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key]; if (!d || t.type === 'range' && d[0]) return; // left and right move a slider
   dpad = true;
   const all = visibleFocusables(), cur = all.includes(t) ? t : (all.find(el => el.contains(t)) || null);
   e.preventDefault();
@@ -1686,6 +1749,15 @@ document.addEventListener('keydown', e => {
   const best = nextStop(cur, all, d);
   if (best) { best.focus({ preventScroll: true }); best.scrollIntoView({ block: d[1] ? 'center' : 'nearest', inline: 'nearest', behavior: 'smooth' }); }
 });
+// leaves tells whether an arrow key moves on from a text box or list. A list is opened with OK;
+// in text, the arrows move the cursor until it reaches the start or the end.
+function leaves(t, key) {
+  if (t.tagName === 'SELECT') return key.startsWith('Arrow');
+  let a = null, b = null; try { a = t.selectionStart; b = t.selectionEnd; } catch { }
+  const at0 = a === 0 && b === 0, atEnd = a != null && a === t.value.length && b === a;
+  if (t.tagName === 'TEXTAREA') return key === 'ArrowUp' ? at0 : key === 'ArrowDown' ? atEnd : false;
+  return key === 'ArrowUp' || key === 'ArrowDown' || (key === 'ArrowLeft' && at0) || (key === 'ArrowRight' && atEnd);
+}
 // nextStop picks where the remote goes: things straight ahead, in line with the current one,
 // win over things off to the side, and among those the nearest edge wins, as in TV apps.
 function nextStop(cur, all, d) {
