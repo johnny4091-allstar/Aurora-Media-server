@@ -1,6 +1,6 @@
 # Aurora Media Server
 
-A self-hosted media server for Windows and Linux (one program: `aurora.exe` on Windows, `aurora` on Linux). Website: https://aurora-media-server.netlify.app
+A self-hosted media server for Windows and Linux (one program: `aurora.exe` on Windows, `aurora` on Linux). Website: https://aurora-media-server.org
 
 ## Features
 - **Libraries** for Movies, TV Shows and Music with automatic filename parsing (`Name (2010).mkv`, `Show.S01E02.mkv`, `Artist/Album/01 - Track.flac`)
@@ -56,9 +56,9 @@ Data lives in `%ProgramData%\Aurora` (override with `-data` or `AURORA_DATA`).
 ## Linux
 One command (Ubuntu, Debian, Fedora, Raspberry Pi OS and other systemd systems; 64-bit PC or ARM):
 ```
-curl -fsSL https://aurora-media-server.netlify.app/install.sh | sudo sh               # install or update
-curl -fsSL https://aurora-media-server.netlify.app/install.sh | sudo sh -s requests   # Aurora Requests
-curl -fsSL https://aurora-media-server.netlify.app/install.sh | sudo sh -s uninstall  # remove (add --purge to delete data)
+curl -fsSL https://aurora-media-server.org/install.sh | sudo sh               # install or update
+curl -fsSL https://aurora-media-server.org/install.sh | sudo sh -s requests   # Aurora Requests
+curl -fsSL https://aurora-media-server.org/install.sh | sudo sh -s uninstall  # remove (add --purge to delete data)
 ```
 The script (`installer/install.sh`, published by `website/build.py`) checks the download against its `.sha256`, installs ffmpeg from the system's packages, makes a system account (`aurora`), puts the program in `/opt/aurora` and its data in `/var/lib/aurora`, sets up `aurora.service`, opens the ports if ufw or firewalld is on, and prints the address. The service account owns `/opt/aurora`, so Settings → Updates works; restarting is done by exiting and letting systemd start it again.
 

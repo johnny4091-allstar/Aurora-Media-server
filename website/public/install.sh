@@ -1,13 +1,13 @@
 #!/bin/sh
 # Installs Aurora Media Server (or Aurora Requests) on Linux as a systemd service.
 #
-#   curl -fsSL https://aurora-media-server.netlify.app/install.sh | sudo sh
-#   curl -fsSL https://aurora-media-server.netlify.app/install.sh | sudo sh -s requests
+#   curl -fsSL https://aurora-media-server.org/install.sh | sudo sh
+#   curl -fsSL https://aurora-media-server.org/install.sh | sudo sh -s requests
 #
 # Run it again to update. To remove it (add --purge to delete Aurora's data too):
 #
-#   curl -fsSL https://aurora-media-server.netlify.app/install.sh | sudo sh -s uninstall
-#   curl -fsSL https://aurora-media-server.netlify.app/install.sh | sudo sh -s requests uninstall
+#   curl -fsSL https://aurora-media-server.org/install.sh | sudo sh -s uninstall
+#   curl -fsSL https://aurora-media-server.org/install.sh | sudo sh -s requests uninstall
 #
 # Your media folders are never changed. The program goes in /opt/<name>, its data in
 # /var/lib/<name>, and it runs as a system account of the same name.
@@ -67,7 +67,7 @@ unit() {
 	cat <<EOF
 [Unit]
 Description=$NAME
-Documentation=https://aurora-media-server.netlify.app/support.html
+Documentation=https://aurora-media-server.org/support.html
 Wants=network-online.target
 After=network-online.target
 
@@ -96,7 +96,7 @@ $NAME for Linux: the program on its own
 
 The easiest way to install it is the one command, which does everything below for you:
 
-    curl -fsSL https://aurora-media-server.netlify.app/install.sh | sudo sh$([ "$APP" = aurora ] || printf ' -s requests')
+    curl -fsSL https://aurora-media-server.org/install.sh | sudo sh$([ "$APP" = aurora ] || printf ' -s requests')
 
 To set it up by hand instead:
 
@@ -136,7 +136,7 @@ usage() {
 	cat <<EOF
 Installs $NAME on Linux as a service that starts with the computer.
 
-  curl -fsSL https://aurora-media-server.netlify.app/install.sh | sudo sh [-s -- OPTIONS]
+  curl -fsSL https://aurora-media-server.org/install.sh | sudo sh [-s -- OPTIONS]
 
 Options:
   requests     Aurora Requests instead of Aurora Media Server
@@ -165,7 +165,7 @@ esac
 main() {
 	# ---------------------------------------------------------------- checks
 	[ "$(uname -s)" = Linux ] || die "This installer is for Linux."
-	[ "$(id -u)" -eq 0 ] || die "Run it with sudo: curl -fsSL https://aurora-media-server.netlify.app/install.sh | sudo sh"
+	[ "$(id -u)" -eq 0 ] || die "Run it with sudo: curl -fsSL https://aurora-media-server.org/install.sh | sudo sh"
 	command -v systemctl >/dev/null 2>&1 && [ -d /run/systemd/system ] ||
 		die "This computer does not use systemd, which the installer sets Aurora up with. Use the Docker image or the plain download instead."
 
