@@ -49,6 +49,12 @@ func Open(dataDir string) (*sql.DB, error) {
 	if _, err := d.Exec("ALTER TABLE media ADD COLUMN backdrop TEXT NOT NULL DEFAULT ''"); err == nil {
 		d.Exec("UPDATE media SET match_at=0 WHERE manual=0")
 	}
+	// The TMDb number of each movie and show, so requests know what is already on the server.
+	// When the column is new, existing items are looked up once more to get theirs.
+	if _, err := d.Exec("ALTER TABLE media ADD COLUMN tmdb_id INTEGER NOT NULL DEFAULT 0"); err == nil {
+		d.Exec("UPDATE media SET match_at=0 WHERE manual=0 AND kind IN('movie','show')")
+	}
+	d.Exec("CREATE INDEX IF NOT EXISTS media_tmdb ON media(tmdb_id)")
 	return d, nil
 }
 

@@ -31,17 +31,18 @@ type mediaItem struct {
 	Overview string  `json:"overview,omitempty"`
 	Poster   string  `json:"poster,omitempty"`
 	Backdrop string  `json:"backdrop,omitempty"`
+	TMDB     int64   `json:"tmdbId,omitempty"`
 	Position float64 `json:"position"`
 	Watched  bool    `json:"watched"`
 }
 
 const mediaCols = `m.id,m.library_id,m.kind,m.title,COALESCE(m.year,0),COALESCE(m.show,''),COALESCE(m.season,0),COALESCE(m.episode,0),
- COALESCE(m.artist,''),COALESCE(m.album,''),m.duration,m.overview,m.poster,m.backdrop,COALESCE(p.position,0),COALESCE(p.watched,0)`
+ COALESCE(m.artist,''),COALESCE(m.album,''),m.duration,m.overview,m.poster,m.backdrop,m.tmdb_id,COALESCE(p.position,0),COALESCE(p.watched,0)`
 
 func scanItem(sc interface{ Scan(...any) error }) (mediaItem, error) {
 	var m mediaItem
 	var w int
-	err := sc.Scan(&m.ID, &m.Library, &m.Kind, &m.Title, &m.Year, &m.Show, &m.Season, &m.Episode, &m.Artist, &m.Album, &m.Duration, &m.Overview, &m.Poster, &m.Backdrop, &m.Position, &w)
+	err := sc.Scan(&m.ID, &m.Library, &m.Kind, &m.Title, &m.Year, &m.Show, &m.Season, &m.Episode, &m.Artist, &m.Album, &m.Duration, &m.Overview, &m.Poster, &m.Backdrop, &m.TMDB, &m.Position, &w)
 	m.Watched = w == 1
 	return m, err
 }

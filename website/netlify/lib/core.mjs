@@ -196,7 +196,7 @@ async function stripeEvent(store, ev, now) {
 // they update. The owner sets, per app: follow the newest release, hold at one version, or
 // pause; how many installs get it so far (a gradual rollout); a version everyone below must
 // leave (a required update); and a message shown with the update.
-export const APPS = ["server", "android"];
+export const APPS = ["server", "android", "requests"];
 const VER = /^\d{1,4}\.\d{1,4}\.\d{1,4}$/;
 const DEFAULT_RULE = { mode: "latest", version: "", rollout: 100, minimum: "", message: "" };
 export function cmpVer(a, b) {

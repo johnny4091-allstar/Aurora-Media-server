@@ -11,6 +11,7 @@ import (
 	"fmt"
 	"github.com/johnny4091-allstar/aurora-media-server/internal/dlna"
 	"github.com/johnny4091-allstar/aurora-media-server/internal/livetv"
+	"github.com/johnny4091-allstar/aurora-media-server/internal/look"
 	"github.com/johnny4091-allstar/aurora-media-server/internal/meta"
 	"github.com/johnny4091-allstar/aurora-media-server/internal/remote"
 	"io/fs"
@@ -99,7 +100,7 @@ func (s *Server) Handler() http.Handler {
 	pub("POST /api/setup", s.setup)
 	pub("POST /api/login", s.login)
 	usr("POST /api/logout", s.logout)
-	usr("GET /api/me", func(w http.ResponseWriter, r *http.Request) { writeJSON(w, 200, userFrom(r)) })
+	usr("GET /api/me", s.me)
 
 	usr("GET /api/libraries", s.listLibraries)
 	adm("POST /api/libraries", s.addLibrary)
@@ -185,6 +186,15 @@ func (s *Server) Handler() http.Handler {
 	adm("GET /api/update/check", s.updateCheck)
 	adm("POST /api/update/apply", s.updateApply)
 
+	// Aurora Requests, a separate server: what it needs from Aurora, and showing it inside Aurora
+	adm("GET /api/catalog", s.catalog)
+	adm("POST /api/auth/verify", s.verifyLogin)
+	adm("GET /api/artworkkey", s.artworkKey)
+	adm("GET /api/requestserver", s.getRequestServer)
+	adm("PUT /api/requestserver", s.putRequestServer)
+	adm("DELETE /api/requestserver", s.delRequestServer)
+	mux.Handle("/api/rq/", s.auth(false, s.requestProxy))
+
 	adm("GET /api/match/search", s.matchSearch)
 	adm("POST /api/media/{id}/match", s.applyMatch)
 	adm("GET /api/pass", s.getPass)
@@ -200,6 +210,9 @@ func (s *Server) Handler() http.Handler {
 	sub, _ := fs.Sub(webFS, "web")
 	static := http.FileServer(http.FS(sub))
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
+		if look.Serve(w, r) { // styles, artwork and request screens, shared with Aurora Requests
+			return
+		}
 		if r.URL.Path == "/sw.js" || r.URL.Path == "/" || r.URL.Path == "/index.html" {
 			w.Header().Set("Cache-Control", "no-cache") // always revalidate the shell and service worker
 		}

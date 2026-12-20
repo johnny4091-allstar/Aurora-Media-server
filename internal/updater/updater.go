@@ -36,6 +36,22 @@ type Updater struct {
 
 	Controller string // the Aurora website, e.g. https://aurora-media-server.netlify.app ("" = none)
 	InstallID  string // anonymous id of this install, for gradual rollouts and version counts
+	App        string // which program the update controller is asked about: server (default) or requests
+	Asset      string // the release file to install; default AssetName()
+}
+
+func (u *Updater) asset() string {
+	if u.Asset != "" {
+		return u.Asset
+	}
+	return AssetName()
+}
+
+func (u *Updater) app() string {
+	if u.App != "" {
+		return u.App
+	}
+	return "server"
 }
 
 type Release struct {
@@ -78,7 +94,7 @@ func (u *Updater) policy(ctx context.Context) *Policy {
 	}
 	c, cancel := context.WithTimeout(ctx, 15*time.Second)
 	defer cancel()
-	q := url.Values{"app": {"server"}, "version": {strings.TrimPrefix(version.Current, "v")}, "id": {u.InstallID}}
+	q := url.Values{"app": {u.app()}, "version": {strings.TrimPrefix(version.Current, "v")}, "id": {u.InstallID}}
 	req, _ := http.NewRequestWithContext(c, "GET", strings.TrimRight(u.Controller, "/")+"/api/updates/check?"+q.Encode(), nil)
 	req.Header.Set("User-Agent", "aurora-media-server")
 	resp, err := u.Client.Do(req)
@@ -147,7 +163,7 @@ func (u *Updater) Check(ctx context.Context) (*Release, error) {
 		return nil, err
 	}
 	r := &Release{Tag: gh.Tag, Notes: gh.Body, URL: gh.URL, Current: version.Current}
-	want := AssetName()
+	want := u.asset()
 	for _, a := range gh.Assets {
 		switch a.Name {
 		case want:

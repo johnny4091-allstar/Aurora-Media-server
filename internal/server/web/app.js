@@ -44,6 +44,9 @@ const store = { get: (k, d) => { try { return JSON.parse(localStorage.getItem('a
 const hue = s => { let h = 0; for (const c of String(s)) h = (h * 31 + c.charCodeAt(0)) % 360; return h; };
 const gradient = s => `linear-gradient(135deg,hsl(${hue(s)} 55% 38%),hsl(${(hue(s) + 50) % 360} 60% 22%))`;
 
+/* Aurora Requests, a separate server, can be shown inside Aurora: its screens (requests.js)
+   talk to it through /api/rq, and Aurora passes each call on for whoever is signed in. */
+const RQ_HOST = { base: '/rq', app: 'aurora', reload: () => boot(), settingsHref: t => (me && me.requestsUrl || '') + '/#/settings/' + t };
 let me = null, libs = [], status = {}, navId = 0, myList = new Set(), featTimer = 0, prefs = {}, liveInfo = { total: 0 };
 
 /* ---------- personal preferences (kept on the server, so they follow the user) ---------- */
@@ -92,7 +95,9 @@ setTimeout(hideSplash, 6000);
 async function boot() {
   status = await (await fetch('/api/status')).json();
   try { me = await api('/me'); } catch { me = null; }
+  RQ.me = me && me.requests ? await api('/rq/me').catch(() => null) : null; // what this person may do in Aurora Requests
   $('#bar').hidden = $('#side').hidden = !me;
+  if (!me) $('#bell').hidden = true;
   document.body.classList.toggle('in', !!me);
   if (!me) return renderLogin();
   [libs, , prefs, liveInfo] = await Promise.all([api('/libraries'), loadMyList(), api('/prefs').catch(() => ({})), api('/live/groups').catch(() => ({ total: 0 }))]); applyPrefs();
@@ -103,10 +108,13 @@ async function boot() {
   const kindIcon = { movie: 'film', show: 'tv', music: 'music' };
   const link = (r, icon, label) => `<a href="#${r}" data-r="${r}">${ic(icon, 24)}<span>${esc(label)}</span></a>`;
   $('#nav').innerHTML = link('/', 'home', 'Home') + libs.map(l => link('/lib/' + l.id, kindIcon[l.kind] || 'film', l.name)).join('') +
-    (liveInfo.total || (passLocked() && me.admin) ? link('/live', 'livetv', 'Live TV') : '') + link('/mylist', 'bookmark', 'My List') + `<a href="#/search" data-r="/search" id="navsearch">${ic('search', 24)}<span>Search</span></a>` +
+    (liveInfo.total || (passLocked() && me.admin) ? link('/live', 'livetv', 'Live TV') : '') + link('/mylist', 'bookmark', 'My List') +
+    (reqOn() ? link('/discover', 'explore', 'Discover') + link('/requests', 'inbox', 'Requests') : '') + `<a href="#/search" data-r="/search" id="navsearch">${ic('search', 24)}<span>Search</span></a>` +
     link('/admin', 'gear', 'Settings');
   $('#navsearch').onclick = e => { e.preventDefault(); $('#search').focus(); };
+  $('#bell').hidden = !reqOn();
   initCast();
+  rqPoll();
   route();
 }
 function renderLogin() {
@@ -190,7 +198,8 @@ const empty = (icon, msg, extra = '') => `<div class="empty"><div class="big">${
 async function route() {
   const id = ++navId, h = decodeURIComponent(location.hash.slice(1)) || '/', app = $('#app');
   clearInterval(featTimer); document.body.classList.toggle('home', h === '/');
-  $$('#nav a').forEach(a => a.classList.toggle('on', a.dataset.r === h || (a.dataset.r !== '/' && h.startsWith(a.dataset.r + '/'))));
+  $$('#nav a').forEach(a => a.classList.toggle('on', a.dataset.r === h || (a.dataset.r !== '/' && (h.startsWith(a.dataset.r + '/') || h.startsWith(a.dataset.r + '?')))));
+  if (innerWidth <= 900) $('#nav a.on')?.scrollIntoView({ inline: 'nearest', block: 'nearest' }); // the bottom bar shows where you are
   app.innerHTML = skeleton(); window.scrollTo(0, 0);
   try {
     let m, html;
@@ -205,6 +214,7 @@ async function route() {
     else if (h === '/live/guide') html = await pageGuide();
     else if (h === '/live/recordings') html = await pageRecordings();
     else if ((m = h.match(/^\/search\/(.+)$/))) html = await pageSearch(m[1]);
+    else if (/^\/(discover|requests|issues)(\/|\?|$)|^\/(movie|tv|person|collection)\/\d+$/.test(h)) html = await rqRoute(h, id);
     else if ((m = h.match(/^\/admin(?:\/(\w+))?(?:\/\w+)?$/))) html = await pageAdmin(m[1], id);
     else html = empty('search', 'Page not found');
     if (id !== navId) return; // a newer navigation superseded this one
@@ -338,7 +348,7 @@ async function pageItem(id) {
     <div class="chips">${m.kind === 'show' ? `<span class="chip">Season ${m.season}</span><span class="chip">Episode ${m.episode}</span>` : ''}${m.year ? `<span class="chip">${m.year}</span>` : ''}${m.duration ? `<span class="chip">${dur(m.duration)}</span>` : ''}${m.watched ? '<span class="chip">✓ Watched</span>' : ''}</div>
     <p class="overview">${esc(m.overview || '')}</p>
     <div class="actions"><button id="a-play">${ic('play', 18)}&nbsp;${resumable ? 'Resume from ' + clock(m.position) : 'Play'}</button>${resumable ? '<button id="a-start" class="ghost">Start over</button>' : ''}
-    <button id="a-mark" class="ghost">${m.watched ? 'Mark unwatched' : 'Mark watched'}</button>${m.kind === 'movie' ? listBtn('media:' + m.id, 'ghost') : ''}${me.admin && m.kind === 'movie' ? '<button id="a-fix" class="ghost">Fix match…</button>' : ''}${m.kind === 'show' ? `<a href="#/show/${enc(m.show)}"><button class="ghost">View all episodes</button></a>` : ''}</div></div></div></div>`;
+    <button id="a-mark" class="ghost">${m.watched ? 'Mark unwatched' : 'Mark watched'}</button>${m.kind === 'movie' ? listBtn('media:' + m.id, 'ghost') : ''}${me.admin && m.kind === 'movie' ? '<button id="a-fix" class="ghost">Fix match…</button>' : ''}${can(PM.issues) ? `<button class="ghost" data-report="${m.id}">${ic('flag', 18)}&nbsp;Report a problem</button>` : ''}${m.kind === 'show' ? `<a href="#/show/${enc(m.show)}"><button class="ghost">View all episodes</button></a>` : ''}</div></div></div></div>`;
 }
 
 async function pageShow(name) {
@@ -357,12 +367,13 @@ async function pageShow(name) {
   afterRender = () => {
     $('#a-play').onclick = () => play(next.id);
     if ($('#a-fix')) $('#a-fix').onclick = () => fixMatch(first.id, 'show', name);
+    if ($('#a-report')) $('#a-report').onclick = () => openReport({ show: name, eps });
     $$('.chips.tabs .chip').forEach(c => c.onclick = () => { store.set('season:' + name, +c.dataset.s); $$('.chips.tabs .chip').forEach(x => x.classList.toggle('sel', x === c)); $('#eps').innerHTML = rows(+c.dataset.s); });
   };
   return `<div class="hero"><div class="bd ${first.backdrop ? 'clear' : ''}" style="background-image:url('${esc(first.backdrop || first.poster || thumbOf(first))}')"></div><div class="in"><div class="pic">${phArt(name, true)}${imgTag(first.poster || thumbOf(first))}</div>
     <div class="info"><h1>${esc(name)}</h1><div class="chips"><span class="chip">${seasons.length} season${seasons.length > 1 ? 's' : ''}</span><span class="chip">${eps.length} episodes</span>${left === 0 ? '<span class="chip">✓ All watched</span>' : `<span class="chip">${left} unwatched</span>`}</div>
     <p class="overview">${esc(first.overview || '')}</p>
-    <div class="actions"><button id="a-play">${ic('play', 18)}&nbsp;${next.position > 10 ? 'Resume' : left === eps.length ? 'Play' : 'Play next'} S${next.season}E${next.episode}</button>${listBtn('show:' + name, 'ghost')}${me.admin ? '<button id="a-fix" class="ghost">Fix match…</button>' : ''}</div></div></div></div>
+    <div class="actions"><button id="a-play">${ic('play', 18)}&nbsp;${next.position > 10 ? 'Resume' : left === eps.length ? 'Play' : 'Play next'} S${next.season}E${next.episode}</button>${listBtn('show:' + name, 'ghost')}${me.admin ? '<button id="a-fix" class="ghost">Fix match…</button>' : ''}${can(PM.issues) ? `<button class="ghost" id="a-report">${ic('flag', 18)}&nbsp;Report a problem</button>` : ''}</div></div></div></div>
     <div class="chips tabs" style="margin-top:20px">${seasons.map(s => `<span class="chip ${s === sel ? 'sel' : ''}" data-s="${s}">${s === 0 ? 'Specials' : 'Season ' + s}</span>`).join('')}</div><div class="eplist" id="eps">${rows(sel)}</div>`;
 }
 
@@ -386,7 +397,7 @@ async function pageSearch(q) {
   return `<div class="toolbar"><h1>Results for “${esc(q)}”</h1><span class="mut">${items.length} found</span></div>` +
     (vid.length ? `<div class="grid w">${vid.map(m => cardItem(m, { ratio: 'w' })).join('')}</div>` : '') +
     (mus.length ? `<h2>Tracks</h2><div class="tracks">${mus.map((t, i) => `<div data-i="${i}"><span class="n">♪</span><div class="g"><div>${esc(t.title)}</div><span class="mut">${esc(t.artist)} · ${esc(t.album)}</span></div><span class="mut">${clock(t.duration)}</span></div>`).join('')}</div>` : '') +
-    (items.length ? '' : empty('search', `Nothing matches “${esc(q)}”.`));
+    (items.length ? '' : reqOn() ? '' : empty('search', `Nothing matches “${esc(q)}”.`)) + (reqOn() ? rqSearchRow(q, items.length) : '');
 }
 
 /* ---------- global events ---------- */
@@ -993,6 +1004,7 @@ async function pageAdmin(tab, nid) {
     ['users', 'Users', 'users', 'Who can sign in. Each person gets their own watch history and My List.'],
     ['libraries', 'Libraries', 'folder', 'The folders on this PC that Aurora shows as movies, TV shows and music.'],
     ['livetv', 'Live TV', 'livetv', 'Add your own channels: an M3U playlist, an Xtream account or an HDHomeRun tuner.'],
+    ['requestserver', 'Request server', 'inbox', 'Show Discover and Requests from Aurora Requests, a separate server, inside Aurora.'],
     ['network', 'Network', 'net', 'The addresses and ports people use to reach this server.'],
     ['transcoding', 'Transcoding', 'tune', 'How Aurora converts sound and video for devices that cannot play a file as it is.'],
     ['database', 'Database', 'db', 'Where Aurora keeps its records, and how big they are.'],
@@ -1022,6 +1034,7 @@ async function pageAdmin(tab, nid) {
   const val = id => $(id).value, flash = (el, msg, cls = 'ok') => { el.className = cls; el.textContent = msg; };
   const sw = (id, on, label) => `<label class="swrow"><input type="checkbox" class="sw" id="${id}" ${on ? 'checked' : ''}><span>${label}</span></label>`;
   const kindName = { movie: 'Movies', show: 'TV shows', music: 'Music' }, kindIcon = { movie: 'film', show: 'tv', music: 'music' };
+  if (tab === 'requestserver') return requestServerPage(head, foot, { sw, val, flash });
 
   if (tab === 'pass') {
     const ps = await api('/pass');
@@ -1221,8 +1234,11 @@ async function pageAdmin(tab, nid) {
     afterRender = () => {
       $('#pwgo').onclick = async () => { if (val('#pw2') !== val('#pw3')) return flash($('#pwm'), 'The two new passwords do not match.', 'err'); try { await api('/me/password', 'POST', { old: val('#pw1'), new: val('#pw2') }); flash($('#pwm'), 'Password changed.'); ['pw1', 'pw2', 'pw3'].forEach(i => $('#' + i).value = ''); } catch (e) { flash($('#pwm'), e.message, 'err'); } };
       $('#out').onclick = async () => { await api('/logout', 'POST'); stopAll(); me = null; boot(); };
+      if ($('#pemgo')) $('#pemgo').onclick = async () => { try { await api('/rq/me/email', 'PUT', { email: val('#pem') }); RQ.me.email = val('#pem').trim(); flash($('#pemm'), 'Saved.'); } catch (e) { flash($('#pemm'), e.message, 'err'); } };
     };
     return head + `<div class="panel flush"><div class="hrow"><span class="av">${esc(ini(me.name))}</span><div class="g"><b>${esc(me.name)}</b><span>${me.admin ? 'Administrator: can change settings and manage users' : 'Viewer: can watch and listen'}</span></div><button class="ghost sm" id="out">Sign out</button></div></div>
+    ${reqOn() ? `<div class="panel"><h2>Email for news</h2><p class="mut">When this server sends email, you hear here about your requests and the problems you report.</p>
+    <div class="frow"><label>Email address</label><input id="pem" type="email" value="${esc(RQ.me && RQ.me.email || '')}" placeholder="you@example.com" autocomplete="email"><button id="pemgo">Save</button><span id="pemm"></span></div></div>` : ''}
     <div class="panel"><h2>Change password</h2>
     <div class="frow"><label>Current password</label><input id="pw1" type="password" autocomplete="current-password"></div>
     <div class="frow"><label>New password</label><input id="pw2" type="password" placeholder="At least 6 characters" autocomplete="new-password"></div>
@@ -1545,11 +1561,16 @@ async function browse(p, inp = '#lp', boxSel = '#fsbox') {
   $$('[data-fs]', box).forEach(d => d.onclick = () => browse(d.dataset.fs, inp, boxSel));
   $('#pick').onclick = () => { $(inp).value = r.path; box.innerHTML = ''; if (inp === '#lp' && !$('#ln').value) $('#ln').value = r.path.split(/[\\/]/).filter(Boolean).pop() || ''; };
 }
-boot();
+document.addEventListener('DOMContentLoaded', () => boot()); // after requests.js has loaded too
 
 /* ---------- modal + manual metadata match ---------- */
-function modal(html) { $('#mbody').innerHTML = html; $('#modal').hidden = false; }
-const closeModal = () => $('#modal').hidden = true;
+/* a dialog; with a remote, the choice starts inside it and goes back where it was afterwards */
+function modal(html) {
+  if ($('#modal').hidden) modal.from = document.activeElement;
+  $('.mbox').className = 'mbox'; $('#mbody').innerHTML = html; $('#modal').hidden = false;
+  if (dpad) setTimeout(() => { const f = visibleFocusables().find(el => !el.matches('[data-close]')); f?.focus(); }, 60);
+}
+const closeModal = () => { $('#modal').hidden = true; const f = modal.from; modal.from = null; if (f && f.isConnected && dpad) f.focus({ preventScroll: true }); };
 $('#modal').addEventListener('click', e => { if (e.target.id === 'modal' || e.target.closest('[data-close]')) closeModal(); });
 function fixMatch(id, kind, name) {
   modal(`<h2 style="margin-top:0">Fix match</h2><div class="frow"><input id="mq" type="text" value="${esc(name)}" style="flex:1"><button id="mgo">Search TMDb</button></div><div id="mres" class="mut">Search for the correct title.</div><div class="frow"><button class="ghost" data-close>Cancel</button></div>`);
@@ -1560,12 +1581,53 @@ function fixMatch(id, kind, name) {
       $('#mres').innerHTML = r.length ? `<div class="mlist">${r.map((c, i) => `<div data-pick="${i}">${c.poster ? `<img src="${esc(c.poster)}" alt="">` : '<span class="ph2"></span>'}<div><b>${esc(c.title)}</b> <span class="mut">${c.year || ''}</span><div class="mut" style="font-size:13px">${esc((c.overview || '').slice(0, 160))}</div></div></div>`).join('')}</div>` : 'No results.';
       $$('[data-pick]').forEach(el => el.onclick = async () => {
         const c = r[+el.dataset.pick];
-        await api(`/media/${id}/match`, 'POST', { title: c.title, year: c.year, overview: c.overview, poster: c.poster, backdrop: c.backdrop, scope: kind === 'show' ? 'show' : 'item' });
+        await api(`/media/${id}/match`, 'POST', { tmdbId: c.id || 0, title: c.title, year: c.year, overview: c.overview, poster: c.poster, backdrop: c.backdrop, scope: kind === 'show' ? 'show' : 'item' });
         closeModal(); toast('Match updated'); route();
       });
     } catch (e) { $('#mres').innerHTML = `<span class="err">${esc(e.message)}</span>`; }
   };
   $('#mgo').onclick = go; $('#mq').onkeydown = e => e.key === 'Enter' && go(); $('#mq').focus();
+}
+
+/* ---------- Settings → Request server ---------- */
+const RQ_DOWNLOAD = 'https://github.com/johnny4091-allstar/Aurora-Media-server/releases/latest';
+async function requestServerPage(head, foot, { sw, val, flash }) {
+  const c = await api('/requestserver');
+  let how = 'key';
+  const after = async msg => { if (msg) toast(msg); await boot(); location.hash = '/admin/requestserver'; };
+  afterRender = () => {
+    const form = () => {
+      $('#rshow').innerHTML = how === 'key'
+        ? `<div class="frow"><label>API key</label><input id="rk" type="text" placeholder="From Aurora Requests: Settings → General" autocomplete="off" spellcheck="false" style="font-family:ui-monospace,Consolas,monospace"></div>`
+        : `<div class="frow"><label>Username</label><input id="rn" type="text" placeholder="An administrator" autocomplete="off"></div><div class="frow"><label>Password</label><input id="rp" type="password" autocomplete="new-password"></div>`;
+      $$('[data-rhow]').forEach(a => a.classList.toggle('on', a.dataset.rhow === how));
+    };
+    $$('[data-rhow]').forEach(a => a.onclick = e => { e.preventDefault(); how = a.dataset.rhow; form(); });
+    form();
+    $('#rgo').onclick = async () => {
+      const body = { url: val('#ru') };
+      if (how === 'key') body.key = val('#rk'); else { body.name = val('#rn'); body.password = val('#rp'); }
+      flash($('#rm'), 'Connecting…', 'mut');
+      try { await api('/requestserver', 'PUT', body); after('Aurora Requests is connected'); } catch (e) { flash($('#rm'), e.message, 'err'); }
+    };
+    if ($('#ron')) $('#ron').onchange = async e => { try { await api('/requestserver', 'PUT', { on: e.target.checked }); after(e.target.checked ? 'Discover and Requests are shown in Aurora' : 'Hidden in Aurora'); } catch (x) { toast(x.message, { type: 'error' }); e.target.checked = !e.target.checked; } };
+    if ($('#roff')) $('#roff').onclick = async () => { if (!confirm('Disconnect Aurora Requests? Discover and Requests disappear from Aurora. Aurora Requests itself keeps running.')) return; await api('/requestserver', 'DELETE'); after('Disconnected'); };
+  };
+  const linked = !!(c.url && c.hasKey);
+  return head + `<div class="note ok"><b>Aurora Requests is a separate program.</b> People use it to find movies and series and ask for the ones that are not here yet, at its own address (port 2028).
+    Install it on this PC or another one, and connect it to this server. Once it is connected here too, Discover and Requests also show up inside Aurora, on every device. <a href="${RQ_DOWNLOAD}" target="_blank" rel="noopener">Download Aurora Requests</a></div>
+    ${linked ? `<div class="panel"><h2>Connected</h2>
+      <div class="frow"><label>Status</label>${c.problem ? `<span class="st bad">${ic('close', 14)}${esc(c.problem)}</span>` : `<span class="st ok">${ic('check', 14)}Working · version ${esc(c.version || '')}</span>`}</div>
+      <div class="frow"><label>Address</label><code>${esc(c.url)}</code><a href="${esc(c.url)}" target="_blank" rel="noopener"><button class="ghost sm">Open Aurora Requests</button></a></div>
+      <div class="frow"><label></label>${sw('ron', c.on, 'Show Discover and Requests in Aurora')}</div>
+      <div class="frow"><label></label><button class="danger sm" id="roff">Disconnect</button></div>
+      <p class="mut">Requests, Radarr and Sonarr, notifications and who may ask for what are set in Aurora Requests itself, under its Settings.</p></div>` : ''}
+    ${linked ? '<details class="panel recon"><summary>Connect again, or connect another one</summary>' : '<div class="panel"><h2>Connect Aurora Requests</h2>'}
+      <div class="frow"><label>Address</label><input id="ru" type="url" value="${esc(c.url || '')}" placeholder="http://192.168.1.20:2028"></div>
+      <div class="frow"><label>Sign in with</label><div class="seg rqhow"><a href="#" data-rhow="key">Its API key</a><a href="#" data-rhow="login">A username and password</a></div></div>
+      <div id="rshow"></div>
+      <div class="frow"><label></label><button id="rgo">Connect</button><span id="rm"></span></div>
+      <p class="mut">Aurora Requests signs people in with this server's accounts, so an Aurora administrator's name and password work there too.</p>${linked ? '</details>' : '</div>'}` + foot;
 }
 
 /* ---------- PWA ---------- */
@@ -1574,9 +1636,11 @@ window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); instal
 if ('serviceWorker' in navigator && isSecureContext) navigator.serviceWorker.register('/sw.js').catch(() => { });
 
 /* ---------- remote-control / D-pad navigation (TV browsers, keyboards) ---------- */
-const FOCUSABLE = 'a.card, a[href], button:not([disabled]), input:not([type=hidden]), select, [data-play], [data-i], .chip[data-s], .mlist [data-pick], .tracks>div, .eplist>div, .chan';
+const FOCUSABLE = 'a.card, a[href], button:not([disabled]), input:not([type=hidden]), select, textarea, [data-play], [data-i], .chip[data-s], .mlist [data-pick], .tracks>div, .eplist>div, .chan, .sr[tabindex]';
 function visibleFocusables() {
+  const box = !$('#modal').hidden ? $('#modal') : $('#bellpanel'); // an open dialog keeps the remote inside it
   const list = $$(FOCUSABLE).filter(el => {
+    if (box && !box.contains(el)) return false;
     if (el.closest('[hidden]') || el.closest('#player') && $('#player').hidden) return false;
     if (LV.ch && !el.closest('#livep')) return false;
     const r = el.getBoundingClientRect(); if (r.width < 4 || r.height < 4) return false;
@@ -1606,12 +1670,13 @@ document.addEventListener('touchstart', () => { dpad = false; }, { capture: true
 document.addEventListener('keydown', e => {
   if (!$('#player').hidden || e.ctrlKey || e.metaKey || e.altKey) return;
   const t = e.target, typing = /INPUT|TEXTAREA|SELECT/.test(t.tagName) && t.type !== 'range' && t.type !== 'checkbox';
-  if (e.key === 'Enter' && t.matches?.('[data-play]:not(a):not(button), .tracks>div, .eplist>div, .chip[data-s], [data-pick], .chan')) { e.preventDefault(); t.click(); return; }
+  if (e.key === 'Enter' && t.matches?.('[data-play]:not(a):not(button), .tracks>div, .eplist>div, .chip[data-s], [data-pick], .chan, input[type=checkbox], input[type=radio]')) { e.preventDefault(); t.click(); return; }
   if (typing) {
     if (e.key === 'Escape') t.blur();
     // up and down still leave a text box, so a remote never gets stuck in one
     if (!(e.key === 'ArrowUp' || e.key === 'ArrowDown') || t.tagName !== 'INPUT') return;
   }
+  if (['Escape', 'Backspace', 'BrowserBack', 'GoBack'].includes(e.key) && (!$('#modal').hidden || $('#bellpanel'))) { e.preventDefault(); if ($('#bellpanel')) { $('#bellpanel').remove(); $('#bell').focus(); } else closeModal(); return; }
   if ((e.key === 'Backspace' || e.key === 'BrowserBack' || e.key === 'GoBack') && location.hash.length > 2) { e.preventDefault(); history.back(); return; }
   const d = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key]; if (!d || t.type === 'range') return;
   dpad = true;

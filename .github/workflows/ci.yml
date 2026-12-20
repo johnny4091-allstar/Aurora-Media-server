@@ -15,6 +15,52 @@ jobs:
       - run: go vet ./...
       - run: go test ./...
       - run: go build ./cmd/aurora
+      - run: go build ./cmd/aurora-requests
+
+  # Aurora Requests' own installer: it installs a service that answers on port 2028.
+  requests-installer:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with: { go-version-file: go.mod }
+      - name: Build the installer
+        shell: pwsh
+        run: |
+          mkdir dist | Out-Null
+          go build -o dist\aurora-requests-windows-amd64.exe .\cmd\aurora-requests
+          iscc "/DAppVersion=0.0.0" installer\requests.iss
+      - name: Install and check it answers on port 2028
+        shell: pwsh
+        run: |
+          $p = Start-Process dist\AuroraRequestsSetup.exe -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/LOG=setup.log' -Wait -PassThru
+          "installer exit code: $($p.ExitCode)"
+          $st = $null
+          foreach ($i in 1..20) {
+            try { $st = Invoke-RestMethod http://localhost:2028/api/status; break } catch { Start-Sleep 2 }
+          }
+          sc.exe query AuroraRequests
+          Get-Content "$env:ProgramData\Aurora Requests\requests.log" -ErrorAction SilentlyContinue
+          netsh advfirewall firewall show rule name="Aurora Requests"
+          if (-not $st) { Get-Content setup.log -Tail 60; throw "Aurora Requests did not answer on http://localhost:2028" }
+          if ($st.app -ne 'Aurora Requests' -or -not $st.needsSetup) { throw "unexpected status: $($st | ConvertTo-Json)" }
+          $page = Invoke-WebRequest http://localhost:2028/ -UseBasicParsing
+          if ($page.Content -notmatch 'Aurora Requests') { throw "unexpected page" }
+          $global:LASTEXITCODE = 0
+          "OK: Aurora Requests answered on port 2028 and is waiting to be connected"
+      - name: Uninstall removes the service
+        shell: pwsh
+        run: |
+          # The installer, like Aurora's, puts it under Program Files (x86) on 64-bit Windows.
+          $u = Get-ChildItem "$env:ProgramFiles\Aurora Requests\unins000.exe", "${env:ProgramFiles(x86)}\Aurora Requests\unins000.exe" -ErrorAction SilentlyContinue | Select-Object -First 1
+          if (-not $u) { throw "no uninstaller found" }
+          "uninstalling with $($u.FullName)"
+          Start-Process $u.FullName -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART' -Wait
+          $gone = $false
+          foreach ($i in 1..15) { sc.exe query AuroraRequests | Out-Null; if ($LASTEXITCODE -ne 0) { $gone = $true; break }; Start-Sleep 2 }
+          if (-not $gone) { sc.exe query AuroraRequests; throw "the service is still there" }
+          $global:LASTEXITCODE = 0
+          "OK: uninstalled"
 
   # Runs the real installer on Windows: a fresh install, and an upgrade over v1.0.0 (which used port 8096).
   installer:

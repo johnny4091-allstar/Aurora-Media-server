@@ -10,6 +10,7 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 	"unicode"
 )
@@ -18,6 +19,9 @@ type TMDB struct {
 	Key    func() string
 	Client *http.Client
 	Base   string // default https://api.themoviedb.org/3
+
+	mu  sync.Mutex
+	mem map[string]cached // answers for Discover, kept for a while so browsing stays fast
 }
 
 // BuiltinKey is a TMDb key compiled into official releases (set with -ldflags -X), so a
@@ -43,16 +47,28 @@ func New(key func() string) *TMDB {
 	return &TMDB{Key: key, Client: &http.Client{Timeout: 10 * time.Second}, Base: "https://api.themoviedb.org/3"}
 }
 
-// Lookup finds the best TMDb match and returns its overview, poster URL and wide backdrop URL. All are empty
-// when nothing matches. An error means the lookup could not be done at all (no key, network
-// down, key rejected), so the caller should try again later rather than record "no match".
+// Found is TMDb's best match for a title: its number, overview, poster URL and wide backdrop URL.
+type Found struct {
+	ID                         int64
+	Overview, Poster, Backdrop string
+}
+
+// Lookup finds the best TMDb match and returns its overview, poster URL and wide backdrop URL.
 func (t *TMDB) Lookup(ctx context.Context, kind, title string, year int) (overview, poster, backdrop string, err error) {
+	f, err := t.Find(ctx, kind, title, year)
+	return f.Overview, f.Poster, f.Backdrop, err
+}
+
+// Find finds the best TMDb match. Everything is empty when nothing matches. An error means the
+// lookup could not be done at all (no key, network down, key rejected), so the caller should
+// try again later rather than record "no match".
+func (t *TMDB) Find(ctx context.Context, kind, title string, year int) (Found, error) {
 	key := t.Key()
 	if strings.TrimSpace(key) == "" {
-		return "", "", "", errNoKey
+		return Found{}, errNoKey
 	}
 	if title == "" || kind == "music" {
-		return "", "", "", nil
+		return Found{}, nil
 	}
 	endpoint, yearParam := "/search/movie", "year"
 	land := ""
@@ -86,27 +102,30 @@ func (t *TMDB) Lookup(ctx context.Context, kind, title string, year int) (overvi
 	}
 	res, err := search(year > 0)
 	if err != nil {
-		return "", "", "", err
+		return Found{}, err
 	}
 	if len(res) == 0 && year > 0 { // the year in the file name is often off or wrong
 		if res, err = search(false); err != nil {
-			return "", "", "", err
+			return Found{}, err
 		}
 	}
 	best := pick(res, title, year, land)
 	if best == nil {
-		return "", "", "", nil
+		return Found{}, nil
 	}
-	if best.Poster != "" {
-		poster = "https://image.tmdb.org/t/p/w342" + best.Poster
+	return Found{ID: best.ID, Overview: best.Overview, Poster: Img("w342", best.Poster), Backdrop: Img("w1280", best.Backdrop)}, nil
+}
+
+// Img turns a TMDb picture path into its address at the given size; empty stays empty.
+func Img(size, path string) string {
+	if path == "" {
+		return ""
 	}
-	if best.Backdrop != "" {
-		backdrop = "https://image.tmdb.org/t/p/w1280" + best.Backdrop
-	}
-	return best.Overview, poster, backdrop, nil
+	return "https://image.tmdb.org/t/p/" + size + path
 }
 
 type result struct {
+	ID            int64    `json:"id"`
 	Title         string   `json:"title"`
 	Name          string   `json:"name"`
 	OriginalTitle string   `json:"original_title"`
@@ -177,6 +196,7 @@ func firstN(s string, n int) string {
 }
 
 type Candidate struct {
+	ID       int64  `json:"id"`
 	Title    string `json:"title"`
 	Year     int    `json:"year"`
 	Overview string `json:"overview"`
@@ -205,6 +225,7 @@ func (t *TMDB) Search(ctx context.Context, kind, query string) ([]Candidate, err
 	}
 	var r struct {
 		Results []struct {
+			ID           int64 `json:"id"`
 			Title, Name  string
 			ReleaseDate  string `json:"release_date"`
 			FirstAirDate string `json:"first_air_date"`
@@ -218,7 +239,7 @@ func (t *TMDB) Search(ctx context.Context, kind, query string) ([]Candidate, err
 	}
 	out := []Candidate{}
 	for _, x := range r.Results {
-		c := Candidate{Title: x.Title, Overview: x.Overview}
+		c := Candidate{ID: x.ID, Title: x.Title, Overview: x.Overview}
 		if c.Title == "" {
 			c.Title = x.Name
 		}
@@ -244,3 +265,6 @@ func (t *TMDB) Search(ctx context.Context, kind, query string) ([]Candidate, err
 }
 
 var errNoKey = fmt.Errorf("add an artwork key under Settings → General first")
+
+// ErrNoKey is returned when no TMDb key is set.
+var ErrNoKey = errNoKey

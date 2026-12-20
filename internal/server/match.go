@@ -27,6 +27,7 @@ func (s *Server) matchSearch(w http.ResponseWriter, r *http.Request) {
 // applyMatch stores a chosen TMDb result on one item, or on every episode of its show.
 func (s *Server) applyMatch(w http.ResponseWriter, r *http.Request) {
 	var b struct {
+		TMDBID   int64  `json:"tmdbId"`
 		Title    string `json:"title"`
 		Year     int    `json:"year"`
 		Overview string `json:"overview"`
@@ -45,9 +46,9 @@ func (s *Server) applyMatch(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if kind == "show" && b.Scope == "show" && show != "" {
-		s.DB.Exec(`UPDATE media SET overview=?,poster=?,backdrop=?,manual=1 WHERE kind='show' AND show=?`, b.Overview, b.Poster, b.Backdrop, show)
+		s.DB.Exec(`UPDATE media SET overview=?,poster=?,backdrop=?,tmdb_id=?,manual=1 WHERE kind='show' AND show=?`, b.Overview, b.Poster, b.Backdrop, b.TMDBID, show)
 	} else if kind == "movie" && strings.TrimSpace(b.Title) != "" {
-		s.DB.Exec(`UPDATE media SET title=?,year=?,overview=?,poster=?,backdrop=?,manual=1 WHERE id=?`, strings.TrimSpace(b.Title), nz(b.Year), b.Overview, b.Poster, b.Backdrop, id)
+		s.DB.Exec(`UPDATE media SET title=?,year=?,overview=?,poster=?,backdrop=?,tmdb_id=?,manual=1 WHERE id=?`, strings.TrimSpace(b.Title), nz(b.Year), b.Overview, b.Poster, b.Backdrop, b.TMDBID, id)
 	} else {
 		s.DB.Exec(`UPDATE media SET overview=?,poster=?,backdrop=?,manual=1 WHERE id=?`, b.Overview, b.Poster, b.Backdrop, id)
 	}

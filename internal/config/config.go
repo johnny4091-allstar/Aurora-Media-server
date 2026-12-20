@@ -35,6 +35,7 @@ type Config struct {
 	Tasks        map[string]TaskSchedule `json:"tasks,omitempty"` // when each scheduled task runs; missing = its default
 	RemoteAccess bool                    `json:"remoteAccess"`    // ask the router (UPnP) to forward the HTTPS port
 	Pass         Pass                    `json:"pass"`            // Aurora Pass: the key and the signed pass it earned
+	Requests     RequestServer           `json:"requestServer"`   // the Aurora Requests server shown inside Aurora, if any
 	Schema       int                     `json:"schema"`          // settings format; bumped when a default is migrated
 	DataDir      string                  `json:"-"`
 	mu           sync.Mutex
@@ -135,3 +136,11 @@ type TaskSchedule struct {
 
 func (c *Config) Lock()   { c.mu.Lock() }
 func (c *Config) Unlock() { c.mu.Unlock() }
+
+// RequestServer is the Aurora Requests server whose Discover and requests Aurora shows in its
+// own app. Aurora Requests is a separate program; this is only how Aurora reaches it.
+type RequestServer struct {
+	URL string `json:"url"` // like http://192.168.1.20:2028
+	Key string `json:"key"` // its API key; never sent to a browser
+	On  bool   `json:"on"`  // show Discover and Requests in Aurora
+}

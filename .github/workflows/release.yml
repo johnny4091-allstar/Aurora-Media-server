@@ -42,6 +42,9 @@ jobs:
           GOOS=windows GOARCH=amd64 go build -trimpath -ldflags "-s -w -H windowsgui" -o cmd/aurora/AuroraTray.exe ./cmd/aurora-tray
           GOOS=windows GOARCH=amd64 go build -trimpath -tags withtray -ldflags "-s -w -X $M/version.Current=$V -X $M/meta.BuiltinKey=$K" -o dist/aurora-windows-amd64.exe ./cmd/aurora
           (cd dist && sha256sum aurora-windows-amd64.exe > aurora-windows-amd64.exe.sha256)
+          # Aurora Requests: the separate request server, with its own installer
+          GOOS=windows GOARCH=amd64 go build -trimpath -ldflags "-s -w -X $M/version.Current=$V -X $M/meta.BuiltinKey=$K" -o dist/aurora-requests-windows-amd64.exe ./cmd/aurora-requests
+          (cd dist && sha256sum aurora-requests-windows-amd64.exe > aurora-requests-windows-amd64.exe.sha256)
       - name: Bundle ffmpeg
         shell: pwsh
         run: installer\get-ffmpeg.ps1
@@ -53,7 +56,9 @@ jobs:
           Set-Content -NoNewline -Path dist\ffmpeg-windows-amd64.zip.sha256 -Value "$h  ffmpeg-windows-amd64.zip"
       - name: Installer
         shell: pwsh
-        run: iscc "/DAppVersion=$env:VER" installer\aurora.iss
+        run: |
+          iscc "/DAppVersion=$env:VER" installer\aurora.iss
+          iscc "/DAppVersion=$env:VER" installer\requests.iss
       - uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ env.TAG }}
@@ -64,6 +69,9 @@ jobs:
             dist/aurora-windows-amd64.exe
             dist/aurora-windows-amd64.exe.sha256
             dist/AuroraSetup.exe
+            dist/aurora-requests-windows-amd64.exe
+            dist/aurora-requests-windows-amd64.exe.sha256
+            dist/AuroraRequestsSetup.exe
             dist/ffmpeg-windows-amd64.zip
             dist/ffmpeg-windows-amd64.zip.sha256
 
