@@ -512,6 +512,7 @@ print("built", sorted(f for f in os.listdir(OUT) if f.endswith(".html")))
 # ---------------------------------------------------------------- the Aurora Guide
 import sys
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "guide"))
+sys.dont_write_bytecode = True  # no __pycache__ next to the articles
 import guidebuild
 guidebuild.build(page, OUT)
 
