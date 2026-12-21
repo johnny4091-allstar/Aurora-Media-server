@@ -516,7 +516,9 @@ if "Change server or user" not in xml:
 if "Change server or user" not in xml:
     sys.exit("FAIL: Back did not offer the app menu")
 key(DPAD_CENTER)  # first entry: Change server or user
-wait_for("server")
+# On a TV-shaped screen the form is scrolled to the password box (the address is filled in
+# already), so the address box can be out of sight: the Connect button is always there.
+wait_for("go")
 shot("9-back-to-connect")
 print("ok: Back menu returns to the connect screen")
 adb("shell", "wm", "size", "reset")
