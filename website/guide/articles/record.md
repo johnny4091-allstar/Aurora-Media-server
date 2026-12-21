@@ -14,7 +14,7 @@ Once channels are added (see [Add live TV channels](add-live-tv)), `Live TV` app
 
 **Channels** lists every channel. Choose a group, such as `All channels` or `Favourites`, or type part of a name into `Find a channel`. Choose a channel to watch it.
 
-To add a channel to your favourites, choose its star.
+To add a channel to your favourites, choose its star. With a remote, choose `Choose favourites`, press **OK** on each channel you want, then choose `Done`.
 
 ## Read the guide
 

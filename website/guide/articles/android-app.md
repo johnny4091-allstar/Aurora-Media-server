@@ -52,7 +52,9 @@ Check the numbers, that Aurora is running on the PC, and that both are on the sa
 
 ## Use it
 
-On a TV, use the arrows and OK on the remote; see [Use Aurora with a TV remote](tv-remote). The `Back` button closes a menu first, then goes back a page. On the first page, `Back` offers `Change server or user`, `Check for app update` and `Exit`.
+On a TV, use the arrows and OK on the remote; see [Use Aurora with a TV remote](tv-remote). The `Back` button closes a menu first, then goes back a page. On the first page, `Back` (or the remote's **Menu** button) offers `Change server or user`, `Check for app update` and `Exit`.
+
+If the PC with Aurora is off when you open the app, it says it **can't reach** the server, and keeps trying by itself every few seconds: switch the PC on and the app carries on.
 
 ## Updates
 

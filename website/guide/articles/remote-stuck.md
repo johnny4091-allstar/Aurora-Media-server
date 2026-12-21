@@ -16,7 +16,11 @@ Many remote problems were fixed in recent versions, including:
 
 - rows such as **Continue Watching** that the remote skipped;
 - the outline being invisible on older TVs, and empty-looking cards;
-- getting stuck on the bar at the top, or in a search box.
+- getting stuck on the bar at the top, or in a search box;
+- typing that did nothing on the sign-in page;
+- older Fire TV and Android TV devices where the app showed only the logo.
+
+If the app says its **web engine is too old**, update **Android System WebView** in the Play Store, or install the TV's latest system update (on Fire TV: **Settings**, **My Fire TV**, **About**, **Check for updates**).
 
 Update the server (see [Updates](updates)) and the TV app: on the TV app's first page, press `Back` and choose `Check for app update`.
 
