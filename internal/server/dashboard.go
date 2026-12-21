@@ -371,7 +371,7 @@ func (s *Server) dashboard(w http.ResponseWriter, r *http.Request) {
 		remote["state"], remote["url"], remote["message"] = st.State, st.URL, st.Message
 	}
 	alerts := []event{}
-	for _, e := range s.events("alert", 6) {
+	for _, e := range s.events("alert", 30) { // grouped on the Overview, so a burst of one kind does not hide the rest
 		if time.Now().Unix()-e.At < 14*86400 {
 			alerts = append(alerts, e)
 		}

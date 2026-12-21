@@ -38,7 +38,9 @@ const IC = {
   fs: 'M7 14H5v5h5v-2H7v-3zm-2-4h2V7h3V5H5v5zm12 7h-3v2h5v-5h-2v3zM14 5v2h3v3h2V5h-5z', cc: 'M19 4H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2zm-8 7H9.5v-.5h-2v3h2V13H11v1c0 .55-.45 1-1 1H7a1 1 0 0 1-1-1v-4c0-.55.45-1 1-1h3c.55 0 1 .45 1 1v1zm7 0h-1.5v-.5h-2v3h2V13H18v1c0 .55-.45 1-1 1h-3a1 1 0 0 1-1-1v-4c0-.55.45-1 1-1h3c.55 0 1 .45 1 1v1z',
   next: 'M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z', prev: 'M6 6h2v12H6zm3.5 6l8.5 6V6z', close: 'M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z',
   check: 'M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z', left: 'M15.41 7.41L14 6l-6 6 6 6 1.41-1.41L10.83 12z', right: 'M10 6L8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z',
-  lock: 'M18 8h-1V6a5 5 0 0 0-10 0v2H6a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V10a2 2 0 0 0-2-2zM9 6a3 3 0 0 1 6 0v2H9V6z', shuffle: 'M10.59 9.17L5.41 4 4 5.41l5.17 5.17 1.42-1.41zM14.5 4l2.04 2.04L4 18.59 5.41 20 17.96 7.46 20 9.5V4h-5.5zm.33 9.41l-1.41 1.41 3.13 3.13L14.5 20H20v-5.5l-2.04 2.04-3.13-3.13z'
+  lock: 'M18 8h-1V6a5 5 0 0 0-10 0v2H6a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V10a2 2 0 0 0-2-2zM9 6a3 3 0 0 1 6 0v2H9V6z', shuffle: 'M10.59 9.17L5.41 4 4 5.41l5.17 5.17 1.42-1.41zM14.5 4l2.04 2.04L4 18.59 5.41 20 17.96 7.46 20 9.5V4h-5.5zm.33 9.41l-1.41 1.41 3.13 3.13L14.5 20H20v-5.5l-2.04 2.04-3.13-3.13z',
+  menu: 'M3 18h18v-2H3v2zm0-5h18v-2H3v2zm0-7v2h18V6H3z',
+  warn: 'M1 21h22L12 2 1 21zm12-3h-2v-2h2v2zm0-4h-2v-4h2v4z'
 };
 const ic = (n, sz = 22) => `<svg viewBox="0 0 24 24" width="${sz}" height="${sz}" fill="currentColor" aria-hidden="true"><path d="${IC[n]}"/></svg>`;
 const clock = s => { s = Math.max(0, Math.round(s || 0)); const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = s % 60; return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(x).padStart(2, '0'); };
@@ -61,7 +63,6 @@ function applyPrefs() {
   const c = cueStyle(); st.textContent = `#video::cue{font-size:${c.size * 1.3 / 100}em;color:${c.color};background:${c.bg};text-shadow:${c.shadow}}`;
 }
 async function savePrefs(patch) { Object.assign(prefs, patch); applyPrefs(); try { await api('/prefs', 'PUT', prefs); toast('Saved'); } catch (e) { toast(e.message, { type: 'error' }); } }
-document.addEventListener('change', e => { if (e.target.id === 'admjump') location.hash = '/admin/' + e.target.value; });
 
 async function api(path, method = 'GET', body) {
   const r = await fetch('/api' + path, { method, headers: body ? { 'Content-Type': 'application/json' } : {}, body: body ? JSON.stringify(body) : undefined });
@@ -212,7 +213,7 @@ const editing = () => $$('#app input, #app textarea, #app select').some(e => e =
   (e.tagName === 'SELECT' ? [...e.options].some(o => o.selected !== o.defaultSelected) : e.type === 'checkbox' || e.type === 'radio' ? e.checked !== e.defaultChecked : e.value !== e.defaultValue));
 let lastRoute = null;
 async function route() {
-  const raw = location.hash.slice(1), id = ++navId, h = undo(raw) || '/', app = $('#app');
+  const raw = location.hash.slice(1), id = ++navId, h = (undo(raw) || '/').replace(/(.)\/+$/, '$1'), app = $('#app');
   // The same page drawn again (a refresh) keeps its scroll position and the remote's focus.
   const again = raw === lastRoute && !!me, y = scrollY, keep = again ? focusKey(document.activeElement) : null; lastRoute = raw;
   clearInterval(featTimer); document.body.classList.toggle('home', h === '/');
@@ -244,7 +245,14 @@ async function route() {
   } catch (e) { if (id === navId) app.innerHTML = empty('info', esc(e.message), '<p><button onclick="route()">Retry</button></p>'); hideSplash(); }
 }
 let afterRender = () => { };
-window.addEventListener('hashchange', () => { if (P.id && !P.casting) closePlayer(); closeLive(); if (!$('#modal').hidden) closeModal(); $$('.popup').forEach(p => p.remove()); if (me) route(); });   // Back closes the player and any dialog
+let hashBack = false;
+window.addEventListener('hashchange', () => {
+  if (hashBack) { hashBack = false; return; }
+  if (SaveBar.dirty) {
+    if (!confirm('You changed settings on this page without saving them. Leave and lose the changes?')) { hashBack = true; location.hash = lastRoute || ''; return; }
+    SaveBar.dirty = false; SaveBar.hide();
+  }
+  if (P.id && !P.casting) closePlayer(); closeLive(); if (!$('#modal').hidden) closeModal(); $$('.popup').forEach(p => p.remove()); if (me) route(); });   // Back closes the player and any dialog
 
 /* ---------- pages ---------- */
 async function pageHome() {
@@ -741,7 +749,7 @@ function playerRemote(e) {
 }
 document.addEventListener('keydown', e => {
   const typing = /INPUT|TEXTAREA|SELECT/.test(e.target.tagName) && e.target.type !== 'range';
-  if (e.key === '/' && !typing) { e.preventDefault(); $('#search').focus(); return; }
+  if (e.key === '/' && !typing) { e.preventDefault(); const f = $('#setfind'); (f && f.offsetParent ? f : $('#search')).focus(); return; }
   if (typing || e.ctrlKey || e.metaKey || e.altKey) return;
   if (!$('#player').hidden) {
     wake();
@@ -1018,69 +1026,246 @@ async function liveRecPick(k) {
 }
 
 /* ---------- admin ---------- */
-/* ---------- Settings front page: topics as tiles, with search ---------- */
-const GROUP_HUE = { 'My preferences': 170, Server: 255, Devices: 205, Advanced: 35 };
-const ADMIN_BLURB = { overview: 'How your server is doing right now: version, alerts, who is watching and what happened lately.' };
-function adminHub(groups) {
-  document.title = 'Settings · Aurora';
-  const chips = me.admin ? `<span class="hubchip"><i class="ok"></i>Server online · v${esc(status.version || '')}</span>
-    <span class="hubchip">${ic('key', 15)}Aurora Pass: ${status.pass ? 'active' : 'not added'}</span><span class="hubchip">${ic('folder', 15)}${libs.length} ${libs.length === 1 ? 'library' : 'libraries'}</span>` : '';
-  afterRender = () => {
-    const q = $('#hubq'); if (!q) return;
-    q.oninput = () => {
-      const t = q.value.trim().toLowerCase();
-      $$('.hubtile').forEach(a => a.hidden = !!t && !a.dataset.k.includes(t));
-      $$('.hubgroup').forEach(g => g.hidden = !$$('.hubtile', g).some(a => !a.hidden));
-      $('#hubnone').hidden = !!$$('.hubtile').some(a => !a.hidden);
-    };
-    q.onkeydown = e => { if (e.key === 'Enter') { const a = $$('.hubtile').find(x => !x.hidden); if (a) location.hash = a.getAttribute('href').slice(1); } };
-  };
-  return `<div class="hub"><div class="hubhead"><div class="hubtxt"><h1>Settings</h1><p>${me.admin ? 'Set up your server, your libraries and your devices.' : 'Your own preferences. They follow you to every device.'}</p><div class="hubchips">${chips}</div></div>
-    <label class="hubsearch">${ic('search', 20)}<input id="hubq" type="search" placeholder="Find a setting" autocomplete="off" spellcheck="false" aria-label="Find a setting"></label></div>
-    ${groups.map(([cap, list]) => `<section class="hubgroup"><h2 class="hubcap">${esc(cap)}</h2><div class="hubgrid">${list.map(([k, n, i, d]) => {
-      const desc = d || ADMIN_BLURB[k] || '';
-      return `<a class="hubtile" href="#/admin/${k}" style="--h:${GROUP_HUE[cap] || 170}" data-k="${esc((n + ' ' + desc).toLowerCase())}"><span class="hubic">${ic(i, 26)}</span><b>${esc(n)}</b><small>${esc(desc)}</small><span class="hubgo">${ic('right', 20)}</span></a>`;
-    }).join('')}</div></section>`).join('')}<div id="hubnone" hidden>${empty('search', 'No setting matches that.')}</div></div>`;
-}
-async function pageAdmin(tab, nid) {
-  if (tab === 'casting') tab = 'remote';
-  if (tab === 'settings') tab = 'general';
+/* ---------- Settings: a menu down the side, a search for every setting, and a bar for unsaved changes ---------- */
+const GROUP_HUE = { 'Your server': 255, Watching: 205, 'Looking after it': 150, 'Account & more': 35, 'My preferences': 170 };
+const ADMIN_BLURB = { overview: 'How your server is doing right now: what needs you, who is watching and what happened lately.' };
+// The settings pages, grouped. Each is [address, name, icon, what it is for].
+function adminGroups() {
   const mine = ['My preferences', [
     ['home', 'Home screen', 'home', 'Choose what your home screen shows. These choices are yours, and they follow you to every device.'],
     ['playback', 'Playback', 'play', 'Your language and next-episode choices. They follow you to every device.'],
     ['subtitles', 'Subtitles', 'cc', 'How subtitles look when you watch in a web browser.'],
     ['profile', 'Profile', 'person', 'Your account and password.']]];
-  const groups = !me.admin ? [mine] : [mine, ['Server', [
+  if (!me.admin) return [mine];
+  return [['Your server', [
     ['overview', 'Overview', 'dash', ''],
-    ['general', 'General', 'gear', 'The server\'s name, posters and how often Aurora looks for new files.'],
-    ['pass', 'Aurora Pass', 'key', 'Your key for live TV and recording, watching away from home and faster conversion.'],
-    ['users', 'Users', 'users', 'Who can sign in. Each person gets their own watch history and My List.'],
     ['libraries', 'Libraries', 'folder', 'The folders on this ' + PC + ' that Aurora shows as movies, TV shows and music.'],
+    ['users', 'People', 'users', 'Who can sign in. Each person gets their own watch history and My List.'],
     ['livetv', 'Live TV', 'livetv', 'Add your own channels: an M3U playlist, an Xtream account or an HDHomeRun tuner.'],
-    ['requestserver', 'Request server', 'inbox', 'Show Discover and Requests from Aurora Requests, a separate server, inside Aurora.'],
-    ['network', 'Network', 'net', 'The addresses and ports people use to reach this server.'],
-    ['transcoding', 'Transcoding', 'tune', 'How Aurora converts sound and video for devices that cannot play a file as it is.'],
-    ['database', 'Database', 'db', 'Where Aurora keeps its records, and how big they are.'],
+    ['requestserver', 'Aurora Requests', 'bookmark', 'Show Discover and Requests from Aurora Requests, a separate server, inside Aurora.']]],
+  ['Watching', [
+    ['remote', 'Phones & TVs', 'tv', 'How to watch on phones, tablets and TVs, at home and away.'],
+    ['devices', 'Signed-in devices', 'devices', 'Browsers, phones and TVs that are signed in right now.'],
+    ['dlna', 'Smart TVs (DLNA)', 'castic', 'Let smart TVs, consoles and VLC find Aurora without the app.'],
+    ['transcoding', 'Video conversion', 'tune', 'When a phone or TV cannot play a file as it is, Aurora converts it while you watch.'],
+    ['network', 'Ports & security', 'net', 'The addresses and ports people use to reach this server, and its secure connection.']]],
+  ['Looking after it', [
     ['tasks', 'Automations', 'clock', 'Jobs Aurora does by itself in the background. Choose how often, or at what time of day, each one runs, or start one now.'],
-    ['logs', 'Server log', 'logs', 'A running record of what the server is doing. Useful when something goes wrong.'],
     ['backup', 'Backups', 'backup', 'Save a copy of your users, watch history and settings, and bring it back later.'],
     ['updates', 'Updates', 'update', 'Keep Aurora up to date.'],
-    ['activity', 'History', 'info', 'Sign-ins, playback and other things that happened on this server.']]],
-  ['Devices', [
-    ['devices', 'Devices', 'devices', 'Browsers, phones and TVs that are signed in right now.'],
-    ['remote', 'Phones & TVs', 'tv', 'How to watch on phones, tablets and TVs, at home and away.'],
-    ['dlna', 'DLNA', 'castic', 'Let smart TVs, consoles and VLC find Aurora without the app.']]],
-  ['Advanced', [
+    ['activity', 'History', 'info', 'What happened on this server. Things that happen many times are grouped.'],
+    ['logs', 'Server log', 'logs', 'A running record of what the server is doing. Useful when something goes wrong.']]],
+  ['Account & more', [
+    ['pass', 'Aurora Pass', 'key', 'Your key for live TV and recording, watching away from home and faster conversion.'],
+    ['general', 'Name & posters', 'gear', 'The server\'s name, and the posters and descriptions for your movies and shows.'],
     ['apikeys', 'Access keys', 'key', 'Let scripts and other programs talk to Aurora.'],
-    ['metadata', 'Fix titles & artwork', 'edit', 'Check and correct titles, posters and descriptions in one place.']]]];
+    ['metadata', 'Fix titles & artwork', 'edit', 'Check and correct titles, posters and descriptions in one place.'],
+    ['database', 'Database', 'db', 'Where Aurora keeps its records, and how big they are.']]], mine];
+}
+// Find a setting: [title, what it does, page, field to point at, admins only]
+const SETTING_INDEX = [
+  ['Server name', 'The name shown at the top of the Overview', 'general', '#sn', 1],
+  ['Posters and descriptions', 'Artwork and descriptions from The Movie Database (TMDb), with your own key', 'general', '#tm', 1],
+  ['Add a library', 'A folder of movies, shows or music', 'libraries', '#ln', 1],
+  ['Library folders', 'Add or remove folders, or look for new files', 'libraries', '', 1],
+  ['How often Aurora looks for new files', 'Scan all libraries every hour, or at a time of day', 'tasks', '', 1],
+  ['Add a person', 'Accounts for the people who watch', 'users', '', 1],
+  ['Reset someone\'s password', 'Give a person a new password', 'users', '', 1],
+  ['Change your password', 'Your own sign-in', 'profile', '', 0],
+  ['Home screen rows', 'Which rows your home screen shows', 'home', '', 0],
+  ['Sound language', 'Which language plays first', 'playback', '#pa', 0],
+  ['Subtitle language', 'Which language Aurora turns on by itself', 'playback', '#pl', 0],
+  ['Play the next episode automatically', 'For TV shows', 'playback', '#pn', 0],
+  ['How subtitles look', 'Size, colour and background in a web browser', 'subtitles', '', 0],
+  ['Graphics card for converting video', 'Faster and quieter conversion with NVIDIA, Intel or AMD graphics', 'transcoding', '', 1],
+  ['ffmpeg', 'The converter Aurora uses for sound and video', 'transcoding', '#ff', 1],
+  ['Temporary files', 'Clear converted video', 'transcoding', '', 1],
+  ['Watch away from home', 'Reach Aurora from the internet (remote access)', 'remote', '#ra', 1],
+  ['Android app', 'The app for phones, tablets and Android TV', 'remote', '', 1],
+  ['Chromecast', 'Cast from Chrome or Edge to a TV', 'remote', '', 1],
+  ['DLNA', 'Let smart TVs, consoles and VLC find Aurora', 'dlna', '', 1],
+  ['Ports and secure connection (https)', 'The secure port and your own certificate', 'network', '#hp', 1],
+  ['Signed-in devices', 'See and sign out phones, TVs and browsers', 'devices', '', 1],
+  ['Live TV sources', 'M3U playlist, Xtream account or HDHomeRun tuner', 'livetv', '', 1],
+  ['TV guide', 'Programme listings (XMLTV) for your channels', 'livetv', '', 1],
+  ['Recordings folder', 'Where recordings go, and starting early or ending late', 'livetv', '#dvf', 1],
+  ['Aurora Pass key', 'Live TV, recording, away from home and faster conversion', 'pass', '', 1],
+  ['Aurora Requests', 'Show Discover and Requests inside Aurora', 'requestserver', '', 1],
+  ['Back up now', 'Save users, watch history and settings', 'backup', '', 1],
+  ['Restore a backup', 'Bring back an earlier copy', 'backup', '', 1],
+  ['Automatic updates', 'Install new versions by itself', 'updates', '', 1],
+  ['Automations', 'Scans, backups and clean-ups, and when they run', 'tasks', '', 1],
+  ['History', 'Sign-ins, playback and problems', 'activity', '', 1],
+  ['Failed sign-ins', 'Wrong passwords, and where they came from', 'activity/alert', '', 1],
+  ['Server log', 'What the server is doing, for troubleshooting', 'logs', '', 1],
+  ['Access keys (API)', 'Let scripts and other programs talk to Aurora', 'apikeys', '', 1],
+  ['Fix titles and artwork', 'Correct a wrong match, poster or description', 'metadata', '', 1],
+  ['Database size', 'Tidy up the database', 'database', '', 1],
+  ['Restart the server', 'From the Overview', 'overview', '#dashrestart', 1],
+];
+const HELP_INDEX = [
+  ['Why are posters missing?', 'Check the artwork key, then run “Refresh posters” under Automations', 'general', 1],
+  ['Why does a film play without sound?', 'Aurora needs ffmpeg to convert Dolby and DTS sound', 'transcoding', 1],
+  ['How do I watch on my TV?', 'The Android TV app, Chromecast, or DLNA for other smart TVs', 'remote', 1],
+  ['Why are subtitles missing?', 'Name the subtitle file like the film: Film (2020).en.srt', 'libraries', 1],
+  ['How do I watch away from home?', 'Turn on “Let me reach Aurora from the internet”', 'remote', 1],
+];
+let setFocusNext = ''; // a field to point at once the next settings page is drawn
+function setNav(groups, tab) {
+  const cur = groups.flatMap(g => g[1]).find(t => t[0] === tab);
+  return `<button class="setnavbtn" type="button" aria-expanded="false">${ic('menu', 20)}<span>${esc(cur ? cur[1] : 'Settings')}</span>${ic('down', 18)}</button>
+    <div class="setnav" role="navigation" aria-label="Settings">
+      <div class="setfind">${ic('search', 18)}<input id="setfind" type="search" placeholder="Find a setting" autocomplete="off" spellcheck="false" aria-label="Find a setting"><kbd>/</kbd><div class="setres" id="setres" hidden></div></div>
+      ${groups.map(([cap, list]) => `<h4>${esc(cap)}</h4>` + list.map(([k, n, i]) => `<a href="#/admin/${k}" class="${k === tab ? 'on' : ''}" ${k === tab ? 'aria-current="page"' : ''}>${ic(i, 18)}<span>${esc(n)}</span><i class="nb" data-nb="${k}"></i></a>`).join('')).join('')}
+    </div>`;
+}
+// The menu's little badges: an update to install, a job that failed, a live TV source with a problem.
+let navCache = { at: 0, v: null }, updCache = { at: 0, r: null };
+async function updateInfo(fresh) {
+  if (fresh || !updCache.r || Date.now() - updCache.at > 10 * 60000) updCache = { at: Date.now(), r: await api('/update/check').catch(() => null) };
+  return updCache.r;
+}
+async function navBadges() {
+  if (!me.admin || !$('.setnav')) return;
+  if (!navCache.v || Date.now() - navCache.at > 60000) {
+    const [u, tasks, srcs] = await Promise.all([updateInfo(), api('/tasks').catch(() => []), api('/live/sources').catch(() => [])]);
+    navCache = { at: Date.now(), v: { updates: u && u.available ? 1 : 0, tasks: tasks.filter(t => t.lastAt && !t.ok && !t.running).length, livetv: (srcs || []).filter(x => x.lastError).length } };
+  }
+  const v = navCache.v, set = (k, text, cls, title) => { const el = $(`.setnav [data-nb="${k}"]`); if (el) { el.textContent = text; el.className = 'nb ' + cls; el.title = title || ''; } };
+  if (v.updates) set('updates', '1', 'warn', 'A new version is ready');
+  if (v.tasks) set('tasks', String(v.tasks), 'bad', v.tasks === 1 ? 'A job did not work' : v.tasks + ' jobs did not work');
+  if (v.livetv) set('livetv', '', 'dot', 'A source could not refresh');
+}
+function wireSetNav() {
+  const nav = $('.setnav'); if (!nav) return;
+  const btn = $('.setnavbtn');
+  btn.onclick = () => { const open = nav.classList.toggle('open'); btn.setAttribute('aria-expanded', open); if (open) $('a.on', nav)?.focus({ preventScroll: true }); };
+  const q = $('#setfind'), box = $('#setres');
+  let sel = 0, hits = [];
+  const mark = (t, w) => { const i = t.toLowerCase().indexOf(w); return i < 0 ? esc(t) : esc(t.slice(0, i)) + '<mark>' + esc(t.slice(i, i + w.length)) + '</mark>' + esc(t.slice(i + w.length)); };
+  const pages = Object.fromEntries(adminGroups().flatMap(([cap, list]) => list.map(([k, n, i]) => [k, { n, i, cap }])));
+  const where = tab => { const p = pages[tab.split('/')[0]]; return p ? (p.cap === 'My preferences' ? 'My preferences › ' : '') + p.n : ''; };
+  const go = h => { if (!h) return; setFocusNext = h.field || ''; q.value = ''; box.hidden = true; nav.classList.remove('open'); location.hash = '/admin/' + h.tab; };
+  const draw = () => {
+    const t = q.value.trim().toLowerCase(), words = t.split(/\s+/).filter(Boolean);
+    if (!words.length) { box.hidden = true; return; }
+    const ok = (title, hint, tab) => words.every(w => (title + ' ' + hint + ' ' + where(tab)).toLowerCase().includes(w));
+    const pageHits = Object.entries(pages).filter(([k, p]) => ok(p.n, '', k)).map(([k, p]) => ({ title: p.n, hint: 'Settings page', tab: k, icon: p.i, kind: 'Pages' }));
+    const setHits = SETTING_INDEX.filter(([t, h, tab, , adm]) => (me.admin || !adm) && pages[tab.split('/')[0]] && ok(t, h, tab)).map(([title, hint, tab, field]) => ({ title, hint, tab, field, icon: pages[tab.split('/')[0]].i, kind: 'Settings' }));
+    const helpHits = HELP_INDEX.filter(([t, h, tab, adm]) => (me.admin || !adm) && ok(t, h, tab)).map(([title, hint, tab]) => ({ title, hint, tab, icon: 'info', kind: 'Help' }));
+    hits = [...setHits.slice(0, 7), ...pageHits.filter(p => !setHits.some(s => s.tab === p.tab)).slice(0, 3), ...helpHits.slice(0, 3)];
+    sel = Math.min(sel, Math.max(0, hits.length - 1));
+    let last = '';
+    box.innerHTML = hits.length ? hits.map((h, i) => { const head = h.kind !== last ? `<div class="sh">${h.kind}</div>` : ''; last = h.kind; return head + `<a class="sr${i === sel ? ' sel' : ''}" data-i="${i}" href="#/admin/${esc(h.tab)}" tabindex="-1"><span class="si">${ic(h.icon, 17)}</span><span class="st"><b>${mark(h.title, words[0])}</b><small>${esc(h.hint)}</small></span><em>${esc(h.kind === 'Help' ? 'Answer' : where(h.tab))}</em></a>`; }).join('')
+      : `<div class="snone">No setting matches “${esc(q.value.trim())}”.</div>`;
+    box.hidden = false;
+    $$('.sr', box).forEach(a => a.onmousedown = e => { e.preventDefault(); go(hits[+a.dataset.i]); });
+  };
+  q.oninput = () => { sel = 0; draw(); };
+  q.onfocus = () => { $('.setfind').classList.add('on'); if (q.value.trim()) draw(); };
+  q.onblur = () => { $('.setfind')?.classList.remove('on'); setTimeout(() => { if (document.activeElement !== q) box.hidden = true; }, 150); };
+  q.onkeydown = e => {
+    if (box.hidden || !hits.length) { if (e.key === 'Escape') { q.value = ''; q.blur(); } return; }
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); e.stopPropagation(); sel = (sel + (e.key === 'ArrowDown' ? 1 : hits.length - 1)) % hits.length; draw(); }
+    else if (e.key === 'Enter') { e.preventDefault(); go(hits[sel]); }
+    else if (e.key === 'Escape') { e.stopPropagation(); box.hidden = true; }
+  };
+  if (setFocusNext) { // arrived from Find a setting: point at the field
+    const el = $(setFocusNext); setFocusNext = '';
+    if (el) { el.scrollIntoView({ block: 'center' }); el.classList.add('pulse'); setTimeout(() => el.classList.remove('pulse'), 2200); if (el.matches('input,select,textarea')) el.focus({ preventScroll: true }); }
+  }
+  navBadges().catch(() => { });
+}
+// Unsaved changes: the pages' own Save buttons give way to one bar that appears as soon as something
+// changes, with Undo, and a warning before leaving the page.
+const fieldVal = f => f.type === 'checkbox' || f.type === 'radio' ? String(f.checked) : f.value;
+const SaveBar = {
+  dirty: false, scopes: [],
+  attach() {
+    this.scopes = []; this.dirty = false; this.hide();
+    const btns = [...$$('.admbody .savebar > button'), ...$$('#dvsave')];
+    for (const b of btns) {
+      const scope = b.id === 'dvsave' ? b.closest('.panel') : b.closest('.admbody'); if (!scope) continue;
+      b.classList.add('barhid');
+      const fields = () => $$('input, select, textarea', scope).filter(f => !f.dataset.nobar && f.type !== 'file' && f.type !== 'search' && !f.closest('.setnav'));
+      const s = { b, fields, snap: new Map() }; s.snap = new Map(fields().map(f => [f, fieldVal(f)]));
+      this.scopes.push(s);
+      ['input', 'change'].forEach(ev => scope.addEventListener(ev, () => this.check()));
+    }
+  },
+  changed(s) { return s.fields().filter(f => s.snap.has(f) && fieldVal(f) !== s.snap.get(f)); },
+  check() {
+    const names = new Set();
+    for (const s of this.scopes) for (const f of this.changed(s)) names.add(f.type === 'radio' ? 'r:' + f.name : f);
+    this.dirty = names.size > 0;
+    this.dirty ? this.show(`You changed ${names.size} ${names.size === 1 ? 'setting' : 'settings'}`) : this.hide();
+  },
+  show(msg, err) {
+    let bar = $('.unsaved');
+    if (!bar) {
+      bar = document.createElement('div'); bar.className = 'unsaved'; bar.setAttribute('role', 'status');
+      bar.innerHTML = '<i class="dot"></i><span class="um"></span><button class="ghost sm" data-u="undo">Undo</button><button class="sm" data-u="save">Save changes</button>';
+      $('#app').appendChild(bar);
+      $('[data-u=undo]', bar).onclick = () => this.undo();
+      $('[data-u=save]', bar).onclick = () => this.save();
+    }
+    bar.classList.toggle('err', !!err); $('.um', bar).textContent = msg;
+  },
+  hide() { $('.unsaved')?.remove(); },
+  save() { const b = $('.unsaved [data-u=save]'); if (b) b.disabled = true; for (const s of this.scopes) if (this.changed(s).length) s.b.click(); },
+  saved() { for (const s of this.scopes) s.snap = new Map(s.fields().map(f => [f, fieldVal(f)])); this.check(); if (!this.dirty) toast('Saved'); },
+  failed(msg) { this.show('Not saved: ' + msg, true); const b = $('.unsaved [data-u=save]'); if (b) b.disabled = false; },
+  undo() { this.dirty = false; this.hide(); route(); },
+};
+addEventListener('beforeunload', e => { if (SaveBar.dirty) { e.preventDefault(); e.returnValue = ''; } });
+// History, grouped: the same thing happening again and again shows once, with how many times.
+const EV_ICON = { signin: 'person', signin_failed: 'lock', play: 'play', stop: 'pause', finish: 'check', library: 'folder', update: 'update', server: 'gear', issue: 'info', request: 'bookmark', setup: 'gear', key: 'key', user: 'users' };
+const dayOf = t => { const d = new Date(t * 1000), n = new Date(), k = x => new Date(n.getFullYear(), n.getMonth(), n.getDate() - x).toDateString(); return d.toDateString() === k(0) ? 'Today' : d.toDateString() === k(1) ? 'Yesterday' : d.toLocaleDateString([], { weekday: 'long', month: 'long', day: 'numeric' }); };
+const hm = t => new Date(t * 1000).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+function groupEvents(list) { // newest first in, newest first out; the same thing on the same day is one group
+  const out = [], seen = new Map();
+  for (const e of list) {
+    const key = e.kind === 'signin' ? 'signin|' + e.user : e.kind + '|' + e.user + '|' + e.text, k = dayOf(e.at) + '#' + key, g = seen.get(k);
+    if (g) g.items.push(e);
+    else { const n = { key, items: [e] }; seen.set(k, n); out.push(n); }
+  }
+  return out;
+}
+function groupTitle(g) {
+  const e = g.items[0], n = g.items.length;
+  if (n === 1) return e.text;
+  if (e.kind === 'signin') return `${e.user || 'Someone'} signed in ${n} times`;
+  if (e.kind === 'signin_failed') return `${n} failed sign-ins for ${e.text.replace(/^Failed sign-in attempt for /, '')}`;
+  const rep = e.text.match(/^(.+) reported a problem with (.+)$/); if (rep) return `${rep[1]} reported ${n} problems with ${rep[2]}`;
+  return `${e.text} · ${n} times`;
+}
+function eventRows(groups, opts = {}) {
+  return groups.map((g, gi) => {
+    const e = g.items[0], n = g.items.length, first = g.items[n - 1];
+    const when = n > 1 && dayOf(first.at) === dayOf(e.at) && hm(first.at) !== hm(e.at) ? `${hm(first.at)} – ${hm(e.at)}` : opts.dated ? new Date(e.at * 1000).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : hm(e.at);
+    const more = n > 1 && opts.expand ? ` <button class="linkb" data-more="${gi}">Show all ${n}</button>` : '';
+    const sub = n > 1 && opts.expand ? `<div class="evmore" id="evm${gi}" hidden>${g.items.map(x => `<div><span>${hm(x.at)}</span>${esc(x.text)}${x.detail ? ' · ' + esc(x.detail) : ''}</div>`).join('')}</div>` : '';
+    return `<div class="fx ${e.level === 'alert' ? 'bad' : 'info'}"><span class="fi">${ic(EV_ICON[e.kind] || 'info', 18)}</span><div class="fg"><b>${esc(groupTitle(g))}</b><span>${esc(e.detail || '')}${more}</span>${sub}</div><span class="fw">${when}</span></div>`;
+  }).join('');
+}
+function wireEventRows() { $$('[data-more]').forEach(b => b.onclick = () => { const m = $('#evm' + b.dataset.more); m.hidden = !m.hidden; b.textContent = m.hidden ? b.textContent.replace('Hide', 'Show all') : b.textContent.replace('Show all', 'Hide'); }); }
+const encTested = {}; // graphics card tests, once per visit
+async function pageAdmin(tab, nid) {
+  const html = await adminPage(tab, nid);
+  const inner = afterRender;
+  afterRender = () => { inner(); wireSetNav(); SaveBar.attach(); };
+  return html;
+}
+async function adminPage(tab, nid) {
+  if (tab === 'casting') tab = 'remote';
+  if (tab === 'settings') tab = 'general';
+  const groups = adminGroups();
   const tabs = groups.flatMap(g => g[1]);
-  if (!tab || !tabs.some(t => t[0] === tab)) return adminHub(groups);
+  if (!tab || !tabs.some(t => t[0] === tab)) { location.replace('#/admin/' + (me.admin ? 'overview' : 'home')); return null; }
   const cur = tabs.find(t => t[0] === tab);
   document.title = cur[1] + ' · Settings · Aurora';
   const grp = groups.find(g => g[1].includes(cur));
-  const head = `<div class="admp"><div class="admtop"><a class="admback" href="#/admin">${ic('left', 18)}<span>Settings</span></a><span class="admcrumb">${esc(grp[0])}</span></div>
-    <div class="admpills" role="tablist">${grp[1].map(([k, n, i]) => `<a href="#/admin/${k}" class="${k === tab ? 'on' : ''}" ${k === tab ? 'aria-current="page"' : ''}>${ic(i, 16)}<span>${n}</span></a>`).join('')}</div>
-    <div class="admbody"><div class="admhead"><span class="hubic" style="--h:${GROUP_HUE[grp[0]] || 170}">${ic(cur[2], 26)}</span><div><h1>${cur[1]}</h1><p class="mut">${cur[3] || ADMIN_BLURB[cur[0]] || ''}</p></div></div>`, foot = '</div></div>';
+  const head = `<div class="setwrap">${setNav(groups, tab)}<div class="admbody"><div class="admhead"><span class="hubic" style="--h:${GROUP_HUE[grp[0]] || 170}">${ic(cur[2], 26)}</span><div><h1>${cur[1]}</h1><p class="mut">${cur[3] || ADMIN_BLURB[cur[0]] || ''}</p></div></div>`, foot = '</div></div>';
   const ago = t => { if (!t) return 'never'; const d = Date.now() / 1000 - t; return d < 90 ? 'just now' : d < 5400 ? Math.round(d / 60) + ' minutes ago' : d < 86400 * 2 ? Math.round(d / 3600) + ' hours ago' : Math.round(d / 86400) + ' days ago'; };
   const bytes = b => b >= 2 ** 30 ? (b / 2 ** 30).toFixed(1) + ' GB' : b >= 2 ** 20 ? (b / 2 ** 20).toFixed(1) + ' MB' : Math.max(b ? 1 : 0, Math.round(b / 1024)) + ' KB';
   const ini = n => n.trim().split(/\s+/).map(w => w[0]).join('').slice(0, 2).toUpperCase();
@@ -1124,78 +1309,132 @@ async function pageAdmin(tab, nid) {
   }
 
   if (tab === 'overview') {
-    const [d, ls, s] = await Promise.all([api('/dashboard'), api('/libraries'), api('/settings')]); libs = ls;
+    const [d, ls, s, ulist, tasks, srcs, bk, devs] = await Promise.all([api('/dashboard'), api('/libraries'), api('/settings'), api('/users').catch(() => []),
+      api('/tasks').catch(() => []), api('/live/sources').catch(() => []), api('/backups').catch(() => ({ backups: [] })), api('/devices').catch(() => [])]);
+    libs = ls;
+    const hidden = store.get('fixhide', {}), hide = k => { hidden[k] = Date.now(); for (const [x, t] of Object.entries(hidden)) if (Date.now() - t > 60 * 86400e3) delete hidden[x]; store.set('fixhide', hidden); };
+    // What needs the owner: each one in plain words, with a button that sorts it out.
+    const items = [];
+    const add = (key, tone, icon, title, text, acts, keep) => { if (!hidden[key]) items.push({ key, tone, icon, title, text, acts, keep }); };
     const dl = (s.ffmpegState || '').startsWith('downloading');
-    const notices = [];
-    if (!s.ffmpegFound) notices.push([dl ? 'warn' : 'bad', dl ? 'The sound and video converter is downloading. Until it finishes, some films play without sound.' : 'The sound and video converter is missing, so some films play without sound. Aurora retries the download by itself.', 'transcoding', 'Transcoding']);
-    if (!ls.length) notices.push(['warn', 'No libraries yet. Add a folder of movies, shows or music to get started.', 'libraries', 'Add a library']);
-    if (!(s.tmdbKey || s.tmdbBuiltin)) notices.push(['warn', 'Posters and descriptions are off, because no artwork key is set.', 'general', 'General']);
-    if (d.remote.enabled && d.remote.state === 'error') notices.push(['bad', 'Watching away from home is not working: ' + esc(d.remote.message || ''), 'remote', 'Fix']);
-    const when = t => new Date(t * 1000).toLocaleString([], { month: 'numeric', day: 'numeric', year: '2-digit', hour: 'numeric', minute: '2-digit' });
-    const evIcon = { signin: 'users', signin_failed: 'lock', play: 'play', stop: 'pause', library: 'folder', update: 'update', server: 'gear' };
-    const evRow = e => `<div class="ev ${e.level}"><i>${ic(evIcon[e.kind] || 'info', 20)}</i><div class="g"><b>${esc(e.text)}</b><span>${when(e.at)}${e.detail ? ' · ' + esc(e.detail) : ''}</span></div></div>`;
+    if (!s.ffmpegFound) add('ffmpeg', dl ? 'warn' : 'bad', 'tune', dl ? 'The sound and video converter is downloading' : 'The sound and video converter is missing', dl ? 'Until it finishes, some films play without sound.' : 'Some films play without sound until it is installed. Aurora retries the download by itself.', [['See details', '#/admin/transcoding']], true);
+    if (d.remote.enabled && d.remote.state === 'error') add('remote:' + d.remote.message, 'bad', 'net', 'Watching away from home is not working', d.remote.message || '', [['Try again', 'remote-retry', 1], ['See details', '#/admin/remote']]);
+    for (const x of srcs || []) if (x.lastError) add(`src:${x.id}:${x.lastAt}`, 'bad', 'livetv', `Live TV could not refresh “${x.name}”`, x.lastError.charAt(0).toUpperCase() + x.lastError.slice(1) + (x.channels ? '. Its channels still play, but the guide may be out of date.' : '.'), [['Try again', 'src:' + x.id, 1], ['Check the source', '#/admin/livetv']]);
+    for (const t of tasks) if (t.lastAt && !t.ok && !t.running && !(t.id === 'livetv' && (srcs || []).some(x => x.lastError))) add(`task:${t.id}:${t.lastAt}`, 'bad', 'clock', `“${t.name}” did not work`, (t.result || '') + ' · ' + ago(t.lastAt), [['Try again', 'task:' + t.id, 1], ['Details', '#/admin/tasks']]);
+    // Alerts from the last two weeks, the same kind grouped, the ones above left out.
+    const groups = groupEvents(d.alerts.filter(e => !(e.kind === 'server' && /^The task /.test(e.text))));
+    for (const g of groups) {
+      const e = g.items[0], top = Math.max(...g.items.map(x => x.id)), key = 'ev:' + g.key + ':' + top;
+      const act = e.kind === 'signin_failed' ? [['See them', '#/admin/activity/alert']] : e.kind === 'issue' ? [[reqOn() ? 'Look at it' : 'See history', reqOn() ? '#/issues' : '#/admin/activity/alert', 1]]
+        : e.kind === 'library' ? [['Look again', 'scan', 1], ['Libraries', '#/admin/libraries']] : e.kind === 'request' ? [['Open requests', '#/requests', 1]]
+          : /Aurora Pass/.test(e.text) ? [['Check your key', '#/admin/pass', 1]] : /^Recording/.test(e.text) ? [['Recordings', '#/live/recordings', 1]] : [['See history', '#/admin/activity/alert']];
+      add(key, e.kind === 'issue' ? 'warn' : 'bad', EV_ICON[e.kind] || 'info', groupTitle(g), (e.detail ? e.detail + ' · ' : '') + ago(e.at), act);
+    }
+    const draw = () => items.map((x, i) => x.gone ? '' : `<div class="fx ${x.tone}" data-fx="${i}"><span class="fi">${ic(x.icon, 20)}</span><div class="fg"><b>${esc(x.title)}</b><span>${esc(x.text)}</span></div>
+      <div class="fa">${x.acts.map(([l, a, pri]) => a.startsWith('#') ? `<a href="${esc(a)}"><button class="${pri ? '' : 'ghost '}sm">${esc(l)}</button></a>` : `<button class="${pri ? '' : 'ghost '}sm" data-do="${esc(a)}">${esc(l)}</button>`).join('')}${x.keep ? '' : `<button class="fxx" data-hide="${i}" title="Hide this" aria-label="Hide this">${ic('close', 18)}</button>`}</div></div>`).join('');
+    // Getting set up: what a new server still needs, each with the way to do it.
+    const phones = devs.some(x => !/PC|Mac|Chromebook|^$/.test(x.device || ''));
+    const backupTask = tasks.find(t => t.id === 'backup');
+    const steps = [
+      [ls.length > 0, 'Add your movies and shows', '#/admin/libraries', 'Add a library'],
+      [ulist.length > 1 || hidden['step:people'], 'Add the people who watch', '#/admin/users', 'Add people', 'people'],
+      [!!(s.tmdbKey || s.tmdbBuiltin), 'Posters and descriptions', '#/admin/general', 'Turn on'],
+      [!backupTask || (backupTask.schedule && backupTask.schedule.mode !== 'off'), 'Daily backups', '#/admin/tasks', 'Turn on'],
+      [phones || hidden['step:phones'], 'Phones and TVs', '#/admin/remote', 'Show me', 'phones'],
+      [(d.remote.enabled && d.remote.state === 'ok') || hidden['step:away'], 'Watch away from home', '#/admin/remote', 'Set up', 'away'],
+    ];
+    const done = steps.filter(x => x[0]).length, showSetup = done < steps.length && !hidden.setup;
+    // At a glance
+    const kinds = {}; ls.forEach(l => kinds[l.kind] = (kinds[l.kind] || 0) + (l.items || 0));
+    const what = [['movie', 'movie', 'movies'], ['show', 'episode', 'episodes'], ['music', 'song', 'songs']].filter(([k]) => kinds[k]).map(([k, a, b]) => `${kinds[k].toLocaleString()} ${kinds[k] === 1 ? a : b}`).join(' · ');
+    const newest = (bk.backups || []).reduce((a, b) => !a || b.at > a.at ? b : a, null);
+    const names = ulist.map(u => u.name), people = names.slice(0, 3).join(', ') + (names.length > 3 ? ` and ${names.length - 3} more` : '');
+    const watchers = [...new Set(d.nowPlaying.map(n => n.user))];
+    const glance = (to, big, label, sub) => `<a class="gl" href="#/admin/${to}"><span class="ga">${ic('chev', 18)}</span><b>${big}</b><span>${label}</span><em>${sub}</em></a>`;
     const how = h => `<span class="how ${/^Convert/.test(h) ? 'conv' : ''}">→ ${esc(h)}</span>`;
-    const live = x => `
-      <div class="sec"><h2><a href="#/admin/activity/alert">Recent alerts ${ic('chev', 18)}</a></h2>
-      ${x.alerts.length ? `<div class="panel flush">${x.alerts.map(evRow).join('')}</div>` : '<div class="panel quiet">All clear. Failed sign-ins and problems will show up here.</div>'}</div>
-      <div class="sec"><h2>Watching now${x.nowPlaying.length ? ` <span class="count">${x.nowPlaying.length}</span>` : ''}</h2>
-      ${x.nowPlaying.length ? `<div class="nplist">${x.nowPlaying.map(n => `<div class="np">
+    const live = x => (x.nowPlaying.length ? `<div class="sech"><h2>Watching now <span class="count">${x.nowPlaying.length}</span></h2></div><div class="nplist">${x.nowPlaying.map(n => `<div class="np">
         <div class="nptop"><img src="${esc(n.poster || `/api/media/${n.mediaId}/thumb`)}" alt="" onerror="this.style.visibility='hidden'"><div class="g"><b>${esc(n.title)}</b>${n.sub ? `<span>${esc(n.sub)}</span>` : ''}<span>${clock(n.position)} / ${clock(n.duration)}${n.paused ? ' · Paused' : ''}</span></div></div>
         <div class="npbar"><i style="width:${n.duration ? Math.min(100, n.position / n.duration * 100) : 0}%"></i></div>
         <div class="npdev">${ic('tv', 26)}<div><b>${esc(n.app)}</b><span>${esc(n.device)}</span><span>${esc(n.ip)}</span></div></div>
         ${[['Stream', n.stream, n.streamHow], ['Video', n.video, n.videoHow], ['Audio', n.audio, n.audioHow]].filter(r => r[1] || r[2]).map(r => `<div class="nprow"><label>${r[0]}</label><div><span>${esc(r[1] || '')}</span>${r[2] ? how(r[2]) : ''}</div></div>`).join('')}
-        <div class="npuser">${esc(n.user)}</div></div>`).join('')}</div>` : '<div class="panel quiet">Nobody is watching right now.</div>'}</div>
-      <div class="sec"><h2><a href="#/admin/activity">Recent events ${ic('chev', 18)}</a></h2>
-      ${x.activity.length ? `<div class="panel flush">${x.activity.map(evRow).join('')}</div>` : '<div class="panel quiet">Nothing has happened yet.</div>'}</div>`;
+        <div class="npuser">${esc(n.user)}</div></div>`).join('')}</div>` : '')
+      + `<div class="sech"><h2>Lately</h2><a href="#/admin/activity">All history ${ic('chev', 16)}</a></div>`
+      + (x.activity.length ? `<div class="fxlist feed">${eventRows(groupEvents(x.activity).slice(0, 6), { dated: true })}</div>` : '<div class="panel quiet">Nothing has happened yet.</div>');
+    const copyAddr = t => `<button class="crchip" data-copy="${esc(t)}" title="Copy this address">${esc(t.replace(/^https?:\/\//, ''))}${ic('copy', 14)}</button>`;
+    const ra = d.remote, n0 = items.length;
+    const heroLine = n => n ? `${n} ${n === 1 ? 'thing needs' : 'things need'} you` : 'Everything is running smoothly';
+    const recount = () => {
+      const n = items.filter(x => !x.gone).length, tone = n ? items.some(x => !x.gone && x.tone === 'bad') ? 'bad' : 'warn' : 'ok';
+      $('#herot').textContent = heroLine(n); $('#hero').className = 'ovhero ' + tone; $('#heroic').innerHTML = ic(n ? 'warn' : 'check', 30);
+      $('#herop').textContent = n ? 'Everything else is running normally. Each one has a button that sorts it out.' : 'Nothing needs you right now.';
+    };
+    const wire = () => {
+      $$('[data-hide]').forEach(b => b.onclick = () => { const x = items[+b.dataset.hide]; hide(x.key); x.gone = true; b.closest('.fx').remove(); recount(); });
+      $$('[data-do]').forEach(b => b.onclick = async () => {
+        const a = b.dataset.do; b.disabled = true;
+        try {
+          if (a === 'install') { if (!confirm('Install the update now? Aurora restarts, and anyone watching is paused for a moment.')) { b.disabled = false; return; } toast('Downloading and checking the update…', { ms: 9000 }); await api('/update/apply', 'POST'); updCache.r = null; toast('Updated. Restarting…'); setTimeout(() => location.reload(), 6000); return; }
+          if (a === 'scan') { await Promise.all(ls.map(l => api(`/libraries/${l.id}/scan`, 'POST'))); toast('Looking for new files…'); }
+          else if (a === 'remote-retry') { await api('/remote', 'POST', { enabled: true }); toast('Trying again…'); }
+          else if (a.startsWith('src:')) { await api(`/live/sources/${a.slice(4)}/refresh`, 'POST'); toast('Refreshing the source…'); }
+          else if (a.startsWith('task:')) { await api(`/tasks/${a.slice(5)}/run`, 'POST'); toast('Started. It shows here again if it does not work.'); }
+          navCache.v = null;
+          const it = b.closest('.fx'); if (it && it.dataset.fx) { items[+it.dataset.fx].gone = true; it.remove(); recount(); }
+        } catch (e) { toast(e.message, { type: 'error' }); b.disabled = false; }
+      });
+    };
     afterRender = () => {
       const t = setInterval(async () => {
         if (nid !== navId || !$('#dashlive')) return clearInterval(t);
         if (document.hidden) return;
         try { $('#dashlive').innerHTML = live(await api('/dashboard')); } catch { }
       }, 5000);
-      api('/update/check').then(r => { const el = $('#dashup'); if (!el) return; el.innerHTML = r.available ? `<span class="tick warn">!</span> Version ${esc(r.tag)} is available. <a href="#/admin/updates"><u>Update</u></a>` : '<span class="tick">✓</span> Aurora Server is up to date'; }).catch(() => { const el = $('#dashup'); if (el) el.innerHTML = '<span class="mut">Could not check for updates right now.</span>'; });
-      const rb = $('#dashrestart'); if (rb) rb.onclick = async () => { if (!confirm('Restart the Aurora server now? Anything playing stops for a few seconds.')) return; try { await api('/restart', 'POST'); toast('Restarting…'); setTimeout(() => location.reload(), 6000); } catch (e) { toast(e.message, { type: 'error' }); } };
-    };
-    const ra = d.remote, ulist = await api('/users').catch(() => []);
-    const hr = new Date().getHours(), greet = hr < 5 ? 'Still up' : hr < 12 ? 'Good morning' : hr < 18 ? 'Good afternoon' : 'Good evening';
-    const bad = notices.length + d.alerts.length, state = notices.some(n => n[0] === 'bad') ? 'bad' : bad ? 'warn' : 'ok';
-    const line = state === 'ok' ? 'Everything is running smoothly.' : bad + (bad === 1 ? ' thing needs' : ' things need') + ' your attention.';
-    const tile = (n, l, to) => `<a class="crt" href="#/admin/${to}"><b>${n}</b><span>${l}</span></a>`;
-    const copyAddr = t => `<button class="crchip" data-copy="${esc(t)}" title="Copy this address">${esc(t.replace(/^https?:\/\//, ''))}${ic('copy', 14)}</button>`;
-    afterRender = ((prev) => () => {
-      prev();
+      wire();
+      $$('[data-step]').forEach(b => b.onclick = e => { e.preventDefault(); hide('step:' + b.dataset.step); route(); });
+      if ($('#setuphide')) $('#setuphide').onclick = () => { hide('setup'); $('#setup').remove(); };
       $$('[data-copy]').forEach(b => b.onclick = async () => { try { await navigator.clipboard.writeText(b.dataset.copy); toast('Address copied'); } catch { toast(b.dataset.copy); } });
-      $$('[data-act]').forEach(b => b.onclick = async () => {
-        if (b.dataset.act === 'scan') { try { await Promise.all(ls.map(l => api(`/libraries/${l.id}/scan`, 'POST'))); toast(ls.length ? 'Looking for new files…' : 'Add a library first'); } catch (e) { toast(e.message, { type: 'error' }); } }
-      });
-    })(afterRender);
-    return head.replace(/<div class="admhead">.*$/s, '') + `<div class="crhero ${state}">
-      <div class="crtxt"><span class="crkick">Control room</span><h1>${esc(d.name)}</h1>
-        <p class="crline"><i class="crdot"></i>${greet}. ${line}</p>
-        <div class="crmeta"><span>Version <b>${esc(d.version)}</b></span><span id="dashup"><span class="mut">Checking for updates…</span></span></div></div>
-      <div class="cract">
-        <a href="#/admin/libraries"><button class="ghost">${ic('folder', 16)}&nbsp; Add a library</button></a>
-        <button class="ghost" data-act="scan">${ic('update', 16)}&nbsp; Look for new files</button>
-        ${d.canRestart ? `<button class="ghost" id="dashrestart" title="Restart the server">${ic('power', 16)}&nbsp; Restart</button>` : ''}
-      </div></div>
-    <div class="crtiles">${tile(d.nowPlaying.length, 'watching now', 'devices')}${tile(ls.length, ls.length === 1 ? 'library' : 'libraries', 'libraries')}${tile(ulist.length || 1, ulist.length === 1 ? 'person' : 'people', 'users')}${tile(d.alerts.length, 'alerts this fortnight', 'activity/alert')}</div>
-    ${notices.length ? `<div class="crneed"><h2>Needs attention</h2>${notices.map(([st, t, to, btn]) => `<div class="crn ${st}"><i></i><span>${t}</span><a href="#/admin/${to}"><button class="ghost sm">${btn}</button></a></div>`).join('')}</div>` : ''}
-    <div class="crgrid"><div class="crmain"><div id="dashlive">${live(d)}</div></div>
-      <aside class="crside"><div class="crcard"><h2>Ways to connect</h2>
-        <div class="crway"><label>At home, on Wi-Fi</label>${d.lan.length ? d.lan.map(copyAddr).join('') : '<span class="err">No home-network address found</span>'}</div>
-        <div class="crway"><label>Away from home</label>${!ra.enabled ? '<span class="mut">Switched off</span>' : ra.state === 'ok' ? copyAddr(ra.url) : ra.state === 'error' ? '<span class="err">Not working</span>' : '<span class="mut">Setting up…</span>'}</div>
-        <div class="crway"><label>Ports</label><span>Web ${d.httpPort}${d.httpsPort ? ' · Secure ' + d.httpsPort : ''}</span></div>
-        <a href="#/admin/remote"><button class="ghost sm">${ic('devices', 15)}&nbsp; Set up phones and TVs</button></a></div></aside></div>` + foot;
+      const rb = $('#dashrestart'); if (rb) rb.onclick = async () => { if (!confirm('Restart the Aurora server now? Anything playing stops for a few seconds.')) return; try { await api('/restart', 'POST'); toast('Restarting…'); setTimeout(() => location.reload(), 6000); } catch (e) { toast(e.message, { type: 'error' }); } };
+      const sb = $('#dashscan'); if (sb) sb.onclick = async () => { try { await Promise.all(ls.map(l => api(`/libraries/${l.id}/scan`, 'POST'))); toast(ls.length ? 'Looking for new files…' : 'Add a library first'); } catch (e) { toast(e.message, { type: 'error' }); } };
+      // The update check asks GitHub, so it comes in after the page is drawn.
+      updateInfo().then(r => {
+        if (!r || !$('#fixes0') || nid !== navId) return;
+        $('#upline').innerHTML = r.available ? `version <b>${esc(r.tag.replace(/^v/, ''))}</b> is ready` : 'up to date';
+        if (!r.available || hidden['update:' + r.tag]) return;
+        items.unshift({ key: 'update:' + r.tag, tone: 'up', icon: 'update', title: `Aurora ${r.tag.replace(/^v/, '')} is ready to install${r.required ? ' (required)' : ''}`, text: r.manual || 'It takes about a minute. Anyone watching is paused for a moment and carries on.', acts: r.manual ? [['How to update', '#/admin/updates', 1]] : [['Install now', 'install', 1], ['What is new', '#/admin/updates']] });
+        $('#fixes0').innerHTML = draw(); wire(); recount();
+      }).catch(() => { });
+    };
+    const page = head.replace(/<div class="admhead">.*$/s, '') + `<div class="ovhero ${n0 ? items.some(x => x.tone === 'bad') ? 'bad' : 'warn' : 'ok'}" id="hero">
+        <span class="ovic" id="heroic">${ic(n0 ? 'warn' : 'check', 30)}</span>
+        <div class="ovt"><h1 id="herot">${heroLine(n0)}</h1><p id="herop">${n0 ? 'Everything else is running normally. Each one has a button that sorts it out.' : 'Nothing needs you right now.'}</p></div>
+        <div class="ovmeta"><b>${esc(d.name)}</b><span>Version ${esc(d.version)} · <span id="upline">checking for updates…</span></span>
+          <span class="ovbtns"><button class="ghost sm" id="dashscan">${ic('update', 15)}&nbsp; Look for new files</button>${d.canRestart ? `<button class="ghost sm" id="dashrestart">${ic('power', 15)}&nbsp; Restart</button>` : ''}</span></div></div>
+      <div id="fixes0" class="fxlist">${draw()}</div>
+      ${showSetup ? `<div id="setup"><div class="sech"><h2>Getting set up</h2><span class="mut">${done} of ${steps.length} done</span><button class="linkb" id="setuphide">Hide</button></div>
+        <div class="setup"><p class="mut">Finish these and Aurora is ready for everyone in the house.</p><div class="sbar"><i style="width:${Math.round(done / steps.length * 100)}%"></i></div>
+        <div class="steps3">${steps.map(([ok, t, href, act, skip]) => `<div class="stp ${ok ? 'done' : ''}"><span class="sc">${ok ? ic('check', 14) : ''}</span><span class="stt">${esc(t)}</span>${ok ? '' : `<a href="${href}">${esc(act)}</a>${skip ? `<button class="linkb skip" data-step="${skip}" title="Mark as done">Skip</button>` : ''}`}</div>`).join('')}</div></div></div>` : ''}
+      <div class="sech"><h2>At a glance</h2></div>
+      <div class="glance">${glance('devices', d.nowPlaying.length, 'watching now', watchers.length ? esc(watchers.join(', ')) : 'Nobody right now')}${glance('libraries', ls.length, ls.length === 1 ? 'library' : 'libraries', what || 'Add one to start')}${glance('users', ulist.length || 1, ulist.length === 1 ? 'person' : 'people', esc(people))}${glance('backup', newest ? esc(dayOf(newest.at)) : 'None', 'last backup', newest ? `${hm(newest.at)} · ${(bk.backups || []).length} kept` : 'Make one now')}</div>
+      <div class="crgrid"><div class="crmain"><div id="dashlive">${live(d)}</div></div>
+        <aside class="crside"><div class="crcard"><h2>Ways to connect</h2>
+          <div class="crway"><label>At home, on Wi-Fi</label>${d.lan.length ? d.lan.map(copyAddr).join('') : '<span class="err">No home-network address found</span>'}</div>
+          <div class="crway"><label>Away from home</label>${!ra.enabled ? '<span class="mut">Switched off</span>' : ra.state === 'ok' ? copyAddr(ra.url) : ra.state === 'error' ? '<span class="err">Not working</span>' : '<span class="mut">Setting up…</span>'}</div>
+          <div class="crway"><label>Ports</label><span>Web ${d.httpPort}${d.httpsPort ? ' · Secure ' + d.httpsPort : ''}</span></div>
+          <a href="#/admin/remote"><button class="ghost sm">${ic('devices', 15)}&nbsp; Set up phones and TVs</button></a></div></aside></div>` + foot;
+    return page;
   }
 
   if (tab === 'activity') {
-    const only = location.hash.endsWith('/alert') ? 'alert' : '';
-    const list = await api('/activity?limit=300' + (only ? '&level=alert' : ''));
-    const when = t => new Date(t * 1000).toLocaleString([], { month: 'numeric', day: 'numeric', year: '2-digit', hour: 'numeric', minute: '2-digit' });
-    const evIcon = { signin: 'users', signin_failed: 'lock', play: 'play', stop: 'pause', library: 'folder', update: 'update', server: 'gear' };
-    afterRender = () => { };
-    return head + `<div class="seg"><a href="#/admin/activity" class="${only ? '' : 'on'}">All events</a><a href="#/admin/activity/alert" class="${only ? 'on' : ''}">Needs attention</a></div>
-    ${list.length ? `<div class="panel flush">${list.map(e => `<div class="ev ${e.level}"><i>${ic(evIcon[e.kind] || 'info', 20)}</i><div class="g"><b>${esc(e.text)}</b><span>${when(e.at)}${e.detail ? ' · ' + esc(e.detail) : ''}</span></div></div>`).join('')}</div>` : `<div class="panel quiet">${only ? 'No alerts.' : 'Nothing has happened yet.'}</div>`}` + foot;
+    const f = (location.hash.match(/\/activity\/(\w+)/) || [])[1] || 'all';
+    const FILTERS = [['all', 'Everything'], ['alert', 'Needs attention'], ['signins', 'Sign-ins'], ['watching', 'Watching'], ['changes', 'Changes'], ['problems', 'Problems reported']];
+    const kindsOf = { signins: ['signin', 'signin_failed'], watching: ['play', 'stop', 'finish'], changes: ['library', 'update', 'server', 'setup', 'key', 'user', 'request'], problems: ['issue'] };
+    const all = await api('/activity?limit=500' + (f === 'alert' ? '&level=alert' : ''));
+    const list = kindsOf[f] ? all.filter(e => kindsOf[f].includes(e.kind)) : all;
+    const alerts = f === 'alert' ? all.length : (await api('/activity?limit=500&level=alert').catch(() => [])).filter(e => Date.now() / 1000 - e.at < 14 * 86400).length;
+    const days = []; for (const g of groupEvents(list)) { const d = dayOf(g.items[0].at); if (!days.length || days[days.length - 1][0] !== d) days.push([d, []]); days[days.length - 1][1].push(g); }
+    afterRender = () => wireEventRows();
+    return head + `<div class="chips">${FILTERS.map(([k, n]) => `<a href="#/admin/activity${k === 'all' ? '' : '/' + k}" class="${k === f ? 'on' : ''}">${n}${k === 'alert' && alerts ? `<em>${alerts}</em>` : ''}</a>`).join('')}</div>
+    ${days.length ? days.map(([d, gs]) => `<div class="sech"><h2>${esc(d)}</h2></div><div class="fxlist feed">${eventRows(gs, { expand: true })}</div>`).join('') : `<div class="panel quiet">${f === 'all' ? 'Nothing has happened yet.' : 'Nothing like that has happened.'}</div>`}` + foot;
   }
 
   if (tab === 'libraries') {
@@ -1302,7 +1541,7 @@ async function pageAdmin(tab, nid) {
   /* ----- server ----- */
   if (tab === 'general') {
     const s = await api('/settings');
-    afterRender = () => { $('#save').onclick = async () => { try { await api('/settings', 'PUT', { ...s, serverName: val('#sn').trim(), tmdbKey: val('#tm') }); flash($('#sv'), 'Saved.'); } catch (e) { flash($('#sv'), e.message, 'err'); } }; };
+    afterRender = () => { $('#save').onclick = async () => { try { await api('/settings', 'PUT', { ...s, serverName: val('#sn').trim(), tmdbKey: val('#tm') }); flash($('#sv'), ''); SaveBar.saved(); } catch (e) { flash($('#sv'), e.message, 'err'); SaveBar.failed(e.message); } }; };
     return head + `<div class="panel"><h2>Server name</h2>
     <div class="frow"><label>Name</label><input id="sn" type="text" maxlength="40" value="${esc(s.serverName)}" placeholder="This ${PC}'s name"></div>
     <p class="mut">Shown at the top of the dashboard. Leave it empty to use this ${PC}'s name.</p></div>
@@ -1318,7 +1557,7 @@ async function pageAdmin(tab, nid) {
   if (tab === 'network') {
     const [s, d] = await Promise.all([api('/settings'), api('/dashboard')]);
     const ra = d.remote;
-    afterRender = () => { $('#save').onclick = async () => { try { await api('/settings', 'PUT', { ...s, httpsPort: +val('#hp') || 0, tlsCert: val('#tc'), tlsKey: val('#tk') }); flash($('#sv'), 'Saved. Restart the server (the power button on the Overview page) to apply.'); } catch (e) { flash($('#sv'), e.message, 'err'); } }; };
+    afterRender = () => { $('#save').onclick = async () => { try { await api('/settings', 'PUT', { ...s, httpsPort: +val('#hp') || 0, tlsCert: val('#tc'), tlsKey: val('#tk') }); flash($('#sv'), 'Saved. Restart the server (Restart, on the Overview) to use the new settings.', 'mut'); SaveBar.saved(); } catch (e) { flash($('#sv'), e.message, 'err'); SaveBar.failed(e.message); } }; };
     return head + `<div class="panel"><h2>Addresses</h2>
     <div class="frow"><label>At home (Wi-Fi)</label><div class="addr">${d.lan.map(t => `<code>${esc(t)}</code>`).join('') || '<span class="err">No home-network address found on this ' + PC + '.</span>'}</div></div>
     <div class="frow"><label>Away from home</label>${!ra.enabled ? pill('off', 'Off') : ra.state === 'ok' ? pill('ok', 'Working') + `<code>${esc(ra.url)}</code>` : ra.state === 'error' ? pill('bad', 'Not working') : pill('warn', 'Setting up…')}<a href="#/admin/remote"><button class="ghost sm">${ra.enabled ? 'Details' : 'Turn on'}</button></a></div>
@@ -1334,24 +1573,38 @@ async function pageAdmin(tab, nid) {
   if (tab === 'transcoding') {
     const [s, encs, d] = await Promise.all([api('/settings'), api('/encoders').catch(() => []), api('/dashboard')]);
     const busy = d.nowPlaying.filter(n => /^Convert/.test(n.streamHow || '') || /^Convert/.test(n.videoHow || '') || /^Convert/.test(n.audioHow || '')).length;
+    const names = { h264_nvenc: ['NVIDIA graphics card', 'NVENC'], h264_qsv: ['Intel graphics', 'Quick Sync'], h264_amf: ['AMD graphics card', 'AMF'], h264_vaapi: ['Intel or AMD graphics', 'VA-API'] };
+    const cur = s.hwEncoder || '', locked = passLocked(), list = [...encs, ...(cur && !encs.includes(cur) ? [cur] : [])];
     afterRender = () => {
-      $('#save').onclick = async () => { try { await api('/settings', 'PUT', { ...s, ffmpegPath: val('#ff'), hwEncoder: val('#hw') }); flash($('#sv'), 'Saved.'); } catch (e) { flash($('#sv'), e.message, 'err'); } };
-      $('#hwtest').onclick = async () => { const enc = val('#hw'); if (!enc) return flash($('#hwr'), 'The processor is selected. That always works.', 'mut'); flash($('#hwr'), 'Testing…', 'mut'); const r = await api('/encoders/test', 'POST', { encoder: enc }).catch(e => ({ ok: false, error: e.message })); r.ok ? flash($('#hwr'), '✓ Works on this ' + PC) : flash($('#hwr'), '✗ Does not work on this ' + PC + ': ' + (r.error || 'failed').slice(0, 200), 'err'); };
+      $('#save').onclick = async () => { try { await api('/settings', 'PUT', { ...s, ffmpegPath: val('#ff'), hwEncoder: val('#hw') }); flash($('#sv'), ''); SaveBar.saved(); } catch (e) { flash($('#sv'), e.message, 'err'); SaveBar.failed(e.message); } };
       $('#clean').onclick = async () => { try { await api('/tasks/cleanup/run', 'POST'); toast('Clearing temporary files…'); } catch (e) { toast(e.message, { type: 'error' }); } };
+      $$('.encs input').forEach(r => r.onchange = () => { $('#hw').value = r.value; $$('.enc').forEach(c => c.classList.toggle('on', c.contains(r))); });
+      // Test each graphics card choice on this computer once, so only working ones can be picked.
+      (async () => {
+        for (const e of list) {
+          const out = $(`[data-et="${e}"]`); if (!out || locked) continue;
+          let r = encTested[e];
+          if (!r) { out.textContent = 'Testing on this ' + PC + '…'; r = encTested[e] = await api('/encoders/test', 'POST', { encoder: e }).catch(x => ({ ok: false, error: x.message })); }
+          if (nid !== navId) return;
+          out.className = 'et ' + (r.ok ? 'ok' : 'bad');
+          out.innerHTML = r.ok ? `${ic('check', 15)} Tested: works on this ${PC}` : `Does not work on this ${PC}`;
+          if (!r.ok) { const c = out.closest('.enc'); c.classList.add('no'); c.title = (r.error || '').slice(0, 300); if (e !== cur) $('input', c).disabled = true; }
+        }
+      })();
     };
-    const names = { h264_nvenc: 'NVIDIA graphics card', h264_qsv: 'Intel graphics', h264_amf: 'AMD graphics card', h264_vaapi: 'Intel or AMD graphics (VA-API)' }, encName = e => names[e] ? `${names[e]} (${e})` : e;
     const dl = (s.ffmpegState || '').startsWith('downloading');
-    return head + `<div class="panel"><h2>Converter</h2>
-    <p class="mut">When a device cannot play a file as it is, Aurora converts it while you watch. This needs a helper program called ffmpeg, which Aurora installs for you.</p>
-    <div class="frow"><label>Converter</label>${s.ffmpegFound ? pill('ok', 'Installed') : dl ? pill('warn', 'Downloading…') : pill('bad', 'Missing')}<span class="mut">${s.ffmpegFound ? '' : dl ? 'Until it finishes, some films play without sound.' : 'Some films play without sound. Aurora retries the download by itself' + (s.ffmpegState ? ' (last attempt: ' + esc(s.ffmpegState) + ')' : '') + '.'}</span></div>
-    <div class="frow"><label>Converting right now</label><b>${busy}</b><span class="mut">${busy === 1 ? 'stream' : 'streams'}. See the <a class="acc" href="#/admin/overview">Overview</a> for details.</span></div>
+    const card = (v, title, text, extra = '') => `<label class="enc ${cur === v ? 'on' : ''}"><input type="radio" name="enc" value="${esc(v)}" ${cur === v ? 'checked' : ''} ${locked && v ? 'disabled' : ''}><b><i class="rb"></i>${title}</b><span>${text}</span>${extra}</label>`;
+    return head + `<div class="panel"><h2>Convert using</h2>
+    ${locked ? `<div class="note warn">Converting with the graphics card is part of Aurora Pass, so Aurora is using the processor. <a class="acc" href="#/admin/pass">Enter your key</a></div>` : `<p class="mut">A graphics card converts faster and keeps the ${PC} quieter. Aurora tests each choice on this ${PC}, so you only pick one that works.</p>`}
+    <div class="encs">${card('', 'The processor', 'Works on every ' + PC + '. Slower with 4K films.')}${list.map(e => card(e, esc((names[e] || [e])[0]), esc((names[e] || ['', e])[1] || e) + (names[e] ? '' : ''), `<em class="et" data-et="${esc(e)}"></em>`)).join('')}</div>
+    ${list.length ? '' : `<p class="mut">This ${PC}'s converter has no graphics card choices.</p>`}
+    <select id="hw" hidden data-nobar>${['', ...list].map(e => `<option value="${esc(e)}" ${cur === e ? 'selected' : ''}>${esc(e)}</option>`).join('')}</select></div>
+    <div class="panel"><h2>Converter</h2>
+    <div class="row2"><div class="g"><b>ffmpeg</b><span>${s.ffmpegFound ? 'Installed and working' : dl ? 'Downloading. Until it finishes, some films play without sound.' : 'Missing, so some films play without sound. Aurora retries the download by itself' + (s.ffmpegState ? ' (last attempt: ' + esc(s.ffmpegState) + ')' : '') + '.'}</span></div>${s.ffmpegFound ? pill('ok', 'Ready') : dl ? pill('warn', 'Downloading…') : pill('bad', 'Missing')}</div>
+    <div class="row2"><div class="g"><b>Converting right now</b><span>${busy ? `${busy} ${busy === 1 ? 'stream' : 'streams'}. See who is watching on the <a class="acc" href="#/admin/overview">Overview</a>.` : 'Nobody is watching a converted file.'}</span></div><b class="big">${busy}</b></div>
     <div class="frow"><label>ffmpeg location</label><input id="ff" type="text" value="${esc(s.ffmpegPath)}" placeholder="Found automatically"></div></div>
-    <div class="panel"><h2>Speed</h2>
-    ${passLocked() ? `<div class="note warn">Converting with the graphics card is part of Aurora Pass, so Aurora is using the processor. <a class="acc" href="#/admin/pass">Enter your key</a></div>` : ''}
-    <div class="frow"><label>Convert video using</label><select id="hw" ${passLocked() ? 'disabled' : ''}><option value="">The processor (works on every ${PC})</option>${encs.map(e => `<option value="${esc(e)}" ${s.hwEncoder === e ? 'selected' : ''}>${esc(encName(e))}</option>`).join('')}${s.hwEncoder && !encs.includes(s.hwEncoder) ? `<option selected>${esc(s.hwEncoder)}</option>` : ''}</select><button class="ghost" id="hwtest">Test</button></div>
-    <div class="frow"><label></label><span id="hwr" class="mut">${encs.length ? 'A graphics card converts faster and keeps the ' + PC + ' quieter. Press Test before saving.' : 'No graphics card option is available on this ' + PC + '.'}</span></div></div>
     <div class="savebar"><button id="save">Save</button><span id="sv"></span></div>
-    <div class="panel"><h2>Temporary files</h2><p class="mut">Converted video is kept for a short while so that skipping back is instant. Aurora clears it every day by itself.</p><button class="ghost" id="clean">Clear now</button></div>` + foot;
+    <div class="panel"><h2>Temporary files</h2><div class="row2"><div class="g"><b>Converted video</b><span>Kept for a short while so that skipping back is instant. Aurora clears it every day by itself.</span></div><button class="ghost" id="clean">Clear now</button></div></div>` + foot;
   }
 
   if (tab === 'database') {
@@ -1535,7 +1788,7 @@ async function pageAdmin(tab, nid) {
     if (passLocked()) { afterRender = () => { }; return head + passWall('Live TV and recording are') + foot; }
     const list = await api('/live/sources'), dv = await api('/live/dvr');
     const kinds = { m3u: 'M3U playlist', xtream: 'Xtream Codes account', hdhr: 'HDHomeRun tuner' }, kicon = { m3u: 'logs', xtream: 'key', hdhr: 'livetv' };
-    if (list.some(x => x.busy)) setTimeout(() => { if (nid === navId && location.hash === '#/admin/livetv' && !val('#lu')) route(); }, 3000);
+    if (list.some(x => x.busy)) setTimeout(() => { if (nid === navId && location.hash === '#/admin/livetv' && !editing()) route(); }, 3000);
     afterRender = () => {
       const show = () => { const k = val('#lkind'); $$('[data-for]').forEach(r => r.hidden = !r.dataset.for.split(' ').includes(k)); $('#lu').placeholder = { m3u: 'http://provider.example/playlist.m3u  or  ' + egPath('D:\\TV\\channels.m3u', '/srv/tv/channels.m3u'), xtream: 'http://provider.example:8080', hdhr: '192.168.1.50  or  hdhomerun.local' }[k]; $('#lulabel').textContent = { m3u: 'Playlist address or file', xtream: 'Server address', hdhr: 'Tuner address' }[k]; };
       $('#lkind').onchange = show; show();
@@ -1550,7 +1803,7 @@ async function pageAdmin(tab, nid) {
         catch (e) { flash($('#lfound'), e.message, 'err'); }
       };
       $('#dvbrowse').onclick = () => browse(val('#dvf') || dv.folder, '#dvf', '#dvbox');
-      $('#dvsave').onclick = async () => { try { await api('/live/dvr', 'PUT', { folder: val('#dvf'), before: +val('#dvb'), after: +val('#dva'), allUsers: $('#dvall').checked }); toast('Saved'); flash($('#dvmsg'), '', ''); } catch (e) { flash($('#dvmsg'), e.message, 'err'); } };
+      $('#dvsave').onclick = async () => { try { await api('/live/dvr', 'PUT', { folder: val('#dvf'), before: +val('#dvb'), after: +val('#dva'), allUsers: $('#dvall').checked }); flash($('#dvmsg'), '', ''); SaveBar.saved(); } catch (e) { flash($('#dvmsg'), e.message, 'err'); SaveBar.failed(e.message); } };
       $$('[data-lref]').forEach(b => b.onclick = async () => { await api(`/live/sources/${b.dataset.lref}/refresh`, 'POST'); toast('Refreshing channels and guide…'); setTimeout(route, 600); });
       $$('[data-ldel]').forEach(b => b.onclick = async () => { if (confirm('Remove this source and all of its channels?')) { await api('/live/sources/' + b.dataset.ldel, 'DELETE'); boot(); } });
     };
@@ -1717,7 +1970,7 @@ function visibleFocusables() {
   return list.filter(el => { for (let p = el.parentElement; p; p = p.parentElement) if (set.has(p)) return false; return true; });
 }
 let dpad = false;
-const firstStop = all => all.find(el => el.closest('#app') && el.matches('a.card, .tracks>div, .eplist>div, .chan, .hubtile, #app button')) || all.find(el => el.closest('#app')) || all[0];
+const firstStop = all => all.find(el => el.closest('#app') && el.matches('a.card, .tracks>div, .eplist>div, .chan, .setnav a.on, #app button')) || all.find(el => el.closest('#app')) || all[0];
 const mark = () => {
   // every stop must be able to take focus, or the remote would get stuck in front of it
   $$(FOCUSABLE).forEach(el => { if (el.tabIndex < 0 && !el.hasAttribute('tabindex')) el.tabIndex = 0; });
