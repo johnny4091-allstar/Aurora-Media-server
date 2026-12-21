@@ -291,7 +291,15 @@ def player_log():
     return adb("logcat", "-d", "-s", "AuroraPlayer:V", check=False)
 
 
-def play_and_check(title, mode, shot_name):
+def resumed():
+    """The activity on screen, as Android reports it."""
+    for l in adb("shell", "dumpsys", "activity", "activities", check=False).splitlines():
+        if "mResumedActivity" in l or "topResumedActivity" in l:
+            return l
+    return ""
+
+
+def play_and_check(title, mode, shot_name, controls=False):
     mid = media_id(title)
     if mid is None:
         sys.exit("FAIL: the server has no item called " + title)
@@ -310,8 +318,20 @@ def play_and_check(title, mode, shot_name):
     while time.time() < end and saved_position(mid) < 5:
         time.sleep(2)
     shot(shot_name)
+    if controls:
+        # With the remote: OK shows the controls, and Back first hides them, as on other TV apps.
+        key(DPAD_CENTER)
+        time.sleep(1.5)
+        key(BACK)
+        time.sleep(2)
+        if "PlayerActivity" not in resumed():
+            sys.exit("FAIL: Back with the player's controls showing left the player instead of hiding them")
+        print("ok: OK shows the player's controls and Back hides them first")
     key(BACK)
     time.sleep(3)
+    if "PlayerActivity" in resumed():  # the controls were still showing
+        key(BACK)
+        time.sleep(3)
     pos = saved_position(mid)
     line = [l for l in player_log().splitlines() if "playing id=" in l][-1]
     if pos < 5:
@@ -321,7 +341,7 @@ def play_and_check(title, mode, shot_name):
     print("    " + line.split("AuroraPlayer:")[-1].strip()[:400])
 
 
-play_and_check("Direct Play", "direct", "5b-direct-play")
+play_and_check("Direct Play", "direct", "5b-direct-play", controls=True)
 play_and_check("Windows Media", "converted", "5c-converted")
 if node(dump(), "server") is not None:
     sys.exit("FAIL: leaving the player did not return to the library")

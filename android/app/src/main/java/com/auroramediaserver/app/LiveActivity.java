@@ -355,6 +355,19 @@ public class LiveActivity extends Activity {
             case KeyEvent.KEYCODE_MEDIA_RECORD:
                 if (canRecord) recordMenu();
                 return true;
+            case KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE:
+            case KeyEvent.KEYCODE_MEDIA_PLAY:
+            case KeyEvent.KEYCODE_MEDIA_PAUSE:
+            case KeyEvent.KEYCODE_HEADSETHOOK:
+                // used here, so they never start or stop music in another app; live TV pauses and carries on
+                if (player != null) {
+                    boolean play = e.getKeyCode() == KeyEvent.KEYCODE_MEDIA_PLAY || (e.getKeyCode() != KeyEvent.KEYCODE_MEDIA_PAUSE && !player.getPlayWhenReady());
+                    player.setPlayWhenReady(play);
+                    if (play) getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+                    else getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+                    wake();
+                }
+                return true;
             case KeyEvent.KEYCODE_DPAD_CENTER:
             case KeyEvent.KEYCODE_ENTER:
             case KeyEvent.KEYCODE_DPAD_LEFT:
@@ -498,6 +511,7 @@ public class LiveActivity extends Activity {
 
     private void tune(long id) {
         started = false;
+        getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         message.setVisibility(View.GONE);
         spinner.setVisibility(View.VISIBLE);
         Log.i(TAG, "live open channel=" + id);
@@ -540,6 +554,7 @@ public class LiveActivity extends Activity {
     private void problem(String text) {
         if (closed) return;
         player.stop();
+        getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON); // the TV may sleep on an error screen
         spinner.setVisibility(View.GONE);
         messageText.setText(text);
         message.setVisibility(View.VISIBLE);

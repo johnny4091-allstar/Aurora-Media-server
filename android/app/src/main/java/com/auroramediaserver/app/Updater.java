@@ -169,13 +169,24 @@ class Updater {
         b.show();
     }
 
+    private String waiting; // an update waiting for the permission to install it
+
+    /** Back from Android's settings with the permission given: the update carries on by itself. */
+    void resume() {
+        if (waiting == null || (Build.VERSION.SDK_INT >= 26 && !act.getPackageManager().canRequestPackageInstalls())) return;
+        String url = waiting;
+        waiting = null;
+        download(url);
+    }
+
     private void download(final String url) {
         if (Build.VERSION.SDK_INT >= 26 && !act.getPackageManager().canRequestPackageInstalls()) {
             // Android asks once for permission to install updates from this app.
             new AlertDialog.Builder(act)
                     .setTitle("Allow updates")
-                    .setMessage("Android needs your permission for Aurora to install its own updates. Turn on “Allow from this source” on the next screen, come back, and choose Update again.")
+                    .setMessage("Android needs your permission for Aurora to install its own updates. Turn on “Allow from this source” on the next screen, then press Back: the update carries on by itself.")
                     .setPositiveButton("Open settings", (d, w) -> {
+                        waiting = url;
                         try {
                             act.startActivity(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + act.getPackageName())));
                         } catch (Exception e) {

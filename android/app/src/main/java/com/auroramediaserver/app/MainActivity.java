@@ -4,8 +4,14 @@ import android.animation.ObjectAnimator;
 import android.animation.ValueAnimator;
 import android.app.Activity;
 import android.app.AlertDialog;
+import android.app.UiModeManager;
+import android.content.ActivityNotFoundException;
 import android.content.Context;
 import android.content.Intent;
+import android.content.pm.PackageManager;
+import android.content.res.Configuration;
+import android.os.Build;
+import android.webkit.RenderProcessGoneDetail;
 import android.content.SharedPreferences;
 import android.graphics.Bitmap;
 import android.net.Uri;
@@ -66,6 +72,10 @@ public class MainActivity extends Activity {
     private ObjectAnimator splashRun;
     private long splashAt;
     private boolean splashGoing;
+    private long lastKeyAt;             // when the remote (or keyboard) was last used
+    private boolean unreachable;        // the form shows "can't reach the server"
+    /** The oldest web engine the interface runs on (its copy for older TV browsers needs Chrome 56). */
+    static final int MIN_WEBVIEW = 56;
 
     @Override
     protected void onCreate(Bundle saved) {
@@ -248,8 +258,43 @@ public class MainActivity extends Activity {
         startLoading();
     }
 
+    private final Runnable watchdog = () -> {
+        if (state != CONNECTING) return;
+        web.stopLoading();
+        notReached(base + " is not answering.");
+    };
+
+    /** Tries the server again by itself while the "can't reach" message shows and nobody is using the remote. */
+    private final Runnable retry = () -> {
+        if (state != IDLE || !unreachable || isFinishing()) return;
+        if (SystemClock.uptimeMillis() - lastKeyAt < 8000 || prefs.getString("base", "").isEmpty()) {
+            scheduleRetry();
+            return;
+        }
+        base = prefs.getString("base", "");
+        pendingUser = pendingPass = "";
+        startLoading();
+    };
+
+    private void scheduleRetry() {
+        root.removeCallbacks(retry);
+        if (!prefs.getString("base", "").isEmpty()) root.postDelayed(retry, 10000);
+    }
+
+    private void notReached(String why) {
+        showForm(why + " Check that Aurora is running on the PC and that this device is on the same network (or that remote access is on)."
+                + (prefs.getString("base", "").isEmpty() ? "" : " Trying again every few seconds."));
+        unreachable = true;
+        scheduleRetry();
+    }
+
     private void startLoading() {
+        if (webTooOld()) return;
         state = CONNECTING;
+        unreachable = false;
+        root.removeCallbacks(retry);
+        root.removeCallbacks(watchdog);
+        root.postDelayed(watchdog, 25000);
         errorBox.setVisibility(View.GONE);
         busy.setVisibility(View.VISIBLE);
         goBtn.setEnabled(false);
@@ -259,6 +304,8 @@ public class MainActivity extends Activity {
 
     private void showForm(String error) {
         state = IDLE;
+        unreachable = false;
+        root.removeCallbacks(watchdog);
         hideSplash();
         web.setVisibility(View.INVISIBLE);
         web.stopLoading();
@@ -279,6 +326,7 @@ public class MainActivity extends Activity {
 
     private void showLibrary() {
         state = CONNECTED;
+        root.removeCallbacks(watchdog);
         hideSplash();
         passBox.setText("");
         pendingPass = "";
@@ -301,7 +349,8 @@ public class MainActivity extends Activity {
         ws.setJavaScriptEnabled(true);
         ws.setDomStorageEnabled(true);
         ws.setMediaPlaybackRequiresUserGesture(false);
-        ws.setUserAgentString(ws.getUserAgentString() + " AuroraAndroid/" + Updater.installedVersion(this));
+        ws.setUserAgentString(ws.getUserAgentString() + " AuroraAndroid/" + Updater.installedVersion(this) + (isTv() ? " AuroraTV" : ""));
+        ws.setTextZoom(100); // a TV's large-text setting would break the page's layout; it is made for TVs already
         CookieManager.getInstance().setAcceptCookie(true);
         web.setBackgroundColor(0xFF07080C);
         web.addJavascriptInterface(new Bridge(), "AuroraApp");
@@ -323,9 +372,15 @@ public class MainActivity extends Activity {
             public void onReceivedError(WebView view, WebResourceRequest req, WebResourceError err) {
                 if (!req.isForMainFrame()) return;
                 pageFailed = true;
-                if (state == CONNECTING || state == CONNECTED) {
-                    showForm("Can't reach " + base + ". Check the address, that Aurora is running on the PC, and that this device is on the same network (or that remote access is on).");
-                }
+                if (state == CONNECTING || state == CONNECTED) notReached("Can't reach " + base + ".");
+            }
+
+            @Override
+            @android.annotation.TargetApi(26)
+            public boolean onRenderProcessGone(WebView view, RenderProcessGoneDetail detail) {
+                // Low-memory TVs can lose the page's engine; Android would close the whole app.
+                restartWebView();
+                return true;
             }
 
             @Override
@@ -339,6 +394,9 @@ public class MainActivity extends Activity {
                 if (req.isForMainFrame() && !sameSite(u)) { // links to other sites open in the browser
                     try {
                         startActivity(new Intent(Intent.ACTION_VIEW, u));
+                    } catch (ActivityNotFoundException e) { // many TVs have no web browser
+                        new AlertDialog.Builder(MainActivity.this).setTitle("Open this on a phone or computer")
+                                .setMessage(u.toString()).setPositiveButton("OK", null).show();
                     } catch (Exception ignored) {
                     }
                     return true;
@@ -391,7 +449,7 @@ public class MainActivity extends Activity {
                 + "if(!j||!j.version)return 'notaurora';"
                 + "if(j.needsSetup)return 'open';"
                 + "const u=" + JSONObject.quote(pendingUser) + ",p=" + JSONObject.quote(pendingPass) + ";"
-                + "if(!u){const m=await fetch('/api/me');return m.ok?'open':'needlogin';}"
+                + "if(!u||!p){const m=await fetch('/api/me');if(m.ok)return 'open';if(!p)return 'needlogin';}"
                 + "const r=await fetch('/api/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:u,password:p})});"
                 + "if(r.ok)return 'signedin';if(r.status===429)return 'locked';return 'bad';"
                 + "}catch(e){return 'notaurora';}})().then(r=>AuroraApp.result(r));";
@@ -523,7 +581,13 @@ public class MainActivity extends Activity {
         if (state == CONNECTED && web.canGoBack()) {
             web.goBack();
         } else if (state == CONNECTED) {
-            new AlertDialog.Builder(this)
+            appMenu();
+        }
+    }
+
+    private void appMenu() {
+        {
+            AlertDialog menu = new AlertDialog.Builder(this)
                     .setTitle("Aurora")
                     .setItems(new String[]{"Change server or user", "Check for app update", "Exit"}, (d, which) -> {
                         if (which == 0) {
@@ -537,6 +601,68 @@ public class MainActivity extends Activity {
                         }
                     })
                     .show();
+            menu.getListView().requestFocus(); // so OK works straight away with a remote
+            menu.getListView().setSelection(0);
+        }
+    }
+
+    @Override
+    public boolean dispatchKeyEvent(KeyEvent e) {
+        if (e.getAction() == KeyEvent.ACTION_DOWN) {
+            lastKeyAt = SystemClock.uptimeMillis();
+            if (e.getKeyCode() == KeyEvent.KEYCODE_MENU && state == CONNECTED && e.getRepeatCount() == 0) {
+                appMenu();
+                return true;
+            }
+        }
+        return super.dispatchKeyEvent(e);
+    }
+
+    /** A TV: Android TV, Google TV or Fire TV. The page then sets itself up for a remote. */
+    private boolean isTv() {
+        UiModeManager ui = (UiModeManager) getSystemService(UI_MODE_SERVICE);
+        return (ui != null && ui.getCurrentModeType() == Configuration.UI_MODE_TYPE_TELEVISION)
+                || getPackageManager().hasSystemFeature(PackageManager.FEATURE_LEANBACK)
+                || getPackageManager().hasSystemFeature("amazon.hardware.fire_tv");
+    }
+
+    /** The version of the system's web engine, from its own description (0 if unknown). */
+    private int webViewVersion() {
+        try {
+            java.util.regex.Matcher m = java.util.regex.Pattern.compile("Chrome/(\\d+)").matcher(WebSettings.getDefaultUserAgent(this));
+            return m.find() ? Integer.parseInt(m.group(1)) : 0;
+        } catch (Exception e) {
+            return 0;
+        }
+    }
+
+    /** An engine too old for the interface: say what to update instead of trying. */
+    private boolean webTooOld() {
+        int v = webViewVersion();
+        if (v == 0 || v >= MIN_WEBVIEW) return false;
+        showForm("This device's web engine (Chrome " + v + ") is too old for Aurora. "
+                + (getPackageManager().hasSystemFeature("amazon.hardware.fire_tv")
+                ? "Install the latest system update: Settings, My Fire TV, About, Check for updates."
+                : "Update “Android System WebView” in the Play Store, or install the latest system update."));
+        return true;
+    }
+
+    /** Starts the page's engine again after it stopped, and reopens Aurora where it was. */
+    private void restartWebView() {
+        ViewGroup parent = (ViewGroup) web.getParent();
+        int at = parent.indexOfChild(web);
+        ViewGroup.LayoutParams lp = web.getLayoutParams();
+        int vis = web.getVisibility();
+        parent.removeView(web);
+        web.destroy();
+        web = new WebView(this);
+        web.setId(R.id.web);
+        web.setVisibility(vis);
+        parent.addView(web, at, lp);
+        setUpWebView();
+        if (!base.isEmpty() && state != IDLE) {
+            pendingUser = pendingPass = "";
+            startLoading();
         }
     }
 
@@ -544,6 +670,7 @@ public class MainActivity extends Activity {
     protected void onResume() {
         super.onResume();
         if (state == CONNECTED && web != null) web.evaluateJavascript("window.auroraNativeDone&&auroraNativeDone()", null);   // refresh progress after the player closes
+        if (updater != null) updater.resume(); // back from allowing updates in Android's settings
     }
 
     @Override
