@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"math"
 	"net/http"
 	"net/url"
 	"regexp"
@@ -47,10 +48,43 @@ func New(key func() string) *TMDB {
 	return &TMDB{Key: key, Client: &http.Client{Timeout: 10 * time.Second}, Base: "https://api.themoviedb.org/3"}
 }
 
-// Found is TMDb's best match for a title: its number, overview, poster URL and wide backdrop URL.
+// Found is TMDb's best match for a title: its number, overview, poster URL and wide backdrop
+// URL, and its genres ("Drama, Mystery") and audience rating out of 10 (0: too few votes).
 type Found struct {
 	ID                         int64
 	Overview, Poster, Backdrop string
+	Genres                     string
+	Rating                     float64
+}
+
+// TMDb's genre numbers, for movies and series together (they share the numbers they have in common).
+var genreNames = map[int]string{
+	28: "Action", 12: "Adventure", 16: "Animation", 35: "Comedy", 80: "Crime", 99: "Documentary", 18: "Drama",
+	10751: "Family", 14: "Fantasy", 36: "History", 27: "Horror", 10402: "Music", 9648: "Mystery", 10749: "Romance",
+	878: "Science Fiction", 10770: "TV Movie", 53: "Thriller", 10752: "War", 37: "Western", 10759: "Action & Adventure",
+	10762: "Kids", 10763: "News", 10764: "Reality", 10765: "Sci-Fi & Fantasy", 10766: "Soap", 10767: "Talk", 10768: "War & Politics",
+}
+
+// genresOf names the first two genres of a result.
+func genresOf(ids []int) string {
+	var out []string
+	for _, id := range ids {
+		if n := genreNames[id]; n != "" {
+			out = append(out, n)
+		}
+		if len(out) == 2 {
+			break
+		}
+	}
+	return strings.Join(out, ", ")
+}
+
+// ratingOf is the audience rating, rounded to one decimal; a handful of votes says too little.
+func ratingOf(r result) float64 {
+	if r.Votes < 20 {
+		return 0
+	}
+	return math.Round(r.Vote*10) / 10
 }
 
 // Lookup finds the best TMDb match and returns its overview, poster URL and wide backdrop URL.
@@ -113,7 +147,8 @@ func (t *TMDB) Find(ctx context.Context, kind, title string, year int) (Found, e
 	if best == nil {
 		return Found{}, nil
 	}
-	return Found{ID: best.ID, Overview: best.Overview, Poster: Img("w342", best.Poster), Backdrop: Img("w1280", best.Backdrop)}, nil
+	return Found{ID: best.ID, Overview: best.Overview, Poster: Img("w342", best.Poster), Backdrop: Img("w1280", best.Backdrop),
+		Genres: genresOf(best.GenreIDs), Rating: ratingOf(*best)}, nil
 }
 
 // Img turns a TMDb picture path into its address at the given size; empty stays empty.
@@ -136,6 +171,9 @@ type result struct {
 	Poster        string   `json:"poster_path"`
 	Backdrop      string   `json:"backdrop_path"`
 	Origin        []string `json:"origin_country"`
+	GenreIDs      []int    `json:"genre_ids"`
+	Vote          float64  `json:"vote_average"`
+	Votes         int      `json:"vote_count"`
 }
 
 var reLand = regexp.MustCompile(`^(.+?)\s*\((US|UK|AU|CA|NZ|IE)\)$`)
@@ -196,12 +234,14 @@ func firstN(s string, n int) string {
 }
 
 type Candidate struct {
-	ID       int64  `json:"id"`
-	Title    string `json:"title"`
-	Year     int    `json:"year"`
-	Overview string `json:"overview"`
-	Poster   string `json:"poster"`
-	Backdrop string `json:"backdrop"`
+	ID       int64   `json:"id"`
+	Title    string  `json:"title"`
+	Year     int     `json:"year"`
+	Overview string  `json:"overview"`
+	Poster   string  `json:"poster"`
+	Backdrop string  `json:"backdrop"`
+	Genres   string  `json:"genres,omitempty"`
+	Rating   float64 `json:"rating,omitempty"`
 }
 
 // Search returns the top TMDb matches so an admin can pick the right one.
@@ -224,22 +264,14 @@ func (t *TMDB) Search(ctx context.Context, kind, query string) ([]Candidate, err
 		return nil, fmt.Errorf("TMDb: %s", resp.Status)
 	}
 	var r struct {
-		Results []struct {
-			ID           int64 `json:"id"`
-			Title, Name  string
-			ReleaseDate  string `json:"release_date"`
-			FirstAirDate string `json:"first_air_date"`
-			Overview     string
-			Poster       string `json:"poster_path"`
-			Backdrop     string `json:"backdrop_path"`
-		} `json:"results"`
+		Results []result `json:"results"`
 	}
 	if err := json.NewDecoder(resp.Body).Decode(&r); err != nil {
 		return nil, err
 	}
 	out := []Candidate{}
 	for _, x := range r.Results {
-		c := Candidate{ID: x.ID, Title: x.Title, Overview: x.Overview}
+		c := Candidate{ID: x.ID, Title: x.Title, Overview: x.Overview, Genres: genresOf(x.GenreIDs), Rating: ratingOf(x)}
 		if c.Title == "" {
 			c.Title = x.Name
 		}

@@ -29,6 +29,7 @@ type Info struct {
 	PixFmt    string   `json:"pixFmt"`
 	Width     int      `json:"width"`
 	Height    int      `json:"height"`
+	HDR       string   `json:"hdr,omitempty"` // "HDR10", "HLG" or "Dolby Vision"; empty for an ordinary picture
 	Audio     []Stream `json:"audio"`
 	Subs      []Stream `json:"subs"`
 }
@@ -37,12 +38,17 @@ var textSubs = map[string]bool{"subrip": true, "srt": true, "ass": true, "ssa": 
 
 type raw struct {
 	Streams []struct {
-		CodecType   string            `json:"codec_type"`
-		CodecName   string            `json:"codec_name"`
-		PixFmt      string            `json:"pix_fmt"`
-		Width       int               `json:"width"`
-		Height      int               `json:"height"`
-		Channels    int               `json:"channels"`
+		CodecType string `json:"codec_type"`
+		CodecName string `json:"codec_name"`
+		PixFmt    string `json:"pix_fmt"`
+		Width     int    `json:"width"`
+		Height    int    `json:"height"`
+		Channels  int    `json:"channels"`
+		Profile   string `json:"profile"`
+		Transfer  string `json:"color_transfer"`
+		SideData  []struct {
+			Type string `json:"side_data_type"`
+		} `json:"side_data_list"`
 		Tags        map[string]string `json:"tags"`
 		Disposition map[string]int    `json:"disposition"`
 	} `json:"streams"`
@@ -68,7 +74,7 @@ func Parse(b []byte) (*Info, error) {
 			}
 			return ""
 		}
-		st := Stream{Codec: s.CodecName, Lang: strings.ToLower(tag("language")), Title: tag("title"), Channels: s.Channels,
+		st := Stream{Codec: s.CodecName, Lang: strings.ToLower(tag("language")), Title: tag("title"), Channels: s.Channels, Profile: s.Profile,
 			Default: s.Disposition["default"] == 1, Forced: s.Disposition["forced"] == 1}
 		switch s.CodecType {
 		case "video":
@@ -76,6 +82,17 @@ func Parse(b []byte) (*Info, error) {
 				continue // cover art or extra video track
 			}
 			in.VCodec, in.PixFmt, in.Width, in.Height = s.CodecName, s.PixFmt, s.Width, s.Height
+			switch s.Transfer {
+			case "smpte2084":
+				in.HDR = "HDR10"
+			case "arib-std-b67":
+				in.HDR = "HLG"
+			}
+			for _, sd := range s.SideData {
+				if strings.Contains(sd.Type, "DOVI") || strings.Contains(sd.Type, "Dolby Vision") {
+					in.HDR = "Dolby Vision"
+				}
+			}
 		case "audio":
 			st.Index = len(in.Audio)
 			in.Audio = append(in.Audio, st)

@@ -440,10 +440,12 @@ key(DPAD_DOWN)
 if focus() == "body":
     shot("7b-nothing-chosen")
     sys.exit("FAIL: the remote's first press chose nothing")
-# The menu runs down the left side on a TV, or along the bottom on a narrow screen.
-side = cdp.eval("(() => { const r = document.querySelector('#nav').getBoundingClientRect(); return r.height >= r.width; })()")
-to_menu, back, along = (DPAD_LEFT, DPAD_UP, DPAD_DOWN) if side else (DPAD_DOWN, DPAD_LEFT, DPAD_RIGHT)
-print("layout: menu %s" % ("down the side" if side else "along the bottom"))
+# The menu is in the bar across the top on a TV, along the bottom on a narrow screen (or down the
+# left side, as Aurora had it before).
+where_menu = cdp.eval("(() => { const r = document.querySelector('#nav').getBoundingClientRect(); return r.height >= r.width ? 'side' : r.top < innerHeight / 2 ? 'top' : 'bottom'; })()")
+to_menu, back, along, into = {"side": (DPAD_LEFT, DPAD_UP, DPAD_DOWN, DPAD_RIGHT), "top": (DPAD_UP, DPAD_LEFT, DPAD_RIGHT, DPAD_DOWN),
+                              "bottom": (DPAD_DOWN, DPAD_LEFT, DPAD_RIGHT, DPAD_UP)}[where_menu]
+print("layout: menu %s" % {"side": "down the side", "top": "across the top", "bottom": "along the bottom"}[where_menu])
 for _ in range(15):
     if focus().startswith("menu:"):
         break
@@ -461,12 +463,11 @@ for _ in range(8):
     key(along)
 if focus() != "menu:Movies":
     shot("7b-no-movies")
-    sys.exit("FAIL: up and down in the menu did not reach Movies (at %s)" % focus())
+    sys.exit("FAIL: moving along the menu did not reach Movies (at %s)" % focus())
 key(DPAD_CENTER)
 cdp.wait("location.hash.startsWith('#/lib/')", "OK on Movies did not open the movies")
 cdp.wait("[...document.querySelectorAll('#grid a.card .thumb')].length > 0 && [...document.querySelectorAll('#grid a.card .thumb')].every(t => t.getBoundingClientRect().height > 40)", "the movies' pictures are not shown (collapsed cards)")
 print("ok: movie cards are drawn (engine: %s)" % cdp.eval("navigator.userAgent.match(/Chrome\\/[\\d.]+/)[0]"))
-into = DPAD_RIGHT if side else DPAD_UP  # from the menu into the page
 for _ in range(8):
     if focus().startswith("card:"):
         break
@@ -481,23 +482,31 @@ shot("7b-movie-page")
 key(BACK)
 cdp.wait("location.hash.startsWith('#/lib/')", "Back did not return to the movies")
 print("ok: with the remote: menu, Movies, a movie and Back (%s)" % title)
-# Up to the top and to the search box: landing on a text box must never open the keyboard (it
-# would take over the remote).
-for _ in range(14):
+# Up to the bar at the top and along it to search: moving never opens the keyboard by itself (it
+# would take over the remote); OK on the search button opens the search box for typing.
+for _ in range(16):
     if keyboard_shown():
         shot("7b-keyboard")
         sys.exit("FAIL: the keyboard opened while moving with the remote (at %s)" % focus())
-    if focus() == "search":
+    if focus() in ("search", "button:Search"):
         break
-    key(DPAD_RIGHT if focus() == "a:Aurora home" else DPAD_UP)
-if focus() == "search":
+    in_bar = cdp.eval("!!document.activeElement.closest('#bar, #side')")
+    key(DPAD_RIGHT if in_bar and where_menu == "top" else DPAD_RIGHT if focus() == "a:Aurora home" else DPAD_UP)
+if focus() == "button:Search":
+    key(DPAD_CENTER)
+    time.sleep(1)
+    if focus() != "search":
+        shot("7b-search-closed")
+        sys.exit("FAIL: OK on the search button did not open the search box (at %s)" % focus())
+    print("ok: the remote reaches search in the top bar, and OK opens it")
+elif focus() == "search":
     key(DPAD_DOWN)
     if focus() == "search" or keyboard_shown():
         shot("7b-stuck-search")
         sys.exit("FAIL: the remote is stuck in the search box")
     print("ok: the search box does not take over the remote")
 else:
-    print("note: the remote did not pass the search box on the way up (at %s)" % focus())
+    print("note: the remote did not reach search on the way up (at %s)" % focus())
 
 hide_keyboard()
 # 8. Back at the top level offers changing server; choosing it returns to the connect screen.

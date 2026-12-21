@@ -1,4 +1,4 @@
-// Made by scripts/legacy-js.sh from app.js (sha256 eb5a60b92d35b490652838f2f8943e63198f09623c5243b11377683e92e1d453), for older TV browsers. Do not edit.
+// Made by scripts/legacy-js.sh from app.js (sha256 59670536b6d97f1a3d91e7b7f3a3495667b4bf2bd53a4b052f4ab05202d73817), for older TV browsers. Do not edit.
 "use strict";
 var __defProp = Object.defineProperty;
 var __defProps = Object.defineProperties;
@@ -78,6 +78,9 @@ const IC = {
   lock: "M18 8h-1V6a5 5 0 0 0-10 0v2H6a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V10a2 2 0 0 0-2-2zM9 6a3 3 0 0 1 6 0v2H9V6z",
   shuffle: "M10.59 9.17L5.41 4 4 5.41l5.17 5.17 1.42-1.41zM14.5 4l2.04 2.04L4 18.59 5.41 20 17.96 7.46 20 9.5V4h-5.5zm.33 9.41l-1.41 1.41 3.13 3.13L14.5 20H20v-5.5l-2.04 2.04-3.13-3.13z",
   menu: "M3 18h18v-2H3v2zm0-5h18v-2H3v2zm0-7v2h18V6H3z",
+  replay: "M12 5V1L7 6l5 5V7c3.31 0 6 2.69 6 6s-2.69 6-6 6-6-2.69-6-6H4c0 4.42 3.58 8 8 8s8-3.58 8-8-3.58-8-8-8z",
+  sort: "M3 18h6v-2H3v2zM3 6v2h18V6H3zm0 7h12v-2H3v2z",
+  list: "M3 13h2v-2H3v2zm0 4h2v-2H3v2zm0-8h2V7H3v2zm4 4h14v-2H7v2zm0 4h14v-2H7v2zM7 7v2h14V7H7z",
   warn: "M1 21h22L12 2 1 21zm12-3h-2v-2h2v2zm0-4h-2v-4h2v4z"
 };
 const ic = (n, sz = 22) => `<svg viewBox="0 0 24 24" width="${sz}" height="${sz}" fill="currentColor" aria-hidden="true"><path d="${IC[n]}"/></svg>`;
@@ -221,6 +224,7 @@ async function boot() {
   $("#nav").innerHTML = link("/", "home", "Home") + libs.map((l) => link("/lib/" + l.id, kindIcon[l.kind] || "film", l.name)).join("") + (liveInfo.total || passLocked() && me.admin ? link("/live", "livetv", "Live TV") : "") + link("/mylist", "bookmark", "My List") + (reqOn() ? link("/discover", "explore", "Discover") + link("/requests", "inbox", "Requests") : "") + `<a href="#/search" data-r="/search" id="navsearch">${ic("search", 24)}<span>Search</span></a>` + link("/admin", "gear", "Settings");
   $("#navsearch").onclick = (e) => {
     e.preventDefault();
+    $("#bar").classList.add("searching");
     $("#search").focus();
   };
   $("#bell").hidden = !reqOn();
@@ -256,6 +260,7 @@ function renderLogin() {
   if (dpad) dpadFocus($("#u"));
 }
 $("#msearch").innerHTML = ic("search", 22);
+$("#setlink").innerHTML = ic("gear", 22);
 $("#msearch").onclick = () => {
   $("#bar").classList.add("searching");
   $("#search").focus();
@@ -287,6 +292,7 @@ const thumbOf = (m) => m.kind === "music" ? "" : `/api/media/${m.id}/thumb`;
 const phArt = (title, poster) => `<div class="ph gen">${artFor(title)}${poster ? `<div class="gtt"><b>${esc(title)}</b></div>` : ""}</div>`;
 const imgTag = (src) => src ? `<img loading="lazy" src="${esc(src)}" alt="" onload="this.classList.add('in')" onerror="this.remove()">` : "";
 const wideArt = (m) => m.backdrop || thumbOf(m) || m.poster || "";
+const firstGenre = (m) => (m.genres || "").split(",")[0].trim();
 const minsLeft = (m) => m.duration && m.position ? Math.max(1, Math.round((m.duration - m.position) / 60)) + " min left" : "";
 function cardItem(m, o = {}) {
   const wide = o.ratio === "w";
@@ -296,21 +302,23 @@ function cardItem(m, o = {}) {
   const watched = m.watched ? `<span class="badge">${ic("check", 14)}</span>` : "";
   const bar = pct ? `<div class="bar"><i style="width:${pct}%"></i></div>` : "";
   if (wide) {
-    const sub2 = [m.kind === "show" ? `S${m.season} · E${m.episode}` : m.year || "", o.play && pct ? minsLeft(m) : m.kind === "show" ? "" : dur(m.duration)].filter(Boolean).join("&nbsp;&nbsp;");
+    const left = o.play && pct ? minsLeft(m) : "";
+    const sub2 = m.kind === "show" ? [`S${m.season} · E${m.episode}`, left || esc(m.title)].filter(Boolean).join(" · ") : [m.year, left || firstGenre(m) || dur(m.duration)].filter(Boolean).join(" · ");
     return `<a class="card w" ${target} title="${esc(title)}">
-      <div class="thumb">${phArt(title)}${imgTag(wideArt(m))}<div class="shade"></div>${watched}
-      <div class="cap"><div class="t">${esc(title)}</div><div class="s">${sub2}</div></div>
-      <button class="pbtn" data-play="${m.id}" aria-label="Play ${esc(title)}">${ic("play", 22)}</button>${bar}</div></a>`;
+      <div class="thumb">${phArt(title)}${imgTag(wideArt(m))}${watched}${m.kind === "show" ? `<span class="epb">S${m.season} E${m.episode}</span>` : ""}
+      <button class="pbtn" data-play="${m.id}" aria-label="Play ${esc(title)}">${ic("play", 22)}</button>${bar}</div>
+      <div class="t">${esc(title)}</div><div class="s">${sub2}</div></a>`;
   }
   const src = m.poster || thumbOf(m);
-  const sub = m.kind === "show" ? `S${m.season} · E${m.episode}` : m.kind === "music" ? esc(m.artist) : m.year || dur(m.duration);
+  const sub = m.kind === "show" ? `S${m.season} · E${m.episode}` : m.kind === "music" ? esc(m.artist) : [m.year, firstGenre(m) || dur(m.duration)].filter(Boolean).join(" · ");
   return `<a class="card" ${target}>
     <div class="thumb">${phArt(title, true)}${imgTag(src)}${watched}
     <button class="pbtn" data-play="${m.id}" aria-label="Play">${ic("play", 28)}</button>${bar}</div>
     <div class="t" title="${esc(title)}">${esc(title)}</div><div class="s">${sub}</div></a>`;
 }
 const showArt = (s) => s.backdrop || (s.thumbId ? `/api/media/${s.thumbId}/thumb` : "") || s.poster || "";
-const cardShow = (s, wide) => wide === true ? `<a class="card w" href="#/show/${enc(s.name)}" title="${esc(s.name)}"><div class="thumb">${phArt(s.name)}${imgTag(showArt(s))}<div class="shade"></div><div class="cap"><div class="t">${esc(s.name)}</div><div class="s">${s.episodes} episode${s.episodes === 1 ? "" : "s"}</div></div></div></a>` : `<a class="card" href="#/show/${enc(s.name)}"><div class="thumb">${phArt(s.name, true)}${imgTag(s.poster || (s.thumbId ? `/api/media/${s.thumbId}/thumb` : ""))}</div><div class="t" title="${esc(s.name)}">${esc(s.name)}</div><div class="s">${s.episodes} episode${s.episodes === 1 ? "" : "s"}</div></a>`;
+const showSub = (s) => [s.year, s.seasons ? `${s.seasons} season${s.seasons === 1 ? "" : "s"}` : `${s.episodes} episode${s.episodes === 1 ? "" : "s"}`].filter(Boolean).join(" · ");
+const cardShow = (s, wide) => wide === true ? `<a class="card w" href="#/show/${enc(s.name)}" title="${esc(s.name)}"><div class="thumb">${phArt(s.name)}${imgTag(showArt(s))}</div><div class="t">${esc(s.name)}</div><div class="s">${showSub(s)}</div></a>` : `<a class="card" href="#/show/${enc(s.name)}"><div class="thumb">${phArt(s.name, true)}${imgTag(s.poster || (s.thumbId ? `/api/media/${s.thumbId}/thumb` : ""))}</div><div class="t" title="${esc(s.name)}">${esc(s.name)}</div><div class="s">${showSub(s)}</div></a>`;
 async function loadMyList() {
   try {
     myList = new Set((await api("/mylist")).map((e) => e.kind + ":" + e.ref));
@@ -318,7 +326,7 @@ async function loadMyList() {
     myList = /* @__PURE__ */ new Set();
   }
 }
-const listBtn = (key, cls = "round") => `<button class="${cls} ${myList.has(key) ? "on" : ""}" data-list="${esc(key)}" title="${myList.has(key) ? "Remove from My List" : "Add to My List"}" aria-label="${myList.has(key) ? "Remove from My List" : "Add to My List"}">${ic(myList.has(key) ? "check" : "plus", 22)}${cls === "round" ? "" : `<span>&nbsp;${myList.has(key) ? "In My List" : "My List"}</span>`}</button>`;
+const listBtn = (key, cls = "round") => `<button class="${cls} ${myList.has(key) ? "on" : ""}" data-list="${esc(key)}" title="${myList.has(key) ? "Remove from My List" : "Add to My List"}" aria-label="${myList.has(key) ? "Remove from My List" : "Add to My List"}">${ic(myList.has(key) ? "check" : "plus", 22)}${cls.split(" ").includes("round") ? "" : `<span>&nbsp;${myList.has(key) ? "In My List" : "My List"}</span>`}</button>`;
 async function toggleList(key) {
   const i = key.indexOf(":"), on = !myList.has(key);
   await api("/mylist", on ? "PUT" : "DELETE", { kind: key.slice(0, i), ref: key.slice(i + 1) });
@@ -326,7 +334,7 @@ async function toggleList(key) {
   $$("[data-list]").forEach((b) => {
     if (b.dataset.list !== key) return;
     const n = document.createElement("div");
-    n.innerHTML = listBtn(key, b.classList.contains("round") ? "round" : "ghost");
+    n.innerHTML = listBtn(key, [...b.classList].filter((c) => c !== "on").join(" ") || "round");
     const nb = n.firstElementChild;
     b.className = nb.className;
     b.title = nb.title;
@@ -340,6 +348,19 @@ function cardAlbum(a) {
   return `<a class="card album" href="#/album/${enc(a.artist)}/${enc(a.album)}"><div class="thumb" style="background:${gradient(a.album + a.artist)}">${esc((a.album || "?")[0].toUpperCase())}</div><div class="t">${esc(a.album || "Unknown album")}</div><div class="s">${esc(a.artist || "Unknown artist")} · ${a.tracks.length} tracks</div></a>`;
 }
 const ratioOf = (items) => items.some((i) => i.poster) ? "p" : "w";
+const metaLine = (tags, rating) => [...tags.filter(Boolean).map((t) => `<span>${esc(t)}</span>`), rating ? `<span class="star"><b>★</b> ${(+rating).toFixed(1)}</span>` : ""].filter(Boolean).join('<i class="dot"></i>');
+const techCache = /* @__PURE__ */ new Map();
+function techInfo(id) {
+  if (!techCache.has(id)) techCache.set(id, api(`/media/${id}/streams`).catch(() => ({})));
+  return techCache.get(id);
+}
+async function techChips(id) {
+  const st = await techInfo(id);
+  if (!st || !st.video) return "";
+  const v = st.video, h = v.height, w = v.width, res = w >= 3800 || h >= 2e3 ? "4K" : w >= 1900 || h >= 1e3 ? "HD" : "";
+  const a = (st.audio || []).find((x) => x.default) || (st.audio || [])[0], ch = a && { 6: "5.1", 8: "7.1" }[a.channels];
+  return [res, v.hdr, v.atmos ? "Dolby Atmos" : ch ? ch : ""].filter(Boolean).map((x) => `<span class="chip">${esc(x)}</span>`).join("");
+}
 function row(title, html, href) {
   return `<div class="rowhead"><h2>${esc(title)}</h2><button class="ib" data-scroll="-1" aria-label="Scroll left">${ic("left")}</button><button class="ib" data-scroll="1" aria-label="Scroll right">${ic("right")}</button>${href ? `<a class="seeall" href="${href}">See All ${ic("right", 18)}</a>` : ""}</div><div class="rowscroll">${html}</div>`;
 }
@@ -366,6 +387,7 @@ async function route() {
   clearInterval(featTimer);
   document.body.classList.toggle("home", h === "/");
   $$("#nav a").forEach((a) => a.classList.toggle("on", a.dataset.r === h || a.dataset.r !== "/" && (h.startsWith(a.dataset.r + "/") || h.startsWith(a.dataset.r + "?"))));
+  $("#setlink").classList.toggle("on", h.startsWith("/admin"));
   if (innerWidth <= 900) (_a2 = $("#nav a.on")) == null ? void 0 : _a2.scrollIntoView({ inline: "nearest", block: "nearest" });
   if (!again) {
     app.innerHTML = skeleton();
@@ -443,8 +465,8 @@ async function pageHome() {
   const [cont, next, movies, eps, shows] = await Promise.all([api("/continue"), api("/nextup"), api("/media?kind=movie&sort=recent&limit=20"), api("/media?kind=show&sort=recent&limit=20"), api("/shows")]);
   const libOf = (kind) => libs.find((l) => l.kind === kind), href = (kind) => libOf(kind) ? "#/lib/" + libOf(kind).id : "";
   const best = (list) => list.filter((f) => f.art).sort((a, b) => b.real - a.real);
-  const fm = best(movies.map((m) => ({ key: "media:" + m.id, title: m.title, art: m.backdrop || thumbOf(m), real: !!m.backdrop, overview: m.overview, href: "#/item/" + m.id, playId: m.id, tags: [m.year, dur(m.duration)].filter(Boolean) })));
-  const fs = best(shows.map((s) => ({ key: "show:" + s.name, title: s.name, art: showArt(s), real: !!s.backdrop, overview: s.overview, href: "#/show/" + enc(s.name), show: s.name, tags: [s.year, `${s.seasons} Season${s.seasons === 1 ? "" : "s"}`, `${s.episodes} Episodes`].filter(Boolean) })));
+  const fm = best(movies.map((m) => ({ key: "media:" + m.id, title: m.title, art: m.backdrop || thumbOf(m), real: !!m.backdrop, overview: m.overview, href: "#/item/" + m.id, playId: m.id, rating: m.rating, tags: [m.year, m.genres, dur(m.duration)].filter(Boolean) })));
+  const fs = best(shows.map((s) => ({ key: "show:" + s.name, title: s.name, art: showArt(s), real: !!s.backdrop, overview: s.overview, href: "#/show/" + enc(s.name), show: s.name, rating: s.rating, tags: [s.year, s.genres, `${s.seasons} Season${s.seasons === 1 ? "" : "s"}`].filter(Boolean) })));
   const feats = [];
   for (let i = 0; feats.length < 5 && (i < fm.length || i < fs.length); i++) {
     if (fm[i]) feats.push(fm[i]);
@@ -457,8 +479,8 @@ async function pageHome() {
     <div class="fdots">${feats.map((_, i) => `<button data-feat="${i}" aria-label="Featured ${i + 1}"></button>`).join("")}</div></section>`;
   if (cont.length && !hid.has("continue")) out += row("Continue Watching", cont.map((m) => cardItem(m, { ratio: "w", play: true })).join(""));
   if (next.length && !hid.has("nextup")) out += row("Next Up", next.map((m) => cardItem(m, { ratio: "w" })).join(""));
-  if (movies.length && !hid.has("movies")) out += row("Recently Added Movies", movies.map((m) => cardItem(m, { ratio: "w" })).join(""), href("movie"));
-  if (shows.length && !hid.has("shows")) out += row("TV Shows", shows.map((s) => cardShow(s, true)).join(""), href("show"));
+  if (movies.length && !hid.has("movies")) out += row("Recently Added Movies", movies.map((m) => cardItem(m, { ratio: ratioOf(movies) })).join(""), href("movie"));
+  if (shows.length && !hid.has("shows")) out += row("TV Shows", shows.map((s) => cardShow(s, !shows.some((x) => x.poster))).join(""), href("show"));
   if (eps.length && !hid.has("episodes")) out += row("Recently Added Episodes", eps.map((m) => cardItem(m, { ratio: "w" })).join(""), href("show"));
   if (libs.length && !hid.has("browse")) {
     const kindIcon = { movie: "film", show: "tv", music: "music" };
@@ -477,11 +499,14 @@ async function pageHome() {
       $("#fart").innerHTML = artFor(f.title);
       back.classList.toggle("soft", !f.real);
       bgs.forEach((b) => b.classList.toggle("on", b === back));
-      $("#fin").innerHTML = `<div class="ftag">FEATURED</div><h1 class="ftitle">${esc(f.title)}</h1>
-        <div class="fmeta">${f.tags.map((t, n) => n ? `<span>${esc(t)}</span>` : `<span class="tag">${esc(t)}</span>`).join("")}</div>
+      $("#fin").innerHTML = `<div class="ftag"><i></i>New on Aurora</div><h1 class="ftitle">${esc(f.title)}</h1>
+        <div class="fmeta">${metaLine(f.tags, f.rating)}</div><div class="fchips" id="fchips"></div>
         ${f.overview ? `<p class="fov">${esc(f.overview)}</p>` : ""}
         <div class="actions"><button class="big" ${f.playId ? `data-play="${f.playId}"` : `data-playshow="${esc(f.show)}"`}>${ic("play", 22)}&nbsp;Play</button>
-        <a class="btn ghost big" href="${f.href}">${ic("info", 20)}&nbsp;More Info</a>${listBtn(f.key)}</div>`;
+        ${listBtn(f.key, "ghost big glass")}<a class="round" href="${f.href}" aria-label="More about ${esc(f.title)}" data-tip="More info">${ic("info", 24)}</a></div>`;
+      if (f.playId) techChips(f.playId).then((c) => {
+        if ($("#fchips") && feats[cur2] === f) $("#fchips").innerHTML = c;
+      });
       $$("#feat .fdots button").forEach((d, n) => d.classList.toggle("on", n === cur2));
     };
     $$("#feat .fdots button").forEach((d) => d.onclick = () => {
@@ -535,6 +560,7 @@ async function pageLib(lid, nid) {
   }
   const isShow = lib.kind === "show";
   const data = isShow ? await api("/shows") : await api(`/media?library=${lid}&kind=movie&sort=${st.sort}&limit=2000${st.unwatched ? "&unwatched=1" : ""}`);
+  const byTitle = isShow || st.sort === "title";
   afterRender = () => {
     wireFilter();
     if (!isShow) {
@@ -547,13 +573,36 @@ async function pageLib(lid, nid) {
         route();
       };
     }
+    if ($("#libshuf")) $("#libshuf").onclick = () => {
+      const pick = data[Math.floor(Math.random() * data.length)];
+      if (!pick) return;
+      isShow ? playShow(pick.name) : play(pick.id);
+    };
+    $$(".az [data-az]").forEach((b) => b.onclick = () => {
+      const card = $$("#grid .card").find((c) => {
+        var _a2;
+        return !c.hidden && azKey((_a2 = c.querySelector(".t")) == null ? void 0 : _a2.textContent) >= b.dataset.az;
+      });
+      if (card) {
+        card.scrollIntoView({ block: "center" });
+        dpad ? dpadFocus(card) : card.focus({ preventScroll: true });
+      }
+    });
   };
-  const cards = isShow ? data.map(cardShow).join("") : data.map((m) => cardItem(m, { ratio: ratioOf(data) })).join("");
-  return `<div class="toolbar"><h1>${esc(lib.name)}</h1><span class="mut">${data.length} ${isShow ? "shows" : "movies"}</span><span class="sp"></span><input id="flt" type="search" placeholder="Filter…">
-    ${isShow ? "" : `<select id="srt"><option value="title" ${st.sort === "title" ? "selected" : ""}>A–Z</option><option value="recent" ${st.sort === "recent" ? "selected" : ""}>Recently added</option><option value="year" ${st.sort === "year" ? "selected" : ""}>Year</option></select>
-    <label><input type="checkbox" id="unw" ${st.unwatched ? "checked" : ""}> Unwatched</label>`}</div>
-    ${data.length ? `<div class="grid ${isShow ? "p" : ratioOf(data)}" id="grid">${cards}</div>` : empty("film", lib.scanning ? "Scanning your library…" : "Nothing found.", `<p class="mut">${esc(lib.path)}</p>${me.admin ? '<p><a href="#/admin"><button class="ghost">Manage libraries</button></a></p>' : ""}`)}`;
+  const cards = isShow ? data.map((s) => cardShow(s, !data.some((x) => x.poster))).join("") : data.map((m) => cardItem(m, { ratio: ratioOf(data) })).join("");
+  const letters = new Set(data.map((x) => azKey(isShow ? x.name : x.title)[0]));
+  const az = byTitle && data.length > 24 ? `<nav class="az" aria-label="Jump to a letter">${"#ABCDEFGHIJKLMNOPQRSTUVWXYZ".split("").map((c) => letters.has(c) ? `<button data-az="${c}" aria-label="Jump to ${c}">${c}</button>` : `<span>${c}</span>`).join("")}</nav>` : "";
+  return `<div class="toolbar libbar"><h1>${esc(lib.name)}</h1><span class="n">${data.length} ${isShow ? data.length === 1 ? "show" : "shows" : data.length === 1 ? "film" : "films"}</span><span class="sp"></span>
+    <label class="lpill find">${ic("search", 18)}<input id="flt" type="search" placeholder="Filter" aria-label="Filter"></label>
+    ${isShow ? "" : `<label class="lpill">${ic("sort", 18)}<select id="srt" aria-label="Order"><option value="title" ${st.sort === "title" ? "selected" : ""}>A–Z</option><option value="recent" ${st.sort === "recent" ? "selected" : ""}>Recently added</option><option value="year" ${st.sort === "year" ? "selected" : ""}>Year</option></select></label>
+    <label class="lpill"><input type="checkbox" id="unw" ${st.unwatched ? "checked" : ""}> Unwatched</label>`}
+    ${data.length ? `<button class="lpill" id="libshuf">${ic("shuffle", 18)}&nbsp;Shuffle</button>` : ""}</div>
+    ${data.length ? `<div class="grid ${isShow ? data.some((x) => x.poster) ? "p" : "w" : ratioOf(data)}" id="grid">${cards}</div>${az}` : empty("film", lib.scanning ? "Scanning your library…" : "Nothing found.", `<p class="mut">${esc(lib.path)}</p>${me.admin ? '<p><a href="#/admin"><button class="ghost">Manage libraries</button></a></p>' : ""}`)}`;
 }
+const azKey = (t) => {
+  const k = (t || "").trim().toUpperCase().replace(/^(THE|A|AN) /, "");
+  return /^[A-Z]/.test(k) ? k : "#" + k;
+};
 function wireFilter() {
   const f = $("#flt");
   if (!f) return;
@@ -596,22 +645,32 @@ async function pageItem(id) {
       route();
     };
     if ($("#a-fix")) $("#a-fix").onclick = () => fixMatch(id, "movie", m.title);
-    api(`/media/${id}/streams`).then((st) => {
-      const c = $(".hero .chips");
-      if (!c || !st.video || location.hash !== "#/item/" + id) return;
-      const h = st.video.height, w = st.video.width, res = w >= 3800 || h >= 2e3 ? "4K" : w >= 1900 || h >= 1e3 ? "1080p" : w >= 1260 || h >= 700 ? "720p" : h ? h + "p" : "";
-      const a = st.audio.find((x) => x.default) || st.audio[0], ch = a && { 1: "Mono", 2: "Stereo", 6: "5.1", 8: "7.1" }[a.channels];
-      c.insertAdjacentHTML("beforeend", [res, codecName(st.video.codec), a && codecName(a.codec) + (ch ? " " + ch : "")].filter(Boolean).map((x) => `<span class="chip tech">${esc(x)}</span>`).join(""));
-    }).catch(() => {
+    techLine(id);
+    techChips(id).then((c) => {
+      if ($("#tchips") && location.hash === "#/item/" + id) $("#tchips").innerHTML = c;
     });
   };
-  return `<div class="hero"><div class="bd ${m.backdrop ? "clear" : ""}" style="background-image:url('${esc(m.backdrop || src)}')"></div><div class="in">
+  const ep = m.kind === "show" ? `<p class="epline">Season ${m.season} · Episode ${m.episode}${m.title && m.title !== m.show ? " — " + esc(m.title) : ""}</p>` : "";
+  const tags = [m.year, m.genres, m.duration ? dur(m.duration) : ""].filter(Boolean);
+  const round = (id2, icon, tip, extra = "") => `<button class="round" ${id2 ? `id="${id2}"` : ""} aria-label="${tip}" data-tip="${tip}" ${extra}>${ic(icon, 24)}</button>`;
+  return `<div class="hero big"><div class="bd ${m.backdrop ? "clear" : ""}" style="background-image:url('${esc(m.backdrop || src)}')"></div><div class="in">
     <div class="pic ${m.poster ? "" : "w"}">${phArt(title, !!m.poster)}${imgTag(m.poster || m.backdrop || src)}</div>
-    <div class="info"><h1>${esc(title)}</h1>
-    <div class="chips">${m.kind === "show" ? `<span class="chip">Season ${m.season}</span><span class="chip">Episode ${m.episode}</span>` : ""}${m.year ? `<span class="chip">${m.year}</span>` : ""}${m.duration ? `<span class="chip">${dur(m.duration)}</span>` : ""}${m.watched ? '<span class="chip">✓ Watched</span>' : ""}</div>
-    <p class="overview">${esc(m.overview || "")}</p>
-    <div class="actions"><button id="a-play">${ic("play", 18)}&nbsp;${resumable ? "Resume from " + clock(m.position) : "Play"}</button>${resumable ? '<button id="a-start" class="ghost">Start over</button>' : ""}
-    <button id="a-mark" class="ghost">${m.watched ? "Mark unwatched" : "Mark watched"}</button>${m.kind === "movie" ? listBtn("media:" + m.id, "ghost") : ""}${me.admin && m.kind === "movie" ? '<button id="a-fix" class="ghost">Fix match…</button>' : ""}${can(PM.issues) ? `<button class="ghost" data-report="${m.id}">${ic("flag", 18)}&nbsp;Report a problem</button>` : ""}${m.kind === "show" ? `<a href="#/show/${enc(m.show)}"><button class="ghost">View all episodes</button></a>` : ""}</div></div></div></div>`;
+    <div class="info"><h1>${esc(title)}</h1>${ep}
+    <div class="fmeta">${metaLine(tags, m.rating)}${m.watched ? '<i class="dot"></i><span>✓ Watched</span>' : ""}</div><div class="fchips" id="tchips"></div>
+    <p class="overview">${esc(m.overview || "")}</p><div class="tech" id="tech"></div>
+    <div class="actions"><button id="a-play" class="big">${ic("play", 22)}&nbsp;${resumable ? "Resume from " + clock(m.position) : "Play"}</button>
+    ${resumable ? round("a-start", "replay", "Start over") : ""}${round("a-mark", "check", m.watched ? "Mark unwatched" : "Mark watched")}${m.kind === "movie" ? listBtn("media:" + m.id, "round") : ""}
+    ${me.admin && m.kind === "movie" ? round("a-fix", "edit", "Fix match") : ""}${can(PM.issues) ? round("", "flag", "Report a problem", `data-report="${m.id}"`) : ""}
+    ${m.kind === "show" ? `<a class="round" href="#/show/${enc(m.show)}" aria-label="All episodes" data-tip="All episodes">${ic("list", 24)}</a>` : ""}</div></div></div></div>`;
+}
+async function techLine(id) {
+  const st = await techInfo(id), box = $("#tech");
+  if (!box || !st || !st.video) return;
+  const v = st.video, h = v.height, w = v.width, res = w >= 3800 || h >= 2e3 ? "4K" : w >= 1900 || h >= 1e3 ? "1080p" : w >= 1260 || h >= 700 ? "720p" : h ? h + "p" : "";
+  const a = (st.audio || []).find((x) => x.default) || (st.audio || [])[0], ch = a && { 1: "Mono", 2: "Stereo", 6: "5.1", 8: "7.1" }[a.channels];
+  const sub = (st.subs || []).find((x) => x.default) || (st.subs || [])[0];
+  const part = (label, value) => value ? `<div><small>${label}</small>${esc(value)}</div>` : "";
+  box.innerHTML = part("Version", [res, v.hdr, codecName(v.codec)].filter(Boolean).join(" · ")) + part("Audio", a ? [a.label && !/^(Audio|Track)\b/i.test(a.label) && a.label.split(" · ")[0], codecName(a.codec) + (ch ? " " + ch : ""), v.atmos ? "Dolby Atmos" : ""].filter(Boolean).join(" · ") : "") + part("Subtitles", sub ? (sub.label || "").replace(/ \(file\)$/, "") + ((st.subs || []).length > 1 ? ` +${st.subs.length - 1} more` : "") : "None");
 }
 async function pageShow(name) {
   const eps = await api(`/media?show=${enc(name)}&sort=episode&limit=2000`);
@@ -624,8 +683,8 @@ async function pageShow(name) {
   if (!seasons.includes(sel)) sel = next.season;
   const rows = (s) => eps.filter((e) => e.season === s).map((e) => {
     const pct = e.duration && e.position ? Math.min(100, e.position / e.duration * 100) : 0;
-    return `<div data-play="${e.id}"><div class="et">${imgTag(thumbOf(e))}${pct ? `<div class="bar"><i style="width:${pct}%"></i></div>` : ""}</div><span class="en">${e.episode}</span>
-    <div class="g"><b>${esc(e.title)}</b><span class="mut">${dur(e.duration)}${e.watched ? " · ✓ watched" : ""}</span></div>
+    return `<div data-play="${e.id}"><div class="et">${phArt(name)}${imgTag(thumbOf(e))}${pct ? `<div class="bar"><i style="width:${pct}%"></i></div>` : ""}${e.watched ? `<span class="badge">${ic("check", 14)}</span>` : ""}</div><span class="en">${e.episode}</span>
+    <div class="g"><b>${esc(e.title)}</b><span class="mut">${dur(e.duration)}${e.watched ? " · Watched" : pct ? " · " + minsLeft(e) : ""}</span></div>
     <button class="ghost sm" data-watch="${e.id}" data-w="${e.watched ? 1 : 0}" title="Toggle watched">${e.watched ? "Unwatch" : "Mark watched"}</button></div>`;
   }).join("");
   afterRender = () => {
@@ -638,10 +697,12 @@ async function pageShow(name) {
       $("#eps").innerHTML = rows(+c.dataset.s);
     });
   };
-  return `<div class="hero"><div class="bd ${first.backdrop ? "clear" : ""}" style="background-image:url('${esc(first.backdrop || first.poster || thumbOf(first))}')"></div><div class="in"><div class="pic">${phArt(name, true)}${imgTag(first.poster || thumbOf(first))}</div>
-    <div class="info"><h1>${esc(name)}</h1><div class="chips"><span class="chip">${seasons.length} season${seasons.length > 1 ? "s" : ""}</span><span class="chip">${eps.length} episodes</span>${left === 0 ? '<span class="chip">✓ All watched</span>' : `<span class="chip">${left} unwatched</span>`}</div>
+  const years = eps.map((e) => e.year).filter(Boolean), y0 = years.length ? Math.min(...years) : 0;
+  const tags = [y0, first.genres, `${seasons.filter((x) => x > 0).length || seasons.length} Season${seasons.length > 1 ? "s" : ""}`, left === 0 ? "✓ All watched" : `${left} unwatched`];
+  return `<div class="hero big"><div class="bd ${first.backdrop ? "clear" : ""}" style="background-image:url('${esc(first.backdrop || first.poster || thumbOf(first))}')"></div><div class="in"><div class="pic">${phArt(name, true)}${imgTag(first.poster || thumbOf(first))}</div>
+    <div class="info"><h1>${esc(name)}</h1><div class="fmeta">${metaLine(tags, first.rating)}</div>
     <p class="overview">${esc(first.overview || "")}</p>
-    <div class="actions"><button id="a-play">${ic("play", 18)}&nbsp;${next.position > 10 ? "Resume" : left === eps.length ? "Play" : "Play next"} S${next.season}E${next.episode}</button>${listBtn("show:" + name, "ghost")}${me.admin ? '<button id="a-fix" class="ghost">Fix match…</button>' : ""}${can(PM.issues) ? `<button class="ghost" id="a-report">${ic("flag", 18)}&nbsp;Report a problem</button>` : ""}</div></div></div></div>
+    <div class="actions"><button id="a-play" class="big">${ic("play", 22)}&nbsp;${next.position > 10 ? "Resume" : left === eps.length ? "Play" : "Play next"} S${next.season} · E${next.episode}</button>${listBtn("show:" + name, "round")}${me.admin ? `<button class="round" id="a-fix" aria-label="Fix match" data-tip="Fix match">${ic("edit", 24)}</button>` : ""}${can(PM.issues) ? `<button class="round" id="a-report" aria-label="Report a problem" data-tip="Report a problem">${ic("flag", 24)}</button>` : ""}</div></div></div></div>
     <div class="chips tabs" style="margin-top:20px">${seasons.map((s) => `<span class="chip ${s === sel ? "sel" : ""}" data-s="${s}">${s === 0 ? "Specials" : "Season " + s}</span>`).join("")}</div><div class="eplist" id="eps">${rows(sel)}</div>`;
 }
 async function pageAlbum(artist, album) {
@@ -1383,7 +1444,11 @@ document.addEventListener("keydown", (e) => {
   if (e.key === "/" && !typing) {
     e.preventDefault();
     const f = $("#setfind");
-    (f && f.offsetParent ? f : $("#search")).focus();
+    if (f && f.offsetParent) f.focus();
+    else {
+      $("#bar").classList.add("searching");
+      $("#search").focus();
+    }
     return;
   }
   if (typing || e.ctrlKey || e.metaKey || e.altKey) return;
@@ -3477,7 +3542,7 @@ function fixMatch(id, kind, name) {
       $("#mres").innerHTML = r.length ? `<div class="mlist">${r.map((c, i) => `<div data-pick="${i}">${c.poster ? `<img src="${esc(c.poster)}" alt="">` : '<span class="ph2"></span>'}<div><b>${esc(c.title)}</b> <span class="mut">${c.year || ""}</span><div class="mut" style="font-size:13px">${esc((c.overview || "").slice(0, 160))}</div></div></div>`).join("")}</div>` : "No results.";
       $$("[data-pick]").forEach((el) => el.onclick = async () => {
         const c = r[+el.dataset.pick];
-        await api(`/media/${id}/match`, "POST", { tmdbId: c.id || 0, title: c.title, year: c.year, overview: c.overview, poster: c.poster, backdrop: c.backdrop, scope: kind === "show" ? "show" : "item" });
+        await api(`/media/${id}/match`, "POST", { tmdbId: c.id || 0, title: c.title, year: c.year, overview: c.overview, poster: c.poster, backdrop: c.backdrop, genres: c.genres || "", rating: c.rating || 0, scope: kind === "show" ? "show" : "item" });
         closeModal();
         toast("Match updated");
         route();
@@ -3699,7 +3764,7 @@ window.auroraBack = () => {
   }
   return false;
 };
-const firstStop = (all) => all.find((el) => el.matches(".gp.live")) || all.find((el) => el.matches(".gp:not(.past):not(.none)")) || all.find((el) => el.matches(".chan")) || all.find((el) => el.closest("#app") && el.matches("a.card, .tracks>div, .eplist>div, .chan, .setnav a.on, #app button")) || all.find((el) => el.closest("#app")) || all.find((el) => el.matches("#nav a.on")) || all[0];
+const firstStop = (all) => all.find((el) => el.matches(".gp.live")) || all.find((el) => el.matches(".gp:not(.past):not(.none)")) || all.find((el) => el.matches(".chan")) || all.find((el) => el.matches("#a-play, .feat button.big")) || all.find((el) => el.closest("#app") && el.matches("a.card, .tracks>div, .eplist>div, .chan, .setnav a.on")) || all.find((el) => el.closest("#app") && el.matches("button")) || all.find((el) => el.closest("#app")) || all.find((el) => el.matches("#nav a.on")) || all[0];
 const mark = () => {
   $$(FOCUSABLE).forEach((el) => {
     if (!el.hasAttribute("tabindex") && (el.tabIndex < 0 || el.matches("a:not([href])"))) el.tabIndex = 0;
@@ -3800,25 +3865,33 @@ function leaves(t, key) {
 function nextStop(cur2, all, d) {
   var _a2;
   const c = cur2.getBoundingClientRect();
-  const mid = (r) => [r.left + r.width / 2, r.top + r.height / 2], cm = mid(c), inRail = !!cur2.closest("#side");
-  const nr = $("#nav").getBoundingClientRect(), menuDown = nr.height >= nr.width;
-  if (inRail && !menuDown && d[1] > 0) return null;
-  const inBar = !!cur2.closest("#bar"), inPage = !inRail && !inBar;
+  const mid = (r) => [r.left + r.width / 2, r.top + r.height / 2], cm = mid(c);
+  const nr = $("#nav").getBoundingClientRect(), menuAt = nr.height >= nr.width ? "side" : nr.top < innerHeight / 2 ? "top" : "bottom";
+  const zone = (el) => el.closest("#side") ? menuAt : el.closest("#bar") ? "top" : "page";
+  const zc = zone(cur2);
+  if (zc === "bottom" && d[1] > 0) return null;
+  if (zc === "top" && d[1] < 0) return null;
   const setnav = cur2.closest(".setnav"), alongSet = !!setnav && !!d[1] && getComputedStyle(setnav).position === "sticky";
-  const barBottom = $("#bar").getBoundingClientRect().bottom;
+  const topEdge = Math.max($("#bar").getBoundingClientRect().bottom, menuAt === "top" ? nr.bottom : 0);
   const best = { page: null, chrome: null };
   const earlier = cur2.matches(".gp") && d[0] < 0 && [...cur2.parentElement.children].some((x) => x !== cur2 && x.matches(".gp") && x.getBoundingClientRect().right <= c.left + 2);
   for (const el of all) {
     if (el === cur2 || el.contains(cur2)) continue;
-    const menu = !!el.closest("#side"), top = !!el.closest("#bar");
-    if (!inRail && menu && (menuDown ? d[1] : d[0])) continue;
-    if (inRail && (menuDown ? d[1] : d[0]) && !menu) continue;
-    if (inPage && top && !(d[1] < 0)) continue;
-    if (inPage && menu && !menuDown && d[1] < 0) continue;
-    if (inBar && d[0] && !top && !menu) continue;
-    if (alongSet && !el.closest(".setnav") && !(top && d[1] < 0)) continue;
+    const ze = zone(el);
+    if (zc === "page") {
+      if (ze === "side" && !(d[0] < 0)) continue;
+      if (ze === "top" && !(d[1] < 0)) continue;
+      if (ze === "bottom" && !(d[1] > 0)) continue;
+    } else if (zc === "side") {
+      if (d[1] && ze !== "side") continue;
+    } else if (zc === "bottom") {
+      if (d[0] && ze !== "bottom") continue;
+    } else {
+      if (d[0] && ze !== "top" && ze !== "side") continue;
+      if (d[1] > 0 && ze === "page" && el.getBoundingClientRect().top < topEdge - 4) continue;
+    }
+    if (alongSet && !el.closest(".setnav") && !(ze === "top" && d[1] < 0)) continue;
     if (earlier && !el.matches(".gp")) continue;
-    if (inBar && d[1] > 0 && !top && !menu && el.getBoundingClientRect().top < barBottom - 4) continue;
     const r = el.getBoundingClientRect(), m = mid(r);
     const ahead = d[0] ? (m[0] - cm[0]) * d[0] > 2 : (m[1] - cm[1]) * d[1] > 2;
     if (!ahead) continue;
@@ -3827,10 +3900,15 @@ function nextStop(cur2, all, d) {
     const off = hi > lo ? 0 : lo - hi;
     const centre = d[0] ? Math.abs(m[1] - cm[1]) : Math.abs(m[0] - cm[0]);
     const sc = (off ? 1e5 + off * 4 : 0) + Math.max(0, gap) * 2 + centre * (d[1] ? 1 : 0.5);
-    const group = inPage && (menu || top) ? "chrome" : "page";
+    const group = zc === "page" && ze !== "page" ? "chrome" : "page";
     if (!best[group] || sc < best[group].sc) best[group] = { el, sc, inline: !off };
   }
   const p = best.page, ch = best.chrome;
-  if (menuDown && ch && ch.inline && p && !p.inline && ch.el.closest("#side")) return ch.el;
-  return ((_a2 = p || ch) == null ? void 0 : _a2.el) || null;
+  if (menuAt === "side" && ch && ch.inline && p && !p.inline && ch.el.closest("#side")) return ch.el;
+  const to = ((_a2 = p || ch) == null ? void 0 : _a2.el) || null;
+  if (to && zc === "page" && menuAt === "top" && zone(to) === "top") {
+    const on = $("#nav a.on");
+    if (on && all.includes(on)) return on;
+  }
+  return to;
 }

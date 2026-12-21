@@ -844,3 +844,165 @@ input:not([type=checkbox]):not([type=radio]):not([type=range]):focus-visible,sel
 .setnav.tall{position:static;max-height:none}
 /* On a TV the highlight is seen from across the room: a thicker ring on buttons and links */
 html.tv :focus-visible{outline-width:3px;outline-offset:3px}
+
+/* ======================================================================================
+   The 2026 look: a bar across the top, big pictures that fade into the dark, titles and
+   details under every picture, quiet type. Sizes follow the screen, so a TV at 960x540
+   (Android TV) and one at 1920x1080 look the same, and text never gets too small to read.
+   ====================================================================================== */
+@font-face{font-family:Inter;font-style:normal;font-weight:400;font-display:swap;src:url(/fonts/inter-400.woff2) format("woff2")}
+@font-face{font-family:Inter;font-style:normal;font-weight:500;font-display:swap;src:url(/fonts/inter-500.woff2) format("woff2")}
+@font-face{font-family:Inter;font-style:normal;font-weight:600;font-display:swap;src:url(/fonts/inter-600.woff2) format("woff2")}
+@font-face{font-family:Inter;font-style:normal;font-weight:700;font-display:swap;src:url(/fonts/inter-700.woff2) format("woff2")}
+@font-face{font-family:"Inter Display";font-style:normal;font-weight:700;font-display:swap;src:url(/fonts/inter-display-700.woff2) format("woff2")}
+@font-face{font-family:"Inter Display";font-style:normal;font-weight:800 900;font-display:swap;src:url(/fonts/inter-display-900.woff2) format("woff2")}
+:root{--serif:"Inter Display",Inter,"Segoe UI",system-ui,sans-serif;--bg:#06070c;--pad:28px;--barh:64px}
+body{font-family:Inter,"Segoe UI",system-ui,-apple-system,Roboto,sans-serif}
+h1,h2,h3{font-family:"Inter Display",Inter,"Segoe UI",system-ui,sans-serif;letter-spacing:-.01em}
+
+/* --- the bar across the top (TVs and computers) --- */
+#setlink{display:none}
+@media(min-width:901px){
+  :root{--pad:40px;--pad:clamp(32px,4.2vw,80px);--barh:64px;--barh:clamp(60px,9vh,96px)}
+  body.in{padding-left:0}
+  header,body.in header{left:0;height:var(--barh);padding:0 var(--pad);gap:12px;justify-content:flex-end;background:linear-gradient(#06070cf2,#06070cb3 55%,#06070c00)}
+  header .mbrand{display:flex;margin-right:auto}header .mbrand svg.mword{height:30px;height:clamp(24px,3.2vh,36px)}
+  header .ib,#msearch,#setlink{display:inline-grid;place-items:center;width:44px;height:44px;border-radius:50%;background:#ffffff12;border:1px solid #ffffff1f;color:#e8eaf3;padding:0}
+  header .ib:hover,#setlink.on{background:#ffffff26}
+  header .searchbox{display:none}header.searching .searchbox{display:block}header.searching #msearch{display:none}
+  #usermenu .av{width:44px;height:44px}
+  #side{top:0;bottom:auto;left:calc(var(--pad) + 120px);right:calc(var(--pad) + 210px);height:var(--barh);width:auto;flex-direction:row;justify-content:center;align-items:center;padding:0;background:none;border:0;pointer-events:none;z-index:31}
+  #side>*{pointer-events:auto}#side .brand,#side .srv{display:none}
+  #nav{flex:0 1 auto;flex-direction:row;width:auto;max-width:100%;padding:5px;gap:2px;border-radius:999px;background:#ffffff10;border:1px solid #ffffff1a;backdrop-filter:blur(18px);overflow-x:auto;overflow-y:hidden;align-items:center}
+  #nav a{flex:none;flex-direction:row;width:auto;padding:8px 14px;border-radius:999px;font-size:14px;font-weight:500;color:#c6cad9;letter-spacing:0;gap:0}
+  #nav a svg{display:none}#nav a span{max-width:none}
+  #nav a:hover{background:#ffffff14;color:#fff}
+  #nav a.on,#nav a.on:hover{background:#fff;color:#0a0b10;box-shadow:none;font-weight:600}
+  #nav a:focus-visible{outline:3px solid var(--acc);outline-offset:3px}
+  #nav a[data-r="/admin"],#nav a#navsearch{display:none}
+  main{padding:calc(var(--barh) + 16px) var(--pad) 80px;max-width:none}
+  body.home main{padding-top:0}
+  #audiobar,body.in #audiobar{left:0}
+}
+@media(min-width:1200px){#nav a{padding:9px 18px;font-size:15px}}@media(min-width:1500px){#nav a{padding:10px 22px;font-size:17px}}
+
+/* --- buttons: a white one for what you came for, glass ones and round ones beside it --- */
+button.big,.btn.big{display:inline-flex;align-items:center;justify-content:center;gap:4px;height:52px;height:clamp(48px,5.4vh,62px);padding:0 28px;border-radius:999px;font-size:17px;font-size:clamp(16px,1.05vw,21px);font-weight:600}
+.actions button.big:not(.glass){background:#fff;color:#0a0b10;border:0}
+.actions button.big:not(.glass):hover{background:#e9ecf5}
+.glass,.actions .ghost.big{background:#ffffff1c;border:1px solid #ffffff2e;color:#fff;backdrop-filter:blur(14px)}
+.round{position:relative;display:inline-grid;place-items:center;flex:none;width:52px;height:52px;width:clamp(48px,5.4vh,62px);height:clamp(48px,5.4vh,62px);padding:0;border-radius:50%;background:#ffffff1c;border:1px solid #ffffff2e;color:#fff;backdrop-filter:blur(14px)}
+.round:hover{background:#ffffff30}.round.on{color:var(--acc)}
+.actions{display:flex;flex-wrap:wrap;align-items:center;gap:12px}
+.actions .big:focus-visible,.actions .round:focus-visible,.actions .glass:focus-visible{outline:0;box-shadow:0 0 0 3px var(--bg),0 0 0 6px var(--acc),0 14px 34px #0009}
+/* a round button says what it does when the remote (or the mouse) is on it */
+.round[data-tip]::after{content:attr(data-tip);position:absolute;top:calc(100% + 10px);left:50%;transform:translateX(-50%);white-space:nowrap;font:600 13px/1 Inter,sans-serif;padding:7px 10px;border-radius:8px;background:#000d;color:#fff;opacity:0;pointer-events:none;transition:opacity .15s;z-index:5}
+.round[data-tip]:hover::after,.round[data-tip]:focus-visible::after{opacity:1}
+
+/* --- the banner at the top of Home --- */
+.feat{margin:0 calc(-1 * var(--pad)) 0;height:100vh;min-height:480px;max-height:1200px}
+@media(min-width:901px){.feat{margin-bottom:-24vh}}
+.fbg{background-position:center 25%}
+.fshade{background:linear-gradient(90deg,var(--bg) 4%,#06070cd6 30%,#06070c55 58%,#06070c00 80%),linear-gradient(0deg,var(--bg) 22%,#06070c00 52%),linear-gradient(180deg,#06070caa,#06070c00 22%)}
+.fin{left:var(--pad);right:auto;top:auto;bottom:calc(24vh + 24px);max-width:min(780px,58%)}
+.ftag{display:inline-flex;align-items:center;gap:10px;border:0;padding:0;margin:0 0 14px;font-size:13px;font-size:clamp(12px,.8vw,15px);font-weight:700;letter-spacing:.18em;text-transform:uppercase;color:var(--acc)}
+.ftag:before{display:none}.ftag i{width:32px;height:2px;border-radius:2px;background:linear-gradient(90deg,var(--acc),var(--acc2))}
+.ftitle,.hero.big .info h1{margin:0 0 16px;font-family:"Inter Display",Inter,sans-serif;font-weight:900;font-size:56px;font-size:clamp(40px,5.6vw,108px);line-height:.93;letter-spacing:.035em;text-transform:uppercase;color:#fff;text-shadow:0 6px 30px #0007;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+@supports (-webkit-background-clip:text){.ftitle,.hero.big .info h1{background:linear-gradient(180deg,#fff 40%,#d6dcef);-webkit-background-clip:text;background-clip:text;color:transparent;text-shadow:none;filter:drop-shadow(0 6px 24px #0008)}}
+.fmeta{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;margin:0;color:#d8dbe8;font-size:16px;font-size:clamp(14px,1vw,20px)}
+.fmeta .dot{display:inline-block;width:4px;height:4px;border-radius:50%;background:#ffffff70}
+.fmeta .star{font-weight:600;color:#fff}.fmeta .star b{color:#ffcf4a}
+.fchips{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}.fchips:empty{display:none}
+.fchips .chip{font:700 12px/1 Inter,sans-serif;font-size:clamp(11px,.7vw,13.5px);letter-spacing:.07em;text-transform:uppercase;padding:6px 9px;border-radius:6px;border:1px solid #ffffff3d;background:#0005;color:#eef0f6}
+.fov{margin:16px 0 0;color:#ccd0de;font-size:16px;font-size:clamp(15px,1.05vw,21px);line-height:1.5;max-width:700px;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.feat .actions{margin-top:26px}
+.fdots{right:var(--pad);left:auto;bottom:calc(24vh + 30px);transform:none}
+.feat ~ .rowhead,.feat ~ .rowscroll,.feat ~ .tiles{position:relative;z-index:2}
+@media(max-height:620px) and (min-width:901px){ /* a TV at 960x540: the banner's text fits above the first row */
+  .ftag{display:none}.fov{-webkit-line-clamp:2;margin-top:10px}.feat .actions{margin-top:16px}.fchips{margin-top:8px}
+  .ftitle{font-size:clamp(34px,4.6vw,96px);margin-bottom:10px}
+}
+
+/* --- rows and cards: the title and details under the picture --- */
+.rowhead{margin:26px 0 12px;margin:clamp(20px,2.6vh,36px) 0 clamp(10px,1.4vh,16px)}
+.rowhead h2{font-size:20px;font-size:clamp(17px,1.45vw,28px);font-weight:700;border:0;padding:0}
+.rowscroll{gap:16px;gap:clamp(14px,1.15vw,22px);padding:8px 6px 10px;margin:0 -6px}
+.rowscroll .card.w{flex:0 0 clamp(176px,19vw,380px)}
+.rowscroll .card:not(.w){flex:0 0 clamp(118px,10.4vw,210px)}
+.card .t{margin-top:10px;font-size:14px;font-size:clamp(13px,.98vw,19px);font-weight:600;color:#f1f2f7}
+.card .s{margin-top:2px;font-size:12.5px;font-size:clamp(12px,.82vw,16px);color:var(--mut)}
+.thumb,.card.w .thumb{border-radius:12px;border:1px solid #ffffff17;box-shadow:0 14px 34px #0008}
+.card.w .thumb{border-radius:14px}
+.card:hover{transform:none}.card:hover .thumb{border-color:#ffffff40}
+.card .bar,.card.w .bar{left:12px;right:12px;bottom:10px;height:4px;border-radius:3px;background:#ffffff38;overflow:hidden}.bar i{background:var(--acc)}
+.epb{position:absolute;left:10px;top:10px;z-index:2;font:600 12px/1 Inter,sans-serif;font-size:clamp(11px,.7vw,13px);padding:5px 8px;border-radius:7px;background:#000a;backdrop-filter:blur(6px);color:#fff}
+.card.w .pbtn,.card .pbtn{opacity:0}
+.card:hover .pbtn{opacity:1}
+a.card:focus-visible{outline:0;transform:none}
+a.card:focus-visible .thumb{border-color:transparent;transform:scale(1.04);box-shadow:0 0 0 3px var(--bg),0 0 0 6px var(--acc),0 20px 44px #000c}
+a.card:focus-visible .pbtn{opacity:0}
+a.card:focus-visible .t{color:#fff}
+.thumb{transition:transform .15s,box-shadow .15s}
+
+/* --- a film, an episode or a series: the picture behind, the details in front --- */
+.hero.big{position:relative;margin:calc(-1 * (var(--barh) + 16px)) calc(-1 * var(--pad)) 0;padding:calc(var(--barh) + 9vh) var(--pad) 28px;min-height:min(56vh,700px);border:0;border-radius:0;box-shadow:none;overflow:visible;background:none}
+.hero.big .bd{position:absolute;z-index:-1;top:0;left:0;right:0;bottom:auto;height:100vh;max-height:1200px;background-size:cover;background-position:center 22%;filter:blur(18px) brightness(.55);transform:scale(1.08)}
+.hero.big .bd.clear{filter:none;transform:none}
+.hero.big .bd::after{content:"";position:absolute;top:0;right:0;bottom:0;left:0;background:linear-gradient(90deg,var(--bg) 3%,#06070cd9 32%,#06070c66 60%,#06070c11 82%),linear-gradient(0deg,var(--bg) 2%,#06070c00 46%),linear-gradient(180deg,#06070caa,#06070c00 20%)}
+.hero.big .in{position:relative;display:block;padding:0;max-width:min(900px,64%)}
+.hero.big .pic{display:none}
+.hero.big .info{min-width:0}
+.hero.big .info h1{font-size:clamp(36px,4.6vw,92px)}
+.epline{margin:-6px 0 12px;font-size:clamp(15px,1.1vw,22px);font-weight:600;color:#e6e8f2}
+.hero.big .overview{margin:16px 0 0;color:#ccd0de;font-size:16px;font-size:clamp(15px,1.05vw,21px);line-height:1.55;max-width:760px}
+.tech{display:flex;flex-wrap:wrap;gap:10px 36px;margin-top:20px;font-size:14px;font-size:clamp(13px,.9vw,17px);color:#e3e5ee}.tech:empty{display:none}
+.tech small{display:block;margin-bottom:3px;font-size:11px;font-size:clamp(10px,.62vw,12.5px);font-weight:700;letter-spacing:.16em;text-transform:uppercase;color:#7e8399}
+.hero.big .actions{margin-top:26px}
+@media(max-width:900px){
+  .hero.big{margin:-68px -14px 0;padding:120px 14px 20px;min-height:0}
+  .hero.big .in{max-width:none}.hero.big .info h1{font-size:34px}
+  .feat{height:82vh}.fin{bottom:44px;max-width:none;right:18px}
+}
+
+/* --- a series: its seasons and episodes --- */
+.chips.tabs{display:flex;gap:10px;margin:26px 0 10px}
+.chips.tabs .chip{padding:9px 20px;border-radius:999px;background:#ffffff10;border:1px solid #ffffff1a;color:#cfd2de;font-weight:500;font-size:15px;font-size:clamp(14px,.95vw,18px);cursor:pointer}
+.chips.tabs .chip.sel{background:#fff;color:#0a0b10;border-color:#fff;font-weight:600}
+.chips.tabs .chip:focus-visible{outline:3px solid var(--acc);outline-offset:3px}
+.eplist{display:flex;flex-direction:column;gap:6px}
+.eplist>div{display:grid;grid-template-columns:clamp(150px,17vw,320px) clamp(28px,2.4vw,46px) minmax(0,1fr) auto;align-items:center;gap:20px;padding:12px;border-radius:16px;border:1px solid transparent}
+.eplist>div:hover{background:#ffffff0a}
+.eplist>div:focus-visible{outline:0;background:#ffffff10;box-shadow:inset 0 0 0 3px var(--acc)}
+.eplist .et{position:relative;width:100%;aspect-ratio:16/9;border-radius:12px;overflow:hidden;background:#0c0e15;border:1px solid #ffffff17}
+.eplist .et img{position:absolute;top:0;left:0;width:100%;height:100%;object-fit:cover}
+.eplist .et .ph{position:absolute;top:0;right:0;bottom:0;left:0}
+.eplist .et .bar{position:absolute;left:10px;right:10px;bottom:8px;height:4px;border-radius:3px;background:#ffffff38;overflow:hidden}
+.eplist .et .badge{position:absolute;right:8px;top:8px}
+.eplist .en{font:700 22px/1 "Inter Display",Inter,sans-serif;font-size:clamp(18px,1.5vw,30px);color:#7e8399;text-align:center}
+.eplist .g b{display:block;font-size:16px;font-size:clamp(15px,1.1vw,21px);font-weight:600}
+.eplist .g span{font-size:14px;font-size:clamp(13px,.88vw,17px)}
+@media(max-width:900px){.eplist>div{grid-template-columns:120px minmax(0,1fr) auto;gap:12px}.eplist .en{display:none}}
+
+/* --- a library: its name, how many, what to show, and the A–Z strip --- */
+.libbar{gap:10px;margin:8px 0 26px}
+.libbar h1{margin:0;font-size:34px;font-size:clamp(30px,3vw,56px);font-weight:700}
+.libbar .n{margin:0 0 0 6px;align-self:flex-end;padding-bottom:.35em;color:var(--dim, #7e8399);font-size:clamp(14px,1.1vw,20px)}
+.lpill{display:inline-flex;align-items:center;gap:8px;height:44px;height:clamp(40px,4.6vh,50px);padding:0 18px;border-radius:999px;background:#ffffff0f;border:1px solid #ffffff1c;color:#e1e4ee;font-size:15px;font-size:clamp(13px,.92vw,17px);font-weight:500;white-space:nowrap}
+.lpill svg{opacity:.8;flex:none}
+.lpill:focus-within,.lpill:focus-visible{outline:0;border-color:var(--acc);box-shadow:0 0 0 3px #5eead455}
+button.lpill:hover,label.lpill:hover{background:#ffffff1a}
+.lpill select,.lpill input[type=search]{height:100%;padding:0;margin:0;background:none!important;border:0!important;box-shadow:none!important;color:inherit;font:inherit;outline:0;min-width:0}
+.lpill.find input{width:8em}
+.lpill select option{background:#14161f;color:#fff}
+.lpill input[type=checkbox]{margin:0;accent-color:var(--acc);width:16px;height:16px}
+.grid.p{grid-template-columns:repeat(auto-fill,minmax(clamp(118px,10.4vw,220px),1fr));gap:clamp(22px,2.6vh,36px) clamp(14px,1.4vw,26px)}
+.grid.w{grid-template-columns:repeat(auto-fill,minmax(clamp(176px,19vw,380px),1fr));gap:clamp(22px,2.6vh,36px) clamp(14px,1.4vw,26px)}
+.grid .card .t{margin-top:10px}
+.az{display:none}
+@media(min-width:901px){
+  .grid:has(+ .az){margin-right:28px}
+  .az{position:fixed;z-index:20;right:12px;right:clamp(10px,1.3vw,28px);top:50%;transform:translateY(-38%);display:flex;flex-direction:column;align-items:center;gap:1px}
+  .az button,.az span{display:grid;place-items:center;width:22px;height:18px;height:clamp(15px,2.3vh,24px);padding:0;border:0;border-radius:6px;background:none;font:600 11px/1 Inter,sans-serif;font-size:clamp(10px,.68vw,13px);color:#aab0c4}
+  .az span{color:#ffffff2b}
+  .az button:hover,.az button:focus-visible{outline:0;background:var(--acc);color:#04130f}
+}
