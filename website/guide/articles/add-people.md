@@ -15,7 +15,7 @@ Everyone who watches should have their own sign-in. Then Aurora remembers where 
 
 ## Open People
 
-Choose `Settings` at the bottom of the menu, then, under **Your server**, choose `People`.
+Choose `Settings` (the gear at the top right), then, under **Your server**, choose `People`.
 
 ## Fill in “Add a user”
 

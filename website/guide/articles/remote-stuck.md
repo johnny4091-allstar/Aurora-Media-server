@@ -30,7 +30,7 @@ Press `Down` once: on a TV, the first press picks something to start from. If no
 
 ## Cannot reach the menu
 
-- If the menu is down the **left side**, press `Left` from the first item of a row.
+- On a TV the menu is the bar at the **top**: press `Up` from the top of the page.
 - If the menu is a **bar along the bottom**, keep pressing `Down` to the end of the page.
 
 See [Use Aurora with a TV remote](tv-remote#reaching-the-menu).

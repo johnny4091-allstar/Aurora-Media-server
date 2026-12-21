@@ -16,9 +16,9 @@ A library is a folder of movies, TV shows or music that Aurora shows in its menu
 
 ## Open Settings
 
-On the Aurora home screen, choose `Settings` at the bottom of the menu on the left. On a phone, the menu is the bar along the bottom of the screen.
+On the Aurora home screen, choose the `Settings` button (the gear) in the bar at the top, on the right. On a phone, `Settings` is in the bar along the bottom of the screen.
 
-![home](The Aurora home screen. Settings is at the bottom of the menu.)
+![home](The Aurora home screen. Settings is the gear at the top right.)
 
 ## Choose Libraries
 

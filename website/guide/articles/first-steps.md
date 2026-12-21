@@ -12,7 +12,7 @@ Aurora looks the same in a browser, on a phone and on a TV. This page shows wher
 
 ## The menu
 
-On a computer or TV, the menu runs down the left side. On a phone, or a narrow window, it is a bar along the bottom.
+On a computer or TV, the menu is the bar across the top: Aurora's tabs in the middle, and on the right the buttons for search, notifications, Settings (the gear) and your account. On a phone, or a narrow window, the menu is a bar along the bottom.
 
 ![movies](The menu, with Movies chosen, and a library of films.)
 
@@ -20,8 +20,8 @@ On a computer or TV, the menu runs down the left side. On a phone, or a narrow w
 - Each **library** has its own entry, such as `Movies` and `TV Shows`. Inside one you can filter by name, change the order, and show only what you have not watched yet.
 - `Live TV` appears once live channels are set up. See [Add live TV channels](add-live-tv).
 - `My List` holds what you saved for later.
-- `Search` finds titles by name. In a browser, press `/` to jump to it.
-- `Settings` holds your own preferences, and, for the administrator, everything about the server.
+- The search button (the magnifying glass) finds titles by name. In a browser, press `/` to jump to it.
+- The gear, `Settings`, holds your own preferences, and, for the administrator, everything about the server.
 
 ## The home screen
 

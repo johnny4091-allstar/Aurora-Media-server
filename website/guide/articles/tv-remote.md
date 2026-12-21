@@ -20,9 +20,9 @@ On a TV, everything in Aurora works with the remote's arrows, `OK` and `Back`. A
 
 ## Reaching the menu
 
-![tv-menu](On a TV the menu is down the left side. Press Left to reach it.)
+![tv-menu](On a TV the menu is the bar at the top. Press Up from the top of the page to reach it.)
 
-On a TV the menu runs down the left side: press **Left** from the start of any row to reach it, then **Up** and **Down** to move along it, and **Right** to go back into the page.
+On a TV the menu is the bar across the top: press **Up** from the top of any page to reach it. You land on the tab for the page you are on; **Left** and **Right** move along the tabs and on to search, Settings and your account, and **Down** goes back into the page.
 
 On a narrow screen the menu is a bar along the bottom: keep pressing **Down** to the end of the page to reach it, then **Left** and **Right** to move along it, and **Up** to go back.
 
