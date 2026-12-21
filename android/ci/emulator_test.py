@@ -444,10 +444,13 @@ if focus() != "menu:Movies":
     sys.exit("FAIL: up and down in the menu did not reach Movies (at %s)" % focus())
 key(DPAD_CENTER)
 cdp.wait("location.hash.startsWith('#/lib/')", "OK on Movies did not open the movies")
-for _ in range(6):
+cdp.wait("[...document.querySelectorAll('#grid a.card .thumb')].length > 0 && [...document.querySelectorAll('#grid a.card .thumb')].every(t => t.getBoundingClientRect().height > 40)", "the movies' pictures are not shown (collapsed cards)")
+print("ok: movie cards are drawn (engine: %s)" % cdp.eval("navigator.userAgent.match(/Chrome\\/[\\d.]+/)[0]"))
+into = DPAD_RIGHT if side else DPAD_UP  # from the menu into the page
+for _ in range(8):
     if focus().startswith("card:"):
         break
-    key(DPAD_RIGHT if _ % 2 == 0 else DPAD_DOWN)
+    key(into if focus().startswith("menu:") else DPAD_RIGHT if _ % 2 == 0 else DPAD_DOWN)
 if not focus().startswith("card:"):
     shot("7b-no-card")
     sys.exit("FAIL: the remote did not reach a movie (at %s)" % focus())
