@@ -156,7 +156,7 @@ function cardItem(m, o = {}) {
   const wide = o.ratio === 'w';
   const pct = m.duration && m.position ? Math.min(100, m.position / m.duration * 100) : 0;
   const title = m.kind === 'show' ? m.show : m.title;
-  const target = o.play ? `data-play="${m.id}"` : `href="#/item/${m.id}"`;
+  const target = o.play ? `data-play="${m.id}" tabindex="0"` : `href="#/item/${m.id}"`; // a link with no address cannot take focus by itself
   const watched = m.watched ? `<span class="badge">${ic('check', 14)}</span>` : '';
   const bar = pct ? `<div class="bar"><i style="width:${pct}%"></i></div>` : '';
   if (wide) { // artwork card: title and details sit on the picture
@@ -1997,7 +1997,8 @@ window.auroraBack = () => {
 const firstStop = all => all.find(el => el.closest('#app') && el.matches('a.card, .tracks>div, .eplist>div, .chan, .setnav a.on, #app button')) || all.find(el => el.closest('#app')) || all[0];
 const mark = () => {
   // every stop must be able to take focus, or the remote would get stuck in front of it
-  $$(FOCUSABLE).forEach(el => { if (el.tabIndex < 0 && !el.hasAttribute('tabindex')) el.tabIndex = 0; });
+  // (a link with no address reports 0 but cannot take focus either)
+  $$(FOCUSABLE).forEach(el => { if (!el.hasAttribute('tabindex') && (el.tabIndex < 0 || el.matches('a:not([href])'))) el.tabIndex = 0; });
   // on a TV a new page starts with something already chosen, so the first press does something
   if (!dpad) return;
   clearTimeout(mark.t); mark.t = setTimeout(() => {
@@ -2014,7 +2015,7 @@ document.addEventListener('keydown', e => {
   if (!$('#player').hidden || e.ctrlKey || e.metaKey || e.altKey) return;
   const k = keyOf(e), t = e.target, typing = /INPUT|TEXTAREA|SELECT/.test(t.tagName) && t.type !== 'range' && t.type !== 'checkbox' && !t.readOnly;
   if (k === 'Enter' && t.dataset && t.dataset.tvro) { e.preventDefault(); t.readOnly = false; delete t.dataset.tvro; t.blur(); t.focus({ preventScroll: true }); return; } // OK on a text box: now type
-  if (k === 'Enter' && t.matches?.('[data-play]:not(a):not(button), .tracks>div, .eplist>div, .chip[data-s], [data-pick], .chan, .popup>div, input[type=checkbox], input[type=radio]')) { e.preventDefault(); t.click(); return; }
+  if (k === 'Enter' && t.matches?.('[data-play]:not(button):not(a[href]), .tracks>div, .eplist>div, .chip[data-s], [data-pick], .chan, .popup>div, input[type=checkbox], input[type=radio]')) { e.preventDefault(); t.click(); return; }
   if (typing) {
     if (k === 'Escape') t.blur();
     // the arrows still leave a text box or list at its edge, so a remote never gets stuck in one
