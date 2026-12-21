@@ -96,6 +96,7 @@ public class MainActivity extends Activity {
         int cardWidth = Math.min((int) (440 * getResources().getDisplayMetrics().density), getResources().getDisplayMetrics().widthPixels - (int) (32 * getResources().getDisplayMetrics().density));
         card.getLayoutParams().width = cardWidth;
         ((TextView) findViewById(R.id.version)).setText("Aurora for Android " + Updater.installedVersion(this));
+        compactOnShortScreens(card);
 
         // Keep the form a comfortable width on tablets and TVs.
         View form = (View) serverBox.getParent();
@@ -170,6 +171,23 @@ public class MainActivity extends Activity {
         // "Watch this channel": am start ... --el live <channel id>
         final long live = intent == null ? 0 : intent.getLongExtra("live", 0);
         if (live > 0 && state == CONNECTED) web.evaluateJavascript("playLive(" + live + ")", null);
+    }
+
+    /**
+     * A TV screen is only about 540 dp tall: with less room around it, the whole sign-in form
+     * fits on one screen, so nothing scrolls out of sight while moving through it with a remote.
+     */
+    private void compactOnShortScreens(View card) {
+        float dp = getResources().getDisplayMetrics().density;
+        if (getResources().getDisplayMetrics().heightPixels / dp >= 600) return;
+        View around = (View) card.getParent();
+        int a = (int) (8 * dp), c = (int) (18 * dp);
+        around.setPadding(a, a, a, a);
+        card.setPadding(c, c, c, c);
+        ViewGroup.MarginLayoutParams v = (ViewGroup.MarginLayoutParams) findViewById(R.id.version).getLayoutParams();
+        v.topMargin = (int) (8 * dp);
+        ViewGroup.MarginLayoutParams g = (ViewGroup.MarginLayoutParams) goBtn.getLayoutParams();
+        g.topMargin = (int) (12 * dp);
     }
 
     // ---- splash ----
