@@ -111,7 +111,99 @@ def launch():
     time.sleep(3)
 
 
+class DevTools:
+    """The app's page, reached through Chrome's remote debugging (test builds only), so a test can
+    see where the remote's highlight is after real key presses."""
+
+    def __init__(self):
+        import base64, json, socket, urllib.parse, urllib.request
+        self.json, self.base64 = json, base64
+        names = []
+        for _ in range(20):
+            names = re.findall(r"@(webview_devtools_remote_\d+)", adb("shell", "cat", "/proc/net/unix", check=False))
+            if names:
+                break
+            time.sleep(1)
+        if not names:
+            sys.exit("FAIL: the app's page cannot be inspected (is this a test build?)")
+        adb("forward", "tcp:9229", "localabstract:" + names[-1])
+        page = None
+        for _ in range(20):
+            try:
+                targets = json.load(urllib.request.urlopen("http://127.0.0.1:9229/json", timeout=5))
+                page = next((t for t in targets if t.get("type") == "page" and t.get("url", "").startswith("http")), None)
+            except Exception:
+                page = None
+            if page:
+                break
+            time.sleep(1)
+        if not page:
+            sys.exit("FAIL: the app's page is not open")
+        u = urllib.parse.urlparse(page["webSocketDebuggerUrl"])
+        self.s = socket.create_connection(("127.0.0.1", 9229), timeout=20)
+        k = base64.b64encode(os.urandom(16)).decode()
+        self.s.sendall(("GET %s HTTP/1.1\r\nHost: 127.0.0.1:9229\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n"
+                        "Sec-WebSocket-Key: %s\r\nSec-WebSocket-Version: 13\r\n\r\n" % (u.path, k)).encode())
+        head = b""
+        while b"\r\n\r\n" not in head:
+            head += self.s.recv(1)
+        if b" 101 " not in head.split(b"\r\n")[0]:
+            sys.exit("FAIL: could not talk to the app's page: %r" % head[:80])
+        self.n = 0
+
+    def _send(self, obj):
+        import struct
+        data = self.json.dumps(obj).encode()
+        n, mask = len(data), os.urandom(4)
+        head = bytes([0x81]) + (bytes([0x80 | n]) if n < 126 else bytes([0x80 | 126]) + struct.pack(">H", n) if n < 65536 else bytes([0x80 | 127]) + struct.pack(">Q", n))
+        self.s.sendall(head + mask + bytes(b ^ mask[i % 4] for i, b in enumerate(data)))
+
+    def _read(self, n):
+        out = b""
+        while len(out) < n:
+            out += self.s.recv(n - len(out))
+        return out
+
+    def _recv(self):
+        import struct
+        msg = b""
+        while True:
+            b0, b1 = self._read(2)
+            n = b1 & 0x7F
+            if n == 126:
+                n = struct.unpack(">H", self._read(2))[0]
+            elif n == 127:
+                n = struct.unpack(">Q", self._read(8))[0]
+            msg += self._read(n)
+            if b0 & 0x80:
+                return msg
+
+    def eval(self, expr):
+        self.n += 1
+        self._send({"id": self.n, "method": "Runtime.evaluate", "params": {"expression": expr, "returnByValue": True}})
+        while True:
+            m = self.json.loads(self._recv())
+            if m.get("id") == self.n:
+                return m.get("result", {}).get("result", {}).get("value")
+
+    def wait(self, expr, fail, timeout=30):
+        end = time.time() + timeout
+        while time.time() < end:
+            if self.eval(expr):
+                return
+            time.sleep(1)
+        sys.exit("FAIL: " + fail)
+
+
+FOCUS_JS = """(() => { const a = document.activeElement;
+  if (!a || a === document.body) return 'body';
+  if (a.id === 'search') return 'search';
+  const t = (a.getAttribute('aria-label') || a.textContent || '').trim().replace(/\\s+/g, ' ').slice(0, 40);
+  return (a.closest('#nav') ? 'menu:' : a.matches('a.card') ? 'card:' : a.tagName.toLowerCase() + ':') + t; })()"""
+
+
 DPAD_DOWN, DPAD_CENTER, ENTER, BACK = 20, 23, 66, 4
+DPAD_UP, DPAD_LEFT, DPAD_RIGHT = 19, 21, 22
 
 adb("install", "-r", APK)
 start = sessions()
@@ -316,6 +408,65 @@ wait_for("server", gone=True)
 time.sleep(6)
 shot("7-tv-signed-in")
 print("ok: signed in on a TV-sized screen using only remote control keys")
+
+# 7b. Around the library with the remote alone: real key presses, and in the page itself a check
+# of where the highlight is after each one.
+cdp = DevTools()
+cdp.wait("!!document.querySelector('#nav a[data-r=\"/\"]') && !!document.querySelector('a.card')", "the library did not load in the app")
+focus = lambda: cdp.eval(FOCUS_JS)
+key(DPAD_DOWN)
+if focus() == "body":
+    shot("7b-nothing-chosen")
+    sys.exit("FAIL: the remote's first press chose nothing")
+for _ in range(4):
+    if focus().startswith("menu:"):
+        break
+    key(DPAD_LEFT)
+if not focus().startswith("menu:"):
+    shot("7b-no-menu")
+    sys.exit("FAIL: remote 'left' did not reach the menu (at %s)" % focus())
+for _ in range(10):
+    if focus() == "menu:Home":
+        break
+    key(DPAD_UP)
+for _ in range(10):
+    if focus() == "menu:Movies":
+        break
+    key(DPAD_DOWN)
+if focus() != "menu:Movies":
+    shot("7b-no-movies")
+    sys.exit("FAIL: up and down in the menu did not reach Movies (at %s)" % focus())
+key(DPAD_CENTER)
+cdp.wait("location.hash.startsWith('#/lib/')", "OK on Movies did not open the movies")
+for _ in range(6):
+    if focus().startswith("card:"):
+        break
+    key(DPAD_RIGHT if _ % 2 == 0 else DPAD_DOWN)
+if not focus().startswith("card:"):
+    shot("7b-no-card")
+    sys.exit("FAIL: the remote did not reach a movie (at %s)" % focus())
+title = focus()
+key(DPAD_CENTER)
+cdp.wait("location.hash.startsWith('#/item/')", "OK on %s did not open it" % title)
+shot("7b-movie-page")
+key(BACK)
+cdp.wait("location.hash.startsWith('#/lib/')", "Back did not return to the movies")
+print("ok: with the remote: menu, Movies, a movie and Back (%s)" % title)
+# Up to the search box must not open the keyboard (it would take over the remote); OK does.
+for _ in range(12):
+    if focus() == "search":
+        break
+    key(DPAD_UP)
+if focus() == "search":
+    if keyboard_shown():
+        shot("7b-keyboard")
+        sys.exit("FAIL: landing on the search box opened the keyboard")
+    key(DPAD_DOWN)
+    if focus() == "search":
+        sys.exit("FAIL: the remote is stuck in the search box")
+    print("ok: the search box does not take over the remote")
+else:
+    print("note: the remote did not pass the search box on the way up (at %s)" % focus())
 
 hide_keyboard()
 # 8. Back at the top level offers changing server; choosing it returns to the connect screen.

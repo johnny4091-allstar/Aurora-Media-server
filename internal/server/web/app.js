@@ -722,7 +722,7 @@ $('#avol').oninput = e => { audio.volume = +e.target.value; store.set('avol', +e
 // between them, up goes back to the picture, and a menu (subtitles, sound) is walked with up
 // and down. It reports whether it used the key.
 function playerRemote(e) {
-  const t = e.target, k = e.key, stops = sel => $$(sel).filter(x => !x.closest('[hidden]') && x.getBoundingClientRect().width > 0);
+  const t = e.target, k = keyOf(e), stops = sel => $$(sel).filter(x => !x.closest('[hidden]') && x.getBoundingClientRect().width > 0);
   const menu = $('#player .popup');
   if (menu) {
     const items = stops('#player .popup>div');
@@ -748,13 +748,13 @@ function playerRemote(e) {
   return ctl.type === 'range' && (k === 'ArrowLeft' || k === 'ArrowRight'); // the slider moves itself
 }
 document.addEventListener('keydown', e => {
-  const typing = /INPUT|TEXTAREA|SELECT/.test(e.target.tagName) && e.target.type !== 'range';
+  const typing = /INPUT|TEXTAREA|SELECT/.test(e.target.tagName) && e.target.type !== 'range' && !e.target.readOnly;
   if (e.key === '/' && !typing) { e.preventDefault(); const f = $('#setfind'); (f && f.offsetParent ? f : $('#search')).focus(); return; }
   if (typing || e.ctrlKey || e.metaKey || e.altKey) return;
   if (!$('#player').hidden) {
     wake();
     if (playerRemote(e)) return;
-    const k = e.key.toLowerCase(), acts = {
+    const k = keyOf(e).toLowerCase(), acts = {
       ' ': toggle, k: toggle, arrowleft: () => skip(-5), arrowright: () => skip(5), j: () => skip(-10), l: () => skip(10),
       arrowup: () => setVol(+$('#pvol').value + .05), arrowdown: () => setVol(+$('#pvol').value - .05), m: () => $('#pmute').click(), f: fullscreen,
       c: () => { const t = P.subs.map((x, i) => x.url ? i : -1).filter(i => i >= 0); if (t.length) setSub(P.sub < 0 ? t[0] : (t[t.indexOf(P.sub) + 1] ?? -1)); }, a: () => P.audio.length > 1 && reopen({ a: (P.a + 1) % P.audio.length }), n: () => P.nextId && play(P.nextId),
@@ -877,7 +877,7 @@ function stepLive(d) { if (!LV.ch || !LV.list.length) return; $('#lrecmenu').hid
 window.addEventListener('pagehide', leaveLive);
 document.addEventListener('keydown', e => {
   if (!LV.ch) return;
-  const k = e.key.toLowerCase(), acts = { escape: () => !$('#lrecmenu').hidden ? ($('#lrecmenu').hidden = true) : document.fullscreenElement ? document.exitFullscreen() : closeLive(), backspace: closeLive, browserback: closeLive, goback: closeLive, arrowup: () => stepLive(-1), arrowdown: () => stepLive(1), pageup: () => stepLive(-1), pagedown: () => stepLive(1), channelup: () => stepLive(1), channeldown: () => stepLive(-1), m: () => $('#lmute').click(), f: () => $('#lfs').click() };
+  const k = keyOf(e).toLowerCase(), acts = { escape: () => !$('#lrecmenu').hidden ? ($('#lrecmenu').hidden = true) : document.fullscreenElement ? document.exitFullscreen() : closeLive(), backspace: closeLive, browserback: closeLive, goback: closeLive, arrowup: () => stepLive(-1), arrowdown: () => stepLive(1), pageup: () => stepLive(-1), pagedown: () => stepLive(1), channelup: () => stepLive(1), channeldown: () => stepLive(-1), m: () => $('#lmute').click(), f: () => $('#lfs').click() };
   if (/BUTTON|INPUT/.test(e.target.tagName) && (k === 'enter' || k === ' ')) return;
   if (acts[k]) { e.preventDefault(); e.stopImmediatePropagation(); acts[k](); }
 }, true);
@@ -1954,8 +1954,8 @@ if ('serviceWorker' in navigator && isSecureContext) navigator.serviceWorker.reg
 
 /* ---------- remote-control / D-pad navigation (TV browsers, keyboards) ---------- */
 const FOCUSABLE = 'a.card, a[href], button:not([disabled]), input:not([type=hidden]):not([disabled]), select:not([disabled]), textarea:not([disabled]), [data-play], .chip[data-s], .mlist [data-pick], .tracks>div, .eplist>div, .chan, .sr[tabindex], .popup>div';
-function visibleFocusables() {
-  const box = $('.popup') || (!$('#modal').hidden ? $('#modal') : $('#bellpanel')); // an open menu or dialog keeps the remote inside it
+function visibleFocusables(free) {
+  const box = free ? null : $('.popup') || (!$('#modal').hidden ? $('#modal') : $('#bellpanel')); // an open menu or dialog keeps the remote inside it
   const list = $$(FOCUSABLE).filter(el => {
     if (box && !box.contains(el)) return false;
     if (el.closest('[hidden]') || el.closest('#player') && $('#player').hidden) return false;
@@ -1965,11 +1965,35 @@ function visibleFocusables() {
     if (el.checkVisibility) return el.checkVisibility({ opacityProperty: true, visibilityProperty: true });
     const cs = getComputedStyle(el); return cs.visibility !== 'hidden' && cs.opacity !== '0';
   });
+  if (box && !list.length) return visibleFocusables(true); // a menu or dialog left behind with nothing in it must not trap the remote
   const set = new Set(list);
   // one stop per thing: a button inside a card is reached by opening the card
   return list.filter(el => { for (let p = el.parentElement; p; p = p.parentElement) if (set.has(p)) return false; return true; });
 }
-let dpad = false;
+// A TV: no mouse or touch, or a TV browser by name. There the remote is the only way around.
+const TV = matchMedia('(pointer: none)').matches || /\b(Android TV|GoogleTV|AFT[A-Z]\w*|BRAVIA|SMART-TV|SmartTV|Tizen|Web0S|webOS|HbbTV|CrKey|Philips|NetCast|AndroidTV)\b/i.test(navigator.userAgent);
+let dpad = TV;
+// Remote buttons usually arrive with names, but some TV browsers give only a number.
+const KEYCODES = { 37: 'ArrowLeft', 38: 'ArrowUp', 39: 'ArrowRight', 40: 'ArrowDown', 19: 'ArrowUp', 20: 'ArrowDown', 21: 'ArrowLeft', 22: 'ArrowRight', 13: 'Enter', 23: 'Enter', 66: 'Enter', 27: 'Escape', 4: 'GoBack', 10009: 'GoBack', 461: 'GoBack' };
+const keyOf = e => e.key && e.key !== 'Unidentified' ? ({ Up: 'ArrowUp', Down: 'ArrowDown', Left: 'ArrowLeft', Right: 'ArrowRight', Esc: 'Escape', OK: 'Enter', Select: 'Enter' }[e.key] || e.key) : KEYCODES[e.keyCode] || '';
+// On a TV, landing on a text box must not open the on-screen keyboard: it would take over the
+// remote. The box becomes typeable when OK is pressed on it, and reverts when the remote moves on.
+const textBox = el => el.matches?.('input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=button]):not([type=submit]):not([type=file]), textarea');
+function dpadFocus(el, opts = { preventScroll: true }) {
+  if (dpad && textBox(el) && !el.readOnly) { el.readOnly = true; el.dataset.tvro = '1'; }
+  el.focus(opts);
+}
+document.addEventListener('focusout', e => { const t = e.target; if (t.dataset && t.dataset.tvro) { t.readOnly = false; delete t.dataset.tvro; } }, true);
+// The Android app asks this before handling Back itself: a menu, a dialog or the keyboard closes
+// first, and only then does Back leave the page.
+window.auroraBack = () => {
+  const a = document.activeElement;
+  if ($('.popup')) { const p = $('.popup'), an = p.anchor; p.remove(); an?.focus({ preventScroll: true }); return true; }
+  if ($('#bellpanel')) { $('#bellpanel').remove(); $('#bell').focus(); return true; }
+  if (!$('#modal').hidden) { closeModal(); return true; }
+  if (a && textBox(a) && !a.readOnly && dpad) { a.blur(); dpadFocus(a); return true; }
+  return false;
+};
 const firstStop = all => all.find(el => el.closest('#app') && el.matches('a.card, .tracks>div, .eplist>div, .chan, .setnav a.on, #app button')) || all.find(el => el.closest('#app')) || all[0];
 const mark = () => {
   // every stop must be able to take focus, or the remote would get stuck in front of it
@@ -1979,7 +2003,7 @@ const mark = () => {
   clearTimeout(mark.t); mark.t = setTimeout(() => {
     const a = document.activeElement;
     if (a && a !== document.body && a.isConnected) return;
-    const f = firstStop(visibleFocusables()); if (f) f.focus({ preventScroll: true });
+    const f = firstStop(visibleFocusables()); if (f) dpadFocus(f);
   }, 150);
 };
 new MutationObserver(mark).observe($('#app'), { childList: true, subtree: true });
@@ -1988,23 +2012,24 @@ document.addEventListener('mousedown', () => { dpad = false; }, true);
 document.addEventListener('touchstart', () => { dpad = false; }, { capture: true, passive: true });
 document.addEventListener('keydown', e => {
   if (!$('#player').hidden || e.ctrlKey || e.metaKey || e.altKey) return;
-  const t = e.target, typing = /INPUT|TEXTAREA|SELECT/.test(t.tagName) && t.type !== 'range' && t.type !== 'checkbox';
-  if (e.key === 'Enter' && t.matches?.('[data-play]:not(a):not(button), .tracks>div, .eplist>div, .chip[data-s], [data-pick], .chan, .popup>div, input[type=checkbox], input[type=radio]')) { e.preventDefault(); t.click(); return; }
+  const k = keyOf(e), t = e.target, typing = /INPUT|TEXTAREA|SELECT/.test(t.tagName) && t.type !== 'range' && t.type !== 'checkbox' && !t.readOnly;
+  if (k === 'Enter' && t.dataset && t.dataset.tvro) { e.preventDefault(); t.readOnly = false; delete t.dataset.tvro; t.blur(); t.focus({ preventScroll: true }); return; } // OK on a text box: now type
+  if (k === 'Enter' && t.matches?.('[data-play]:not(a):not(button), .tracks>div, .eplist>div, .chip[data-s], [data-pick], .chan, .popup>div, input[type=checkbox], input[type=radio]')) { e.preventDefault(); t.click(); return; }
   if (typing) {
-    if (e.key === 'Escape') t.blur();
+    if (k === 'Escape') t.blur();
     // the arrows still leave a text box or list at its edge, so a remote never gets stuck in one
-    if (!leaves(t, e.key)) return;
+    if (!leaves(t, k)) return;
   }
-  if (['Escape', 'Backspace', 'BrowserBack', 'GoBack'].includes(e.key) && $('.popup') && !typing) { e.preventDefault(); const p = $('.popup'), a = p.anchor; p.remove(); a?.focus({ preventScroll: true }); return; }
-  if (['Escape', 'Backspace', 'BrowserBack', 'GoBack'].includes(e.key) && (!$('#modal').hidden || $('#bellpanel'))) { e.preventDefault(); if ($('#bellpanel')) { $('#bellpanel').remove(); $('#bell').focus(); } else closeModal(); return; }
-  if ((e.key === 'Backspace' || e.key === 'BrowserBack' || e.key === 'GoBack') && location.hash.length > 2) { e.preventDefault(); history.back(); return; }
-  const d = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key]; if (!d || t.type === 'range' && d[0]) return; // left and right move a slider
+  if (['Escape', 'Backspace', 'BrowserBack', 'GoBack'].includes(k) && $('.popup') && !typing) { e.preventDefault(); const p = $('.popup'), a = p.anchor; p.remove(); a?.focus({ preventScroll: true }); return; }
+  if (['Escape', 'Backspace', 'BrowserBack', 'GoBack'].includes(k) && (!$('#modal').hidden || $('#bellpanel'))) { e.preventDefault(); if ($('#bellpanel')) { $('#bellpanel').remove(); $('#bell').focus(); } else closeModal(); return; }
+  if ((k === 'Backspace' || k === 'BrowserBack' || k === 'GoBack') && location.hash.length > 2) { e.preventDefault(); history.back(); return; }
+  const d = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[k]; if (!d || t.type === 'range' && d[0]) return; // left and right move a slider
   dpad = true;
   const all = visibleFocusables(), cur = all.includes(t) ? t : (all.find(el => el.contains(t)) || null);
   e.preventDefault();
-  if (!cur) { const f = firstStop(all); if (f) { f.focus({ preventScroll: true }); f.scrollIntoView({ block: 'nearest', inline: 'nearest' }); } return; }
+  if (!cur) { const f = firstStop(all); if (f) { dpadFocus(f); f.scrollIntoView({ block: 'nearest', inline: 'nearest' }); } return; }
   const best = nextStop(cur, all, d);
-  if (best) { best.focus({ preventScroll: true }); best.scrollIntoView({ block: d[1] ? 'center' : 'nearest', inline: 'nearest', behavior: 'smooth' }); }
+  if (best) { dpadFocus(best); best.scrollIntoView({ block: d[1] ? 'center' : 'nearest', inline: 'nearest', behavior: 'smooth' }); }
 });
 // leaves tells whether an arrow key moves on from a text box or list. A list is opened with OK;
 // in text, the arrows move the cursor until it reaches the start or the end.

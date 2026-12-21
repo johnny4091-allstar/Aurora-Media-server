@@ -305,6 +305,8 @@ public class MainActivity extends Activity {
         CookieManager.getInstance().setAcceptCookie(true);
         web.setBackgroundColor(0xFF07080C);
         web.addJavascriptInterface(new Bridge(), "AuroraApp");
+        // Test builds let the automated tests look inside the page (Chrome's remote debugging).
+        if ((getApplicationInfo().flags & android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0) WebView.setWebContentsDebuggingEnabled(true);
 
         web.setWebViewClient(new WebViewClient() {
             @Override
@@ -507,7 +509,18 @@ public class MainActivity extends Activity {
     public void onBackPressed() {
         if (fullscreenView != null) {
             exitFullscreen();
-        } else if (state == CONNECTED && web.canGoBack()) {
+        } else if (state == CONNECTED) {
+            // The page first: an open menu or dialog, or the keyboard, closes before Back leaves the page.
+            web.evaluateJavascript("(window.auroraBack&&auroraBack())?'yes':''", v -> {
+                if (!"\"yes\"".equals(v)) pageBack();
+            });
+        } else {
+            super.onBackPressed();
+        }
+    }
+
+    private void pageBack() {
+        if (state == CONNECTED && web.canGoBack()) {
             web.goBack();
         } else if (state == CONNECTED) {
             new AlertDialog.Builder(this)
@@ -524,8 +537,6 @@ public class MainActivity extends Activity {
                         }
                     })
                     .show();
-        } else {
-            super.onBackPressed();
         }
     }
 
