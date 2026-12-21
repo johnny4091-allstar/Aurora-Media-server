@@ -16,6 +16,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"sync"
 	"testing"
@@ -23,6 +24,7 @@ import (
 
 	"github.com/johnny4091-allstar/aurora-media-server/internal/config"
 	"github.com/johnny4091-allstar/aurora-media-server/internal/db"
+	"github.com/johnny4091-allstar/aurora-media-server/internal/look"
 	"github.com/johnny4091-allstar/aurora-media-server/internal/scanner"
 	"github.com/johnny4091-allstar/aurora-media-server/internal/server"
 	"github.com/johnny4091-allstar/aurora-media-server/internal/transcode"
@@ -386,6 +388,18 @@ func TestEmbeddedTracks(t *testing.T) {
 	e.do("GET", "/api/media/"+itoa(ids["Plain"])+"/play?a=1", nil, &pi)
 	if pi.Direct || !strings.Contains(pi.URL, "a=1") {
 		t.Fatalf("explicit audio track must transcode with a=1: %+v", pi)
+	}
+	// A native app that could not play the file as it is asks for a conversion: the picture is
+	// converted too, even if the app said it knows the codec (a 4K or 10-bit picture its decoder
+	// turned down must not come back unchanged), unless it says only the sound was the problem.
+	native := "/play?native=1&vc=h264&ac=aac&ct=mp4,mkv&transcode=1"
+	e.do("GET", "/api/media/"+itoa(ids["Plain"])+native, nil, &pi)
+	if pi.Direct || !strings.Contains(pi.URL, "v=enc") {
+		t.Fatalf("a failed direct play must convert the picture: %+v", pi)
+	}
+	e.do("GET", "/api/media/"+itoa(ids["Plain"])+native+"&keep=video", nil, &pi)
+	if pi.Direct || !strings.Contains(pi.URL, "v=copy") {
+		t.Fatalf("a sound-only problem keeps the picture: %+v", pi)
 	}
 	// HLS with the second audio track: playlist is produced and segments inherit ?a=1.
 	e.do("GET", "/api/media/"+itoa(ids["Multi"])+"/play?a=1", nil, &pi)
@@ -1365,5 +1379,57 @@ func TestPasswordChangeSignsOutOtherDevices(t *testing.T) {
 	}
 	if c := other.do("GET", "/api/me", nil, nil); c != 401 {
 		t.Fatalf("the other device is still signed in: %d", c)
+	}
+}
+
+// A sign-in that is in use renews itself, so a TV in daily use is never signed out; a fresh one
+// is left alone (no new cookie on every request).
+func TestSessionRenews(t *testing.T) {
+	e := setup(t)
+	e.do("POST", "/api/setup", map[string]string{"name": "admin", "password": "secret123"}, nil)
+	resp, err := e.c.Get(e.ts.URL + "/api/me")
+	if err != nil || resp.StatusCode != 200 {
+		t.Fatalf("me: %v %v", err, resp)
+	}
+	resp.Body.Close()
+	if len(resp.Cookies()) != 0 {
+		t.Fatalf("a fresh sign-in must not be renewed on every request: %v", resp.Cookies())
+	}
+	soon := time.Now().Add(48 * time.Hour).Unix()
+	e.db.Exec(`UPDATE sessions SET expires=?`, soon)
+	resp, _ = e.c.Get(e.ts.URL + "/api/me")
+	resp.Body.Close()
+	if resp.StatusCode != 200 || len(resp.Cookies()) != 1 || resp.Cookies()[0].Name != "aurora_session" {
+		t.Fatalf("an old sign-in in use must get a renewed cookie: %d %v", resp.StatusCode, resp.Cookies())
+	}
+	var exp int64
+	e.db.QueryRow(`SELECT expires FROM sessions`).Scan(&exp)
+	if time.Until(time.Unix(exp, 0)) < 29*24*time.Hour {
+		t.Fatalf("expiry not renewed: %v", time.Unix(exp, 0))
+	}
+}
+
+// The copy of the interface that older TV browsers get must be made from today's app.js.
+func TestLegacyApp(t *testing.T) {
+	if err := look.CheckLegacy("web/app.js", "web/app.legacy.js"); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// A key handler written "el.onkeydown = e => e.key === 'Enter' && go()" returns false for every
+// other key, and a handler that returns false cancels the key: nothing can be typed in the box
+// (the sign-in page had this). Handlers must use braces.
+func TestKeyHandlersLetTyping(t *testing.T) {
+	bad := regexp.MustCompile(`\.on(keydown|keypress)\s*=\s*\(?\w*\)?\s*=>\s*[^{\s]`)
+	for _, f := range []string{"web/app.js", "../look/requests.js", "../requests/web/shell.js"} {
+		b, err := os.ReadFile(f)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for i, line := range strings.Split(string(b), "\n") {
+			if bad.MatchString(line) {
+				t.Errorf("%s:%d: a key handler without braces blocks typing: %s", f, i+1, strings.TrimSpace(line))
+			}
+		}
 	}
 }

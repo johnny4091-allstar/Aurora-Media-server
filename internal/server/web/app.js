@@ -129,12 +129,13 @@ function renderLogin() {
   const setup = status.needsSetup;
   $('#app').innerHTML = `<div class="panel center"><svg class="logo lword" aria-hidden="true" viewBox="113.5 21 333.0 80" aria-label="Aurora Media Server"><defs><linearGradient id="awgl" x1="0" y1="0" x2="1" y2="0" gradientUnits="objectBoundingBox"><stop offset="0" stop-color="#5eead4"/><stop offset=".55" stop-color="#7aa8ff"/><stop offset="1" stop-color="#8b7bff"/></linearGradient></defs><path d="M134.95 22.47 118.57 66.29 114.50999999999999 67.13V70.0H128.23V67.13L123.67999999999999 66.78L122.97999999999999 65.8L127.94999999999999 52.43H144.47L149.51 65.8L149.01999999999998 66.78L144.68 67.13V70.0H160.57V67.13L156.37 66.29L139.57 22.47ZM136.07 29.819999999999993 143.28 49.209999999999994H129.14ZM171.55 23.029999999999994V25.83L175.54000000000002 26.249999999999993L176.73000000000002 27.229999999999997V53.2C176.73000000000002 58.379999999999995 177.08 62.23 179.81 65.52C182.47000000000003 68.74 187.65 70.84 194.3 70.84C200.95000000000002 70.84 206.13000000000002 68.74 208.79000000000002 65.52C211.52 62.23 211.87 58.31 211.87 53.2V27.72L213.13000000000002 26.459999999999994L217.33 25.83V23.029999999999994H202.56V25.83L206.76000000000002 26.459999999999994L208.09000000000003 27.72V52.56999999999999C208.09000000000003 62.089999999999996 204.45000000000002 66.5 195.63000000000002 66.5C186.67000000000002 66.5 183.10000000000002 62.089999999999996 183.10000000000002 52.56999999999999V27.229999999999997L184.36 26.249999999999993L188.70000000000002 25.83V23.029999999999994ZM230.69000000000003 23.029999999999994V25.83L234.68000000000004 26.249999999999993L235.87000000000003 27.229999999999997V65.8L234.68000000000004 66.78L230.69000000000003 67.13V70.0H247.35000000000002V67.13L243.36 66.78L242.17000000000002 65.8V49.14C243.43000000000004 49.06999999999999 244.62000000000003 49.0 245.67000000000002 49.0C252.04000000000002 49.0 254.77000000000004 50.81999999999999 256.66 56.56C258.13000000000005 61.04 258.41 65.59 261.77000000000004 68.53C263.38 69.93 265.69000000000005 70.56 268.84000000000003 70.56C270.45000000000005 70.56 272.20000000000005 70.35 274.3 69.93V67.27C274.09000000000003 67.27 273.88000000000005 67.27 273.67 67.27C268.35 67.27 266.11 66.43 264.57000000000005 62.3C263.31000000000006 59.01 263.24 55.16 261.28000000000003 51.94C259.88000000000005 49.629999999999995 257.5 48.16 254.07000000000002 47.25C261.63 45.56999999999999 265.41 41.65 265.41 35.629999999999995C265.41 27.019999999999996 259.88000000000005 23.029999999999994 248.54000000000002 23.029999999999994ZM242.17000000000002 26.249999999999993H245.53000000000003C254.21000000000004 26.249999999999993 258.41 28.909999999999997 258.41 36.19C258.41 43.12 254.42000000000002 45.849999999999994 246.02000000000004 45.849999999999994C245.60000000000002 45.849999999999994 244.34000000000003 45.849999999999994 242.17000000000002 45.78ZM309.22 21.839999999999996C303.20000000000005 21.839999999999996 297.95000000000005 23.939999999999998 293.75 27.999999999999993C289.06 32.55 286.61 38.849999999999994 286.61 46.48C286.61 54.11 289.06 60.48 293.82000000000005 65.1C297.88 69.02 303.27000000000004 71.12 309.22 71.12C317.34000000000003 71.12 324.34000000000003 67.06 328.26000000000005 60.34C330.64000000000004 56.28 331.83000000000004 51.66 331.83000000000004 46.48C331.83000000000004 38.849999999999994 329.31 32.55 324.62 27.999999999999993C320.42 23.939999999999998 315.24 21.839999999999996 309.22 21.839999999999996ZM309.22 25.619999999999997C318.25 25.619999999999997 324.48 33.459999999999994 324.48 46.48C324.48 59.5 318.25 67.41 309.22 67.41C300.12 67.41 293.89000000000004 59.5 293.89000000000004 46.48C293.89000000000004 33.31999999999999 300.12 25.619999999999997 309.22 25.619999999999997ZM347.08000000000004 23.029999999999994V25.83L351.07000000000005 26.249999999999993L352.26000000000005 27.229999999999997V65.8L351.07000000000005 66.78L347.08000000000004 67.13V70.0H363.74000000000007V67.13L359.75000000000006 66.78L358.56000000000006 65.8V49.14C359.82000000000005 49.06999999999999 361.01000000000005 49.0 362.06000000000006 49.0C368.43000000000006 49.0 371.16 50.81999999999999 373.05000000000007 56.56C374.52000000000004 61.04 374.80000000000007 65.59 378.16 68.53C379.77000000000004 69.93 382.08000000000004 70.56 385.23 70.56C386.84000000000003 70.56 388.59000000000003 70.35 390.69000000000005 69.93V67.27C390.48 67.27 390.27000000000004 67.27 390.06000000000006 67.27C384.74000000000007 67.27 382.50000000000006 66.43 380.96000000000004 62.3C379.70000000000005 59.01 379.63000000000005 55.16 377.6700000000001 51.94C376.27000000000004 49.629999999999995 373.89000000000004 48.16 370.46000000000004 47.25C378.02000000000004 45.56999999999999 381.80000000000007 41.65 381.80000000000007 35.629999999999995C381.80000000000007 27.019999999999996 376.27000000000004 23.029999999999994 364.93000000000006 23.029999999999994ZM358.56000000000006 26.249999999999993H361.92C370.6 26.249999999999993 374.80000000000007 28.909999999999997 374.80000000000007 36.19C374.80000000000007 43.12 370.81000000000006 45.849999999999994 362.41 45.849999999999994C361.99000000000007 45.849999999999994 360.73 45.849999999999994 358.56000000000006 45.78ZM419.87000000000006 22.47 403.49000000000007 66.29 399.43000000000006 67.13V70.0H413.1500000000001V67.13L408.6000000000001 66.78L407.9000000000001 65.8L412.87000000000006 52.43H429.39000000000004L434.43000000000006 65.8L433.94000000000005 66.78L429.6000000000001 67.13V70.0H445.49000000000007V67.13L441.2900000000001 66.29L424.49000000000007 22.47ZM420.99000000000007 29.819999999999993 428.20000000000005 49.209999999999994H414.06000000000006Z" fill="#ffffff"/><rect x="114.5" y="93" width="58.3" height="2" rx="1" fill="url(#awgl)"/><rect x="387.2" y="93" width="58.3" height="2" rx="1" fill="url(#awgl)"/><path d="M190.7655859375 99.0H192.2831640625V93.517578125C192.2831640625 92.73828125 192.248984375 91.4326171875 192.221640625 90.3662109375C192.6112890625 91.6240234375 193.014609375 92.90234375 193.24703125 93.517578125L195.3593359375 99.0H196.69234375L198.7773046875 93.517578125C199.0097265625 92.8818359375 199.4335546875 91.5693359375 199.795859375 90.33203125C199.7753515625 91.466796875 199.741171875 92.765625 199.741171875 93.517578125V99.0H201.2929296875V88.814453125H198.9823828125L196.7948828125 94.6591796875C196.596640625 95.2197265625 196.2753515625 96.3544921875 196.03609375 97.263671875C195.803671875 96.333984375 195.4823828125 95.2060546875 195.284140625 94.6591796875L193.0624609375 88.814453125H190.7655859375ZM210.541953125 99.0H216.995078125V97.66015625H212.100546875V94.5224609375H216.612265625V93.189453125H212.100546875V90.154296875H216.9540625V88.814453125H210.541953125ZM229.299765625 99.0C232.3964453125 99.0 234.194296875 97.0791015625 234.194296875 93.8935546875C234.194296875 90.728515625 232.3964453125 88.814453125 229.39546875 88.814453125H225.9843359375V99.0ZM227.5429296875 97.6328125V90.181640625H229.2929296875C231.514609375 90.181640625 232.663046875 91.5009765625 232.663046875 93.8935546875C232.663046875 96.306640625 231.514609375 97.6328125 229.2108984375 97.6328125ZM244.6464453125 88.814453125H243.0878515625V99.0H244.6464453125ZM253.1230078125 99.0H254.811484375L255.7206640625 96.3134765625H259.72652343749996L260.66304687499996 99.0H262.35152343749996L258.66011718749996 88.814453125H256.74605468749996ZM256.16499999999996 95.0146484375 256.73238281249996 93.3330078125C256.98531249999996 92.5537109375 257.29976562499996 91.494140625 257.69624999999996 90.0380859375C258.09957031249996 91.48046875 258.40718749999996 92.51953125 258.68062499999996 93.3330078125L259.26851562499996 95.0146484375ZM285.1660546875 99.1708984375C287.5586328125 99.1708984375 288.9394921875 97.9130859375 288.9394921875 96.18359375C288.9394921875 94.3447265625 287.305703125 93.6474609375 286.006875 93.3125L285.0156640625 93.052734375C284.2363671875 92.84765625 283.1836328125 92.4853515625 283.1836328125 91.521484375C283.1836328125 90.66015625 283.9629296875 90.03125 285.200234375 90.03125C286.3555078125 90.03125 287.18265625 90.564453125 287.2851953125 91.494140625H288.8027734375C288.754921875 89.8740234375 287.3262109375 88.677734375 285.2344140625 88.677734375C283.1836328125 88.677734375 281.6250390625 89.8466796875 281.6250390625 91.6103515625C281.6250390625 93.0048828125 282.6094140625 93.859375 284.2773828125 94.3037109375L285.4668359375 94.6318359375C286.5605859375 94.92578125 287.40140625 95.2744140625 287.40140625 96.1630859375C287.40140625 97.1474609375 286.4512109375 97.8037109375 285.15921875 97.8037109375C283.9834375 97.8037109375 282.9990625 97.2841796875 282.9101953125 96.169921875H281.344765625C281.44046875 98.029296875 282.876015625 99.1708984375 285.1660546875 99.1708984375ZM297.79203125 99.0H304.24515625V97.66015625H299.350625V94.5224609375H303.86234375V93.189453125H299.350625V90.154296875H304.204140625V88.814453125H297.79203125ZM313.2344140625 99.0H314.7930078125V95.1513671875H316.8711328125C316.8984765625 95.1513671875 316.93265625 95.1513671875 316.96 95.1513671875L319.024453125 99.0H320.7949609375L318.5527734375 94.884765625C319.790078125 94.419921875 320.4121484375 93.380859375 320.4121484375 92.013671875C320.4121484375 90.1337890625 319.243203125 88.814453125 316.8848046875 88.814453125H313.2344140625ZM314.7930078125 93.818359375V90.1474609375H316.7070703125C318.2109765625 90.1474609375 318.833046875 90.865234375 318.833046875 92.013671875C318.833046875 93.1552734375 318.2109765625 93.818359375 316.7207421875 93.818359375ZM332.2109765625 99.0H334.118203125L337.754921875 88.814453125H336.0664453125L334.1387109375 94.4814453125C333.88578125 95.25390625 333.571328125 96.2998046875 333.17484375 97.7490234375C332.7715234375 96.3271484375 332.450234375 95.25390625 332.19046875 94.4814453125L330.208046875 88.814453125H328.52640625ZM346.231484375 99.0H352.684609375V97.66015625H347.790078125V94.5224609375H352.301796875V93.189453125H347.790078125V90.154296875H352.64359375V88.814453125H346.231484375ZM361.6738671875 99.0H363.2324609375V95.1513671875H365.3105859375C365.3379296875 95.1513671875 365.372109375 95.1513671875 365.399453125 95.1513671875L367.46390625 99.0H369.2344140625L366.9922265625 94.884765625C368.22953125 94.419921875 368.8516015625 93.380859375 368.8516015625 92.013671875C368.8516015625 90.1337890625 367.68265625 88.814453125 365.3242578125 88.814453125H361.6738671875ZM363.2324609375 93.818359375V90.1474609375H365.1465234375C366.6504296875 90.1474609375 367.2725 90.865234375 367.2725 92.013671875C367.2725 93.1552734375 366.6504296875 93.818359375 365.1601953125 93.818359375Z" fill="#5eead4"/></svg><h2 style="text-align:center">${setup ? 'Welcome to Aurora' : 'Sign in'}</h2>
     ${setup ? '<p class="mut" style="text-align:center">Create the administrator account to get started.</p>' : ''}
-    <div class="frow"><input id="u" type="text" placeholder="Username" autocomplete="username" style="flex:1" autofocus></div>
+    <div class="frow"><input id="u" type="text" placeholder="Username" autocomplete="username" style="flex:1"${dpad ? '' : ' autofocus'}></div>
     <div class="frow"><input id="p" type="password" placeholder="Password${setup ? ' (min 6 characters)' : ''}" autocomplete="${setup ? 'new' : 'current'}-password" style="flex:1"></div>
     <div class="frow"><button id="go" style="flex:1">${setup ? 'Create account' : 'Sign in'}</button></div><div id="e" class="err"></div>
     <p class="mut" style="text-align:center;font-size:13px">Aurora Media Server v${esc(status.version)}</p></div>`;
   const go = async () => { try { await api(setup ? '/setup' : '/login', 'POST', { name: $('#u').value, password: $('#p').value }); boot(); } catch (e) { $('#e').textContent = e.message; } };
-  $('#go').onclick = go; $('#p').onkeydown = e => e.key === 'Enter' && go(); $('#u').onkeydown = e => e.key === 'Enter' && $('#p').focus();
+  $('#go').onclick = go; $('#p').onkeydown = e => { if (e.key === 'Enter') go(); }; $('#u').onkeydown = e => { if (e.key === 'Enter' && e.target.value.trim()) $('#p').focus(); };
+  if (dpad) dpadFocus($('#u'));
 }
 $('#msearch').innerHTML = ic('search', 22);
 $('#msearch').onclick = () => { $('#bar').classList.add('searching'); $('#search').focus(); };
@@ -185,7 +186,11 @@ async function toggleList(key) {
   const i = key.indexOf(':'), on = !myList.has(key);
   await api('/mylist', on ? 'PUT' : 'DELETE', { kind: key.slice(0, i), ref: key.slice(i + 1) });
   on ? myList.add(key) : myList.delete(key);
-  $$('[data-list]').forEach(b => { if (b.dataset.list === key) b.outerHTML = listBtn(key, b.classList.contains('round') ? 'round' : 'ghost'); });
+  $$('[data-list]').forEach(b => {
+    if (b.dataset.list !== key) return;
+    const n = document.createElement('div'); n.innerHTML = listBtn(key, b.classList.contains('round') ? 'round' : 'ghost'); const nb = n.firstElementChild;
+    b.className = nb.className; b.title = nb.title; b.setAttribute('aria-label', nb.getAttribute('aria-label')); b.innerHTML = nb.innerHTML; // in place: the remote stays on it
+  });
   toast(on ? 'Added to My List' : 'Removed from My List');
   if (location.hash === '#/mylist') route();
 }
@@ -212,10 +217,13 @@ function focusKey(el) {
 const editing = () => $$('#app input, #app textarea, #app select').some(e => e === document.activeElement ||
   (e.tagName === 'SELECT' ? [...e.options].some(o => o.selected !== o.defaultSelected) : e.type === 'checkbox' || e.type === 'radio' ? e.checked !== e.defaultChecked : e.value !== e.defaultValue));
 let lastRoute = null;
+const spots = new Map(); // where you were on each page you have seen: scroll position and focus
 async function route() {
   const raw = location.hash.slice(1), id = ++navId, h = (undo(raw) || '/').replace(/(.)\/+$/, '$1'), app = $('#app');
   // The same page drawn again (a refresh) keeps its scroll position and the remote's focus.
-  const again = raw === lastRoute && !!me, y = scrollY, keep = again ? focusKey(document.activeElement) : null; lastRoute = raw;
+  const again = raw === lastRoute && !!me, y = scrollY, keep = again ? focusKey(document.activeElement) : null;
+  if (!again && lastRoute) spots.set(lastRoute, { y, key: focusKey(document.activeElement) || (lastStop.hash === '#' + lastRoute ? lastStop.key : null) });
+  lastRoute = raw;
   clearInterval(featTimer); document.body.classList.toggle('home', h === '/');
   $$('#nav a').forEach(a => a.classList.toggle('on', a.dataset.r === h || (a.dataset.r !== '/' && (h.startsWith(a.dataset.r + '/') || h.startsWith(a.dataset.r + '?')))));
   if (innerWidth <= 900) $('#nav a.on')?.scrollIntoView({ inline: 'nearest', block: 'nearest' }); // the bottom bar shows where you are
@@ -241,6 +249,11 @@ async function route() {
     if (html != null) app.innerHTML = html;
     afterRender();
     if (again) { window.scrollTo(0, y); if (keep) $(keep)?.focus({ preventScroll: true }); }
+    else if (spots.has(raw)) { // coming back to a page: the same place on it
+      const sp = spots.get(raw), el = sp.key && $(sp.key);
+      window.scrollTo(0, sp.y);
+      if (el && dpad) { dpadFocus(el); el.scrollIntoView({ block: 'nearest', inline: 'nearest' }); }
+    }
     hideSplash();
   } catch (e) { if (id === navId) app.innerHTML = empty('info', esc(e.message), '<p><button onclick="route()">Retry</button></p>'); hideSplash(); }
 }
@@ -563,6 +576,7 @@ function tick() {
 setInterval(tick, 250);
 
 async function play(id, o = {}) {
+  { const fk = focusKey(document.activeElement); if (fk) P.from = fk; } // to come back to afterwards
   stopAudio(); closeLive();
   if (inApp() && !castSession()) return AuroraApp.play(String(id), o.start ?? -1);
   if (P.id && P.id !== id) saveNow();
@@ -646,6 +660,8 @@ function closePlayer() {
   video.pause(); video.removeAttribute('src'); video.load(); if (P.hls) { P.hls.destroy(); P.hls = null; }
   if (document.fullscreenElement) document.exitFullscreen();
   $('#player').hidden = true; document.body.classList.remove('noscroll'); P.id = null; P.casting = false;
+  const from = P.from && $(P.from); P.from = null;
+  if (from && dpad) dpadFocus(from); // back on the card or button the film was started from
   if (me) route();
 }
 function stopAll() { if (P.id) closePlayer(); stopAudio(true); closeLive(); }
@@ -726,7 +742,7 @@ function playerRemote(e) {
   const menu = $('#player .popup');
   if (menu) {
     const items = stops('#player .popup>div');
-    if (k === 'Escape' || k === 'Backspace' || k === 'BrowserBack' || k === 'GoBack') { e.preventDefault(); menu.remove(); menu.anchor?.focus({ preventScroll: true }); return true; }
+    if (BACKKEYS.includes(k)) { e.preventDefault(); menu.remove(); menu.anchor?.focus({ preventScroll: true }); return true; }
     if (k === 'Enter' && t.matches?.('.popup>div')) { e.preventDefault(); t.click(); return true; }
     if (k === 'ArrowUp' || k === 'ArrowDown') {
       e.preventDefault(); const i = items.indexOf(t), n = items[i < 0 ? 0 : (i + (k === 'ArrowDown' ? 1 : -1) + items.length) % items.length];
@@ -758,10 +774,13 @@ document.addEventListener('keydown', e => {
       ' ': toggle, k: toggle, arrowleft: () => skip(-5), arrowright: () => skip(5), j: () => skip(-10), l: () => skip(10),
       arrowup: () => setVol(+$('#pvol').value + .05), arrowdown: () => setVol(+$('#pvol').value - .05), m: () => $('#pmute').click(), f: fullscreen,
       c: () => { const t = P.subs.map((x, i) => x.url ? i : -1).filter(i => i >= 0); if (t.length) setSub(P.sub < 0 ? t[0] : (t[t.indexOf(P.sub) + 1] ?? -1)); }, a: () => P.audio.length > 1 && reopen({ a: (P.a + 1) % P.audio.length }), n: () => P.nextId && play(P.nextId),
-      escape: () => document.fullscreenElement ? document.exitFullscreen() : closePlayer(), '>': () => $('#pspeed').click(), '0': () => seekTo(0)
+      escape: () => document.fullscreenElement ? document.exitFullscreen() : closePlayer(), '>': () => $('#pspeed').click(), '0': () => seekTo(0),
+      goback: closePlayer, browserback: closePlayer, backspace: closePlayer, mediastop: closePlayer,
+      mediaplaypause: toggle, mediaplay: () => video.paused && toggle(), mediapause: () => !video.paused && toggle(),
+      mediafastforward: () => skip(30), mediarewind: () => skip(-10), mediatracknext: () => P.nextId && play(P.nextId)
     };
     if (/^[1-9]$/.test(k)) { seekTo(cur().d * (+k / 10)); e.preventDefault(); return; }
-    if (acts[k]) { e.preventDefault(); acts[k](); }
+    if (acts[k]) { e.preventDefault(); e.stopImmediatePropagation(); acts[k](); } // Back closes the player only, not the page too
   } else if (e.key === ' ' && !$('#audiobar').hidden) { e.preventDefault(); $('#appp').click(); }
 });
 
@@ -786,7 +805,7 @@ async function loadChannels(more) {
 }
 function paintChannels() {
   const g = $('#lgrid'); if (!g) return;
-  g.innerHTML = LV.list.map(chanCard).join('') || `<div class="empty" style="grid-column:1/-1"><div>${LV.fav ? 'No favourites yet. Press the star on a channel to keep it here.' : 'No channels match.'}</div></div>`;
+  g.innerHTML = LV.list.map(chanCard).join('') || `<div class="empty" style="grid-column:1/-1"><div>${LV.fav ? 'No favourites yet. Choose “Choose favourites”, then the channels you want here.' : 'No channels match.'}</div></div>`;
   $('#lmore').hidden = LV.list.length >= LV.total; $('#lcount').textContent = LV.total.toLocaleString() + (LV.total === 1 ? ' channel' : ' channels');
 }
 async function pageLive() {
@@ -800,15 +819,21 @@ async function pageLive() {
     $('#lgroup').onchange = async e => { pickGroup(e.target.value); await loadChannels(); paintChannels(); };
     $('#lq').oninput = e => { clearTimeout(t); t = setTimeout(async () => { LV.q = e.target.value.trim(); await loadChannels(); paintChannels(); }, 250); };
     $('#lmore').onclick = async () => { await loadChannels(true); paintChannels(); };
+    const favMode = on => { LV.favEdit = on; $('#lgrid').classList.toggle('favedit', on); $('#lfavedit').innerHTML = on ? `${ic('check', 18)}&nbsp;Done` : `${ic('star', 18)}&nbsp;Choose favourites`; };
+    $('#lfavedit').onclick = () => favMode(!LV.favEdit); favMode(false);
     $('#lgrid').onclick = async e => {
-      const f = e.target.closest('[data-fav]');
-      if (f) { e.stopPropagation(); const c = LV.list.find(x => x.id === +f.dataset.fav); if (!c) return; c.fav = !c.fav; await api(`/live/channels/${c.id}/fav`, c.fav ? 'PUT' : 'DELETE'); if (LV.fav && !c.fav) { await loadChannels(); } paintChannels(); return; }
-      const card = e.target.closest('[data-ch]'); if (card) playLive(+card.dataset.ch);
+      const f = e.target.closest('[data-fav]'), card = e.target.closest('[data-ch]');
+      if (f || (card && LV.favEdit)) {
+        e.stopPropagation(); const c = LV.list.find(x => x.id === +(f ? f.dataset.fav : card.dataset.ch)); if (!c) return;
+        c.fav = !c.fav; await api(`/live/channels/${c.id}/fav`, c.fav ? 'PUT' : 'DELETE');
+        if (LV.fav && !c.fav) { await loadChannels(); } paintChannels(); toast(c.fav ? `${c.name} added to favourites` : `${c.name} removed from favourites`); return;
+      }
+      if (card) playLive(+card.dataset.ch);
     };
     clearInterval(LV.timer); LV.timer = setInterval(async () => { if (!$('#lgrid')) return clearInterval(LV.timer); if (document.hidden || LV.ch) return; const n = LV.list.length; try { const p = new URLSearchParams({ limit: Math.min(200, Math.max(60, n)), offset: 0 }); if (LV.fav) p.set('fav', '1'); else if (LV.group !== null) p.set('group', LV.group); if (LV.q) p.set('q', LV.q); const r = await api('/live/channels?' + p); if (n <= 200) { LV.list = r.channels; LV.total = r.total; paintChannels(); } } catch { } }, 60000);
   };
   return liveTabs('') + `<div class="frow livebar">${groupSelect(info)}
-    <input id="lq" type="text" placeholder="Find a channel" value="${esc(LV.q)}" aria-label="Find a channel"></div>
+    <input id="lq" type="text" placeholder="Find a channel" value="${esc(LV.q)}" aria-label="Find a channel"><button class="ghost" id="lfavedit"></button></div>
     <div class="changrid" id="lgrid"></div><p style="text-align:center"><button class="ghost" id="lmore" hidden>Show more channels</button></p>`;
 }
 function liveEl() {
@@ -820,7 +845,7 @@ function liveEl() {
     <button class="ib" id="lmute" title="Mute (M)">${ic('vol')}</button><input id="lvol" type="range" min="0" max="1" step="0.05" aria-label="Volume"><button class="ib" id="lfs" title="Full screen (F)">${ic('fs')}</button></div></div>`;
   document.body.append(el);
   const v = $('#lvideo'), wakeL = () => { el.classList.remove('idle'); clearTimeout(LV.idle); LV.idle = setTimeout(() => { if (!v.paused && $('#lmsg').hidden && $('#lrecmenu').hidden) el.classList.add('idle'); }, 3500); };
-  ['mousemove', 'touchstart', 'keydown', 'click'].forEach(ev => el.addEventListener(ev, wakeL));
+  ['mousemove', 'touchstart', 'keydown', 'click'].forEach(ev => el.addEventListener(ev, wakeL)); LV.wake = wakeL;
   $('#lrec').onclick = liveRecMenu; $('#lrecmenu').onclick = e => { const b = e.target.closest('[data-rs]'); if (b) liveRecPick(b.dataset.rs); };
   $('#lclose').onclick = closeLive; $('#lprev').onclick = () => stepLive(-1); $('#lnext').onclick = () => stepLive(1);
   $('#lfs').onclick = () => document.fullscreenElement ? document.exitFullscreen() : el.requestFullscreen?.();
@@ -843,7 +868,10 @@ async function playLive(id) {
   const el = liveEl(), v = $('#lvideo');
   if (LV.ch && LV.ch.id !== id) leaveLive();
   if (LV.hls) { LV.hls.destroy(); LV.hls = null; }
+  if (!LV.ch) LV.from = focusKey(document.activeElement);
   LV.ch = c; el.hidden = false; document.body.classList.add('noscroll'); $('#lmsg').hidden = true; $('#lspin').hidden = false;
+  if (!el.contains(document.activeElement)) { el.tabIndex = -1; el.focus({ preventScroll: true }); } // off the card behind, so OK does not start it again
+  LV.wake?.(); // the buttons show for a moment, then hide
   $('#lname').textContent = (c.number ? c.number + '  ' : '') + c.name; $('#lnow').textContent = c.now ? `${c.now.title} · until ${hhmm(c.now.stop)}` : (c.group || '');
   $('#llogo').innerHTML = chanLogo(c); $('#llogo').style.background = gradient(c.name);
   document.title = '▶ ' + c.name; LV.vol(store.get('vol', 1)); LV.rec = null; $('#lrec').hidden = true; $('#lrecmenu').hidden = true; liveRecState();
@@ -865,12 +893,13 @@ async function playLive(id) {
 }
 function leaveLive() { if (LV.ch) fetch(`/api/live/channels/${LV.ch.id}/stop`, { method: 'POST', keepalive: true }).catch(() => { }); }
 function closeLive() {
-  if (!LV.ch) return; leaveLive(); LV.ch = null;
+  if (!LV.ch) return; const was = LV.ch.id; leaveLive(); LV.ch = null;
   if (LV.hls) { LV.hls.destroy(); LV.hls = null; }
   const v = $('#lvideo'); v.onerror = null; v.pause(); v.removeAttribute('src'); v.load();
   if (document.fullscreenElement) document.exitFullscreen();
   $('#livep').hidden = true; document.body.classList.remove('noscroll'); document.title = 'Live TV · Aurora';
-  document.querySelector(`.chan[data-ch]`)?.focus?.({ preventScroll: true });
+  const back = (LV.from && $(LV.from)) || $(`.chan[data-ch="${was}"]`) || $('.chan[data-ch]'); LV.from = null;
+  if (back) { dpad ? dpadFocus(back) : back.focus({ preventScroll: true }); back.scrollIntoView({ block: 'nearest' }); }
   if (location.hash === '#/live/guide' && $('#ggrid')) loadGuide(false, true).then(paintGuide).catch(() => { });
 }
 function stepLive(d) { if (!LV.ch || !LV.list.length) return; $('#lrecmenu').hidden = true; const i = LV.list.findIndex(x => x.id === LV.ch.id); const n = LV.list[(i + d + LV.list.length) % LV.list.length]; if (n && n.id !== LV.ch.id) playLive(n.id); }
@@ -879,6 +908,7 @@ document.addEventListener('keydown', e => {
   if (!LV.ch) return;
   const k = keyOf(e).toLowerCase(), acts = { escape: () => !$('#lrecmenu').hidden ? ($('#lrecmenu').hidden = true) : document.fullscreenElement ? document.exitFullscreen() : closeLive(), backspace: closeLive, browserback: closeLive, goback: closeLive, arrowup: () => stepLive(-1), arrowdown: () => stepLive(1), pageup: () => stepLive(-1), pagedown: () => stepLive(1), channelup: () => stepLive(1), channeldown: () => stepLive(-1), m: () => $('#lmute').click(), f: () => $('#lfs').click() };
   if (/BUTTON|INPUT/.test(e.target.tagName) && (k === 'enter' || k === ' ')) return;
+  if (!$('#lrecmenu').hidden && (k === 'arrowup' || k === 'arrowdown')) return; // up and down walk the record menu
   if (acts[k]) { e.preventDefault(); e.stopImmediatePropagation(); acts[k](); }
 }, true);
 
@@ -1014,7 +1044,7 @@ function liveRecMenu() {
   const len = n => n < 60 ? n + ' minutes' : n === 60 ? '1 hour' : n / 60 + ' hours';
   m.innerHTML = LV.rec ? `<b>Recording “${esc(LV.rec.title)}” until ${hhmm(LV.rec.stop)}</b><button class="danger" data-rs="stop">Stop recording</button>`
     : `<b>Record this channel</b>${c.now && c.now.stop > now ? `<button data-rs="prog">${esc(c.now.title)} (until ${hhmm(c.now.stop)})</button>` : ''}${[30, 60, 120, 180].map(n => `<button class="ghost" data-rs="${n}">The next ${len(n)}</button>`).join('')}`;
-  m.hidden = false; m.querySelector('button').focus();
+  m.hidden = false; m.querySelector('button').focus({ preventScroll: true });
 }
 async function liveRecPick(k) {
   const c = LV.ch; $('#lrecmenu').hidden = true; if (!c) return;
@@ -1136,8 +1166,13 @@ async function navBadges() {
   if (v.tasks) set('tasks', String(v.tasks), 'bad', v.tasks === 1 ? 'A job did not work' : v.tasks + ' jobs did not work');
   if (v.livetv) set('livetv', '', 'dot', 'A source could not refresh');
 }
+// A settings menu taller than the screen cannot stay put beside the page: its last entries would
+// be out of sight for good (an administrator's menu on a TV). It then scrolls with the page.
+const fitSetNav = () => { const nav = $('.setnav'); if (nav) nav.classList.toggle('tall', nav.scrollHeight > innerHeight - 100); };
+addEventListener('resize', fitSetNav);
 function wireSetNav() {
   const nav = $('.setnav'); if (!nav) return;
+  fitSetNav();
   const btn = $('.setnavbtn');
   btn.onclick = () => { const open = nav.classList.toggle('open'); btn.setAttribute('aria-expanded', open); if (open) $('a.on', nav)?.focus({ preventScroll: true }); };
   const q = $('#setfind'), box = $('#setres');
@@ -1449,7 +1484,7 @@ async function adminPage(tab, nid) {
         modal(`<h2 style="margin-top:0">Add a folder to ${esc(b.dataset.name)}</h2><p class="mut">A library can hold several folders, for example one on each drive. Everything in them shows up together.</p>
           <div class="frow"><input id="ap" type="text" placeholder="E:&#92;More Movies" style="flex:1"><button class="ghost" id="apbrowse">Browse…</button></div><div id="apbox"></div>
           <div class="frow"><button id="apgo">Add folder</button><button class="ghost" data-close>Cancel</button><span id="apm" class="err"></span></div>`);
-        $('#apbrowse').onclick = () => browse(val('#ap'), '#ap', '#apbox'); $('#ap').focus();
+        $('#apbrowse').onclick = () => browse(val('#ap'), '#ap', '#apbox'); focusBox($('#ap'));
         $('#apgo').onclick = async () => { try { await api(`/libraries/${b.dataset.addpath}/paths`, 'POST', { path: val('#ap') }); closeModal(); toast('Folder added. Scanning…'); route(); } catch (e) { $('#apm').textContent = e.message; } };
       });
       $$('[data-delpath]').forEach(b => b.onclick = async () => { if (!confirm('Take this folder out of the library?  ' + b.dataset.path + '  Its titles leave Aurora, along with their watch history. The files stay on the disk.')) return; try { await api(`/libraries/${b.dataset.delpath}/paths?path=${enc(b.dataset.path)}`, 'DELETE'); toast('Folder taken out'); route(); } catch (e) { toast(e.message, { type: 'error' }); } });
@@ -1470,7 +1505,7 @@ async function adminPage(tab, nid) {
       $('#adduser').onclick = async () => { try { await api('/users', 'POST', { name: val('#nu'), password: val('#np'), admin: $('#na').checked }); toast('User added'); route(); } catch (e) { flash($('#ue'), e.message, 'err'); } };
       $$('[data-resetpw]').forEach(b => b.onclick = () => {
         modal(`<h2 style="margin-top:0">New password for ${esc(b.dataset.name)}</h2><p class="mut">Their devices are signed out and must sign in with the new password.</p><div class="frow"><input id="rp" type="password" placeholder="At least 6 characters" autocomplete="new-password" style="flex:1"></div><div class="frow"><button id="rpgo">Set password</button><button class="ghost" data-close>Cancel</button><span id="rpm" class="err"></span></div>`);
-        $('#rp').focus(); $('#rpgo').onclick = async () => { try { await api(`/users/${b.dataset.resetpw}/password`, 'POST', { password: val('#rp') }); closeModal(); toast('Password changed'); } catch (e) { $('#rpm').textContent = e.message; } };
+        focusBox($('#rp')); $('#rpgo').onclick = async () => { try { await api(`/users/${b.dataset.resetpw}/password`, 'POST', { password: val('#rp') }); closeModal(); toast('Password changed'); } catch (e) { $('#rpm').textContent = e.message; } };
       });
       $$('[data-deluser]').forEach(b => b.onclick = async () => { if (confirm('Delete this user and their watch history?')) { await api('/users/' + b.dataset.deluser, 'DELETE'); route(); } });
     };
@@ -1885,9 +1920,9 @@ document.addEventListener('DOMContentLoaded', async () => {
 function modal(html) {
   if ($('#modal').hidden) modal.from = document.activeElement;
   $('.mbox').className = 'mbox'; $('#mbody').innerHTML = html; $('#modal').hidden = false;
-  if (dpad) setTimeout(() => { const f = visibleFocusables().find(el => !el.matches('[data-close]')); f?.focus(); }, 60);
+  if (dpad) setTimeout(() => { const f = visibleFocusables().find(el => !el.matches('[data-close]')); if (f) dpadFocus(f); }, 60);
 }
-const closeModal = () => { $('#modal').hidden = true; const f = modal.from; modal.from = null; if (f && f.isConnected && dpad) f.focus({ preventScroll: true }); };
+const closeModal = () => { $('#modal').hidden = true; const f = modal.from; modal.from = null; if (f && f.isConnected && dpad) dpadFocus(f); };
 $('#modal').addEventListener('click', e => { if (e.target.id === 'modal' || e.target.closest('[data-close]')) closeModal(); });
 function fixMatch(id, kind, name) {
   modal(`<h2 style="margin-top:0">Fix match</h2><div class="frow"><input id="mq" type="text" value="${esc(name)}" style="flex:1"><button id="mgo">Search TMDb</button></div><div id="mres" class="mut">Search for the correct title.</div><div class="frow"><button class="ghost" data-close>Cancel</button></div>`);
@@ -1903,7 +1938,7 @@ function fixMatch(id, kind, name) {
       });
     } catch (e) { $('#mres').innerHTML = `<span class="err">${esc(e.message)}</span>`; }
   };
-  $('#mgo').onclick = go; $('#mq').onkeydown = e => e.key === 'Enter' && go(); $('#mq').focus();
+  $('#mgo').onclick = go; $('#mq').onkeydown = e => { if (e.key === 'Enter') go(); }; focusBox($('#mq'));
 }
 
 /* ---------- Settings → Aurora Requests ---------- */
@@ -1953,7 +1988,11 @@ window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); instal
 if ('serviceWorker' in navigator && isSecureContext) navigator.serviceWorker.register('/sw.js').catch(() => { });
 
 /* ---------- remote-control / D-pad navigation (TV browsers, keyboards) ---------- */
-const FOCUSABLE = 'a.card, a[href], button:not([disabled]), input:not([type=hidden]):not([disabled]), select:not([disabled]), textarea:not([disabled]), [data-play], .chip[data-s], .mlist [data-pick], .tracks>div, .eplist>div, .chan, .sr[tabindex], .popup>div';
+const FOCUSABLE = 'a.card, a[href], button:not([disabled]), input:not([type=hidden]):not([disabled]), select:not([disabled]), textarea:not([disabled]), [data-play], .chip[data-s], .mlist [data-pick], .tracks>div, .eplist>div, .chan, .sr[tabindex], .popup>div, [data-fs], summary, #sres [data-all], label.enc';
+// Stops inside another stop that the remote still reaches (right from the row they are in).
+const INNER = '.eplist>div button';
+// Plain things a remote presses with OK.
+const PRESS = '[data-play]:not(button):not(a[href]), .tracks>div, .eplist>div, .chip[data-s], [data-pick], .chan, .popup>div, input[type=checkbox], input[type=radio], [data-fs], #sres [data-all], label.enc';
 function visibleFocusables(free) {
   const box = free ? null : $('.popup') || (!$('#modal').hidden ? $('#modal') : $('#bellpanel')); // an open menu or dialog keeps the remote inside it
   const list = $$(FOCUSABLE).filter(el => {
@@ -1968,14 +2007,20 @@ function visibleFocusables(free) {
   if (box && !list.length) return visibleFocusables(true); // a menu or dialog left behind with nothing in it must not trap the remote
   const set = new Set(list);
   // one stop per thing: a button inside a card is reached by opening the card
-  return list.filter(el => { for (let p = el.parentElement; p; p = p.parentElement) if (set.has(p)) return false; return true; });
+  return list.filter(el => { if (el.matches(INNER)) return true; for (let p = el.parentElement; p; p = p.parentElement) if (set.has(p)) return false; return true; });
 }
 // A TV: no mouse or touch, or a TV browser by name. There the remote is the only way around.
-const TV = matchMedia('(pointer: none)').matches || /\b(Android TV|GoogleTV|AFT[A-Z]\w*|BRAVIA|SMART-TV|SmartTV|Tizen|Web0S|webOS|HbbTV|CrKey|Philips|NetCast|AndroidTV)\b/i.test(navigator.userAgent);
+const TV = matchMedia('(pointer: none)').matches || /\b(Android TV|GoogleTV|AFT[A-Z]\w*|BRAVIA|SMART-TV|SmartTV|Tizen|Web0S|webOS|HbbTV|CrKey|Philips|NetCast|AndroidTV|AuroraTV)\b/i.test(navigator.userAgent);
 let dpad = TV;
 // Remote buttons usually arrive with names, but some TV browsers give only a number.
-const KEYCODES = { 37: 'ArrowLeft', 38: 'ArrowUp', 39: 'ArrowRight', 40: 'ArrowDown', 19: 'ArrowUp', 20: 'ArrowDown', 21: 'ArrowLeft', 22: 'ArrowRight', 13: 'Enter', 23: 'Enter', 66: 'Enter', 27: 'Escape', 4: 'GoBack', 10009: 'GoBack', 461: 'GoBack' };
-const keyOf = e => e.key && e.key !== 'Unidentified' ? ({ Up: 'ArrowUp', Down: 'ArrowDown', Left: 'ArrowLeft', Right: 'ArrowRight', Esc: 'Escape', OK: 'Enter', Select: 'Enter' }[e.key] || e.key) : KEYCODES[e.keyCode] || '';
+// On Samsung (Tizen) and LG (webOS) TVs 19 is Pause; elsewhere it can be the Android code for Up.
+const TVOS = /\b(Tizen|Web0S|webOS|HbbTV|NetCast)\b/i.test(navigator.userAgent);
+const KEYCODES = { 37: 'ArrowLeft', 38: 'ArrowUp', 39: 'ArrowRight', 40: 'ArrowDown', 19: TVOS ? 'MediaPause' : 'ArrowUp', 20: 'ArrowDown', 21: 'ArrowLeft', 22: 'ArrowRight', 13: 'Enter', 23: 'Enter', 66: 'Enter', 27: 'Escape', 4: 'GoBack', 10009: 'GoBack', 461: 'GoBack', 8: 'Backspace',
+  415: 'MediaPlay', 413: 'MediaStop', 417: 'MediaFastForward', 412: 'MediaRewind', 10252: 'MediaPlayPause', 179: 'MediaPlayPause', 85: 'MediaPlayPause', 126: 'MediaPlay', 127: 'MediaPause', 86: 'MediaStop', 90: 'MediaFastForward', 89: 'MediaRewind' };
+const KEYNAMES = { Up: 'ArrowUp', Down: 'ArrowDown', Left: 'ArrowLeft', Right: 'ArrowRight', Esc: 'Escape', OK: 'Enter', Select: 'Enter', Accept: 'Enter', XF86Back: 'GoBack', Back: 'GoBack', Pause: 'MediaPause', Play: 'MediaPlay', XF86PlayBack: 'MediaPlayPause' };
+// The Back of TV browsers comes as a number whatever name it has, so those numbers win.
+const keyOf = e => (e.keyCode === 10009 || e.keyCode === 461) ? 'GoBack' : e.key && e.key !== 'Unidentified' ? (KEYNAMES[e.key] || e.key) : KEYCODES[e.keyCode] || '';
+const BACKKEYS = ['Escape', 'Backspace', 'BrowserBack', 'GoBack'];
 // On a TV, landing on a text box must not open the on-screen keyboard: it would take over the
 // remote. The box becomes typeable when OK is pressed on it, and reverts when the remote moves on.
 const textBox = el => el.matches?.('input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=button]):not([type=submit]):not([type=file]), textarea');
@@ -1984,6 +2029,25 @@ function dpadFocus(el, opts = { preventScroll: true }) {
   el.focus(opts);
 }
 document.addEventListener('focusout', e => { const t = e.target; if (t.dataset && t.dataset.tvro) { t.readOnly = false; delete t.dataset.tvro; } }, true);
+// A box that a page focuses for typing: on a TV the remote lands on it first, and OK opens the keyboard.
+window.focusBox = el => { if (!el) return; if (dpad && textBox(el)) dpadFocus(el, {}); else el.focus(); };
+document.addEventListener('keydown', e => {
+  const t = e.target, k = keyOf(e);
+  if (k !== 'Enter' || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (t.dataset && t.dataset.tvro) {
+    e.preventDefault(); e.stopImmediatePropagation();
+    t.readOnly = false; delete t.dataset.tvro; t.blur(); t.focus({ preventScroll: true });
+    try { t.select(); } catch { } // typing replaces what was there, such as the last search
+    return;
+  }
+  if (t.tagName === 'SELECT' && dpad && !t.disabled && !e.repeat) {
+    e.preventDefault(); e.stopImmediatePropagation();
+    popup(t, [...t.options].filter(o => !o.disabled && !o.hidden).map(o => ({ label: o.textContent, on: o.selected, fn: () => {
+      if (t.value === o.value) return;
+      t.value = o.value; t.dispatchEvent(new Event('input', { bubbles: true })); t.dispatchEvent(new Event('change', { bubbles: true }));
+    } })), t.closest('.frow, .livebar, .panel, .rqbar, div') || t.parentElement);
+  }
+}, true);
 // The Android app asks this before handling Back itself: a menu, a dialog or the keyboard closes
 // first, and only then does Back leave the page.
 window.auroraBack = () => {
@@ -1994,7 +2058,12 @@ window.auroraBack = () => {
   if (a && textBox(a) && !a.readOnly && dpad) { a.blur(); dpadFocus(a); return true; }
   return false;
 };
-const firstStop = all => all.find(el => el.closest('#app') && el.matches('a.card, .tracks>div, .eplist>div, .chan, .setnav a.on, #app button')) || all.find(el => el.closest('#app')) || all[0];
+// Where the remote starts on a new page: a programme on now in the TV guide, else the first card,
+// track, episode, channel, settings menu item or button, else anything in the page, else the
+// menu item for this page (an empty page), so the first press always lands somewhere useful.
+const firstStop = all => all.find(el => el.matches('.gp.live')) || all.find(el => el.matches('.gp:not(.past):not(.none)')) || all.find(el => el.matches('.chan')) ||
+  all.find(el => el.closest('#app') && el.matches('a.card, .tracks>div, .eplist>div, .chan, .setnav a.on, #app button')) ||
+  all.find(el => el.closest('#app')) || all.find(el => el.matches('#nav a.on')) || all[0];
 const mark = () => {
   // every stop must be able to take focus, or the remote would get stuck in front of it
   // (a link with no address reports 0 but cannot take focus either)
@@ -2004,9 +2073,14 @@ const mark = () => {
   clearTimeout(mark.t); mark.t = setTimeout(() => {
     const a = document.activeElement;
     if (a && a !== document.body && a.isConnected) return;
-    const f = firstStop(visibleFocusables()); if (f) dpadFocus(f);
+    if ($('#app > .sk')) return; // still loading: wait for the page itself
+    const all = visibleFocusables(), was = lastStop.hash === location.hash && lastStop.key && $(lastStop.key);
+    const f = was && all.includes(was) ? was : firstStop(all); if (f) dpadFocus(f);
   }, 150);
 };
+// The last thing the remote was on, by a name that survives the page being drawn again.
+const lastStop = { hash: '', key: null };
+document.addEventListener('focusin', e => { const k = focusKey(e.target); if (k) { lastStop.hash = location.hash; lastStop.key = k; } });
 new MutationObserver(mark).observe($('#app'), { childList: true, subtree: true });
 new MutationObserver(mark).observe($('#modal'), { childList: true, subtree: true });
 document.addEventListener('mousedown', () => { dpad = false; }, true);
@@ -2014,15 +2088,14 @@ document.addEventListener('touchstart', () => { dpad = false; }, { capture: true
 document.addEventListener('keydown', e => {
   if (!$('#player').hidden || e.ctrlKey || e.metaKey || e.altKey) return;
   const k = keyOf(e), t = e.target, typing = /INPUT|TEXTAREA|SELECT/.test(t.tagName) && t.type !== 'range' && t.type !== 'checkbox' && !t.readOnly;
-  if (k === 'Enter' && t.dataset && t.dataset.tvro) { e.preventDefault(); t.readOnly = false; delete t.dataset.tvro; t.blur(); t.focus({ preventScroll: true }); return; } // OK on a text box: now type
-  if (k === 'Enter' && t.matches?.('[data-play]:not(button):not(a[href]), .tracks>div, .eplist>div, .chip[data-s], [data-pick], .chan, .popup>div, input[type=checkbox], input[type=radio]')) { e.preventDefault(); t.click(); return; }
+  if (k === 'Enter' && t.matches?.(PRESS)) { e.preventDefault(); t.click(); return; }
   if (typing) {
     if (k === 'Escape') t.blur();
     // the arrows still leave a text box or list at its edge, so a remote never gets stuck in one
     if (!leaves(t, k)) return;
   }
-  if (['Escape', 'Backspace', 'BrowserBack', 'GoBack'].includes(k) && $('.popup') && !typing) { e.preventDefault(); const p = $('.popup'), a = p.anchor; p.remove(); a?.focus({ preventScroll: true }); return; }
-  if (['Escape', 'Backspace', 'BrowserBack', 'GoBack'].includes(k) && (!$('#modal').hidden || $('#bellpanel'))) { e.preventDefault(); if ($('#bellpanel')) { $('#bellpanel').remove(); $('#bell').focus(); } else closeModal(); return; }
+  if (BACKKEYS.includes(k) && $('.popup') && !typing) { e.preventDefault(); const p = $('.popup'), a = p.anchor; p.remove(); a?.focus({ preventScroll: true }); return; }
+  if (BACKKEYS.includes(k) && (!$('#modal').hidden || $('#bellpanel'))) { e.preventDefault(); if ($('#bellpanel')) { $('#bellpanel').remove(); $('#bell').focus(); } else closeModal(); return; }
   if ((k === 'Backspace' || k === 'BrowserBack' || k === 'GoBack') && location.hash.length > 2) { e.preventDefault(); history.back(); return; }
   const d = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[k]; if (!d || t.type === 'range' && d[0]) return; // left and right move a slider
   dpad = true;
@@ -2030,7 +2103,13 @@ document.addEventListener('keydown', e => {
   e.preventDefault();
   if (!cur) { const f = firstStop(all); if (f) { dpadFocus(f); f.scrollIntoView({ block: 'nearest', inline: 'nearest' }); } return; }
   const best = nextStop(cur, all, d);
-  if (best) { dpadFocus(best); best.scrollIntoView({ block: d[1] ? 'center' : 'nearest', inline: 'nearest', behavior: 'smooth' }); }
+  // in the TV guide the grid moves at once: a smooth scroll still under way would move the next press
+  if (best) {
+    dpadFocus(best); best.scrollIntoView({ block: d[1] ? 'center' : 'nearest', inline: 'nearest', behavior: best.closest('#gwrap') ? 'auto' : 'smooth' });
+    // a programme longer than the visible guide: its start (and its title) beside the channel names
+    const names = best.matches('.gp') && best.closest('.grow')?.querySelector('.gch');
+    if (names && best.getBoundingClientRect().left < names.getBoundingClientRect().right - 2) best.scrollIntoView({ block: 'nearest', inline: 'start', behavior: 'auto' });
+  }
 });
 // leaves tells whether an arrow key moves on from a text box or list. A list is opened with OK;
 // in text, the arrows move the cursor until it reaches the start or the end.
@@ -2054,15 +2133,26 @@ function nextStop(cur, all, d) {
   // The menu and the bar at the top stay where they are while the page scrolls under them, so the
   // page comes first: the menu along the bottom is reached from the end of the page, the bar at the
   // top from its start, and never the other way round.
-  const inPage = !inRail && !cur.closest('#bar');
+  const inBar = !!cur.closest('#bar'), inPage = !inRail && !inBar;
+  // The settings menu stays put beside a long settings page, like the main menu: up and down move
+  // along it (and up from its top reaches the bar), left and right go into the page.
+  const setnav = cur.closest('.setnav'), alongSet = !!setnav && !!d[1] && getComputedStyle(setnav).position === 'sticky';
+  const barBottom = $('#bar').getBoundingClientRect().bottom;
   const best = { page: null, chrome: null };
+  // In the TV guide, left goes through the earlier programmes of the row (some may be under the
+  // channel names, which stay put while the grid scrolls) before reaching the channel's name.
+  const earlier = cur.matches('.gp') && d[0] < 0 && [...cur.parentElement.children].some(x => x !== cur && x.matches('.gp') && x.getBoundingClientRect().right <= c.left + 2);
   for (const el of all) {
     if (el === cur || el.contains(cur)) continue;
     const menu = !!el.closest('#side'), top = !!el.closest('#bar');
     if (!inRail && menu && (menuDown ? d[1] : d[0])) continue;
     if (inRail && (menuDown ? d[1] : d[0]) && !menu) continue; // along the menu stays in the menu
-    if (inPage && top && d[1] > 0) continue;
+    if (inPage && top && !(d[1] < 0)) continue; // the bar at the top only by going up
     if (inPage && menu && !menuDown && d[1] < 0) continue;
+    if (inBar && d[0] && !top && !menu) continue; // along the bar at the top stays in it (or reaches the menu)
+    if (alongSet && !el.closest('.setnav') && !(top && d[1] < 0)) continue;
+    if (earlier && !el.matches('.gp')) continue;
+    if (inBar && d[1] > 0 && !top && !menu && el.getBoundingClientRect().top < barBottom - 4) continue; // not what has scrolled under it
     const r = el.getBoundingClientRect(), m = mid(r);
     const ahead = d[0] ? (m[0] - cm[0]) * d[0] > 2 : (m[1] - cm[1]) * d[1] > 2;
     if (!ahead) continue;
@@ -2075,6 +2165,8 @@ function nextStop(cur, all, d) {
     if (!best[group] || sc < best[group].sc) best[group] = { el, sc, inline: !off };
   }
   const p = best.page, ch = best.chrome;
-  // a menu item straight ahead beats a page item off to one side (left from a row's first card)
-  return (p && (p.inline || !ch || !ch.inline) ? p : ch || p)?.el || null;
+  // A menu item straight ahead beats a page item off to one side (left from a row's first card);
+  // the bar at the top is only for when nothing on the page is above.
+  if (menuDown && ch && ch.inline && p && !p.inline && ch.el.closest('#side')) return ch.el;
+  return (p || ch)?.el || null;
 }

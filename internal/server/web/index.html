@@ -77,7 +77,23 @@
 <div id="modal" hidden><div class="mbox"><div id="mbody"></div></div></div>
 <script src="hls.min.js"></script>
 <script src="art.js"></script>
-<script src="app.js"></script>
-<script src="requests.js"></script>
+<script>
+// Older TV browsers cannot read today's JavaScript: they get copies of the scripts rewritten for
+// them. A browser older still gets a message instead of a logo that never goes away.
+(function () {
+  var old = /[?&]legacy=1/.test(location.search);
+  try { if (!old) new Function('a', 'try { return a?.b ?? 1 } catch { return 2 }'); } catch (e) { old = true; }
+  var v = old ? '.legacy.js' : '.js';
+  document.write('<script src="app' + v + '"><\/script><script src="requests' + v + '"><\/script>');
+  window.addEventListener('load', function () {
+    if (typeof boot === 'function') return;
+    var app = /AuroraAndroid/.test(navigator.userAgent), s = document.getElementById('splash');
+    if (s) s.innerHTML = '<div style="max-width:620px;margin:0 auto;padding:40px 28px;font:18px/1.5 sans-serif;color:#fff;text-align:center">' +
+      '<h1 style="font-size:26px">This ' + (app ? 'device' : 'browser') + ' is too old for Aurora</h1><p style="color:#b9bdd0">' + (app
+        ? 'Update \u201cAndroid System WebView\u201d in the Play Store, or install the latest system update (on Fire TV: Settings, My Fire TV, About, Check for updates), then open Aurora again.'
+        : 'Update the TV\u2019s software, or install the Aurora app on an Android TV or Fire TV device.') + '</p></div>';
+  });
+})();
+</script>
 </body>
 </html>

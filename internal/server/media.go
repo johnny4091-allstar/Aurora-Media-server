@@ -264,18 +264,25 @@ func (s *Server) playInfo(w http.ResponseWriter, r *http.Request) {
 		}
 		mode := "transcode"
 		in := s.probeInfo(p)
+		// Asked to convert because playing the file as it is failed (or "Always convert"): the
+		// picture is converted too, unless the player says only the sound was the problem. A
+		// 4K or 10-bit picture its decoder turned down must not be sent back unchanged.
+		force := q.Get("transcode") == "1" && q.Get("keep") != "video"
 		if c, ok := readCaps(r); ok && in != nil {
 			a, _ := strconv.Atoi(q.Get("a"))
 			v, au := in.CopyFor(c, max(a, 0))
-			qs.Set("v", map[bool]string{true: "copy", false: "enc"}[v && q.Get("s") == ""])
+			v = v && q.Get("s") == "" && !force
+			qs.Set("v", map[bool]string{true: "copy", false: "enc"}[v])
 			if au {
 				qs.Set("au", "copy")
 			}
-			if v && q.Get("s") == "" && in.VCodec != "" {
+			if v && in.VCodec != "" {
 				mode = "remux"
 			}
-		} else if in != nil && in.CanCopyVideo() && q.Get("s") == "" {
+		} else if in != nil && in.CanCopyVideo() && q.Get("s") == "" && !force {
 			mode = "remux"
+		} else if force {
+			qs.Set("v", "enc")
 		}
 		resp["mode"] = mode
 		resp["url"] = fmt.Sprintf("/api/media/%d/hls/index.m3u8", id)

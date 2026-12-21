@@ -93,7 +93,7 @@ function renderLogin() {
     <div class="frow"><input id="p" type="password" placeholder="Password" autocomplete="current-password" style="flex:1"></div>
     <div class="frow"><button id="go" style="flex:1">Sign in</button></div><div id="e" class="err"></div>`);
   const go = async () => { $('#e').textContent = ''; try { await api('/login', 'POST', { name: $('#u').value, password: $('#p').value }); boot(); } catch (e) { $('#e').textContent = e.message; } };
-  $('#go').onclick = go; $('#p').onkeydown = e => e.key === 'Enter' && go(); $('#u').onkeydown = e => e.key === 'Enter' && $('#p').focus();
+  $('#go').onclick = go; $('#p').onkeydown = e => { if (e.key === 'Enter') go(); }; $('#u').onkeydown = e => { if (e.key === 'Enter') $('#p').focus(); };
 }
 function renderSetup() {
   document.title = 'Set up · Aurora Requests';
@@ -115,7 +115,7 @@ function renderSetup() {
       const body = { url: $('#su').value }; if (how === 'login') { body.name = $('#sn').value; body.password = $('#sp').value; } else body.key = $('#sk').value;
       try { await api('/setup', 'POST', body); boot(); } catch (e) { $('#se').textContent = e.message; $('#sgo').disabled = false; $('#sgo').textContent = 'Connect'; }
     };
-    $('#sgo').onclick = go; $$('#app input').forEach(i => i.onkeydown = e => e.key === 'Enter' && go());
+    $('#sgo').onclick = go; $$('#app input').forEach(i => i.onkeydown = e => { if (e.key === 'Enter') go(); });
   };
   paint();
 }
