@@ -513,7 +513,7 @@ async function castLoad(id, start) {
   if (store.get('subsOn', false) && mi.tracks.length) req.activeTrackIds = [1];
   const v = $('#video'); v.pause(); v.removeAttribute('src'); v.load(); if (P.hls) { P.hls.destroy(); P.hls = null; }
   const err = await sess.loadMedia(req);
-  if (err) throw new Error('The Chromecast could not load this file (' + err + '). Try “Playback mode → Force transcode”.');
+  if (err) throw new Error('The Chromecast could not load this file (' + err + '). Try “Playback mode → Always convert (compatibility)”.');
   P.casting = true; P.ready = true; $('#video').hidden = true; $('#castpanel').hidden = false;
   $('#castdev').textContent = castDevice(); $('#casttitle').textContent = info.title; $('#castart').src = info.image || ''; $('#castart').hidden = !info.image;
 }
@@ -1104,7 +1104,7 @@ const SETTING_INDEX = [
   ['Restart the server', 'From the Overview', 'overview', '#dashrestart', 1],
 ];
 const HELP_INDEX = [
-  ['Why are posters missing?', 'Check the artwork key, then run “Refresh posters” under Automations', 'general', 1],
+  ['Why are posters missing?', 'Check the artwork key, then choose “Refresh posters” on the Libraries page', 'general', 1],
   ['Why does a film play without sound?', 'Aurora needs ffmpeg to convert Dolby and DTS sound', 'transcoding', 1],
   ['How do I watch on my TV?', 'The Android TV app, Chromecast, or DLNA for other smart TVs', 'remote', 1],
   ['Why are subtitles missing?', 'Name the subtitle file like the film: Film (2020).en.srt', 'libraries', 1],
@@ -1694,7 +1694,7 @@ async function adminPage(tab, nid) {
     afterRender = () => $$('[data-deldev]').forEach(b => b.onclick = async () => { if (confirm('Sign this device out? It has to sign in again to keep watching.')) { await api('/devices/' + b.dataset.deldev, 'DELETE'); route(); } });
     return head + `<div class="panel flush">${list.map(d => `<div class="hrow"><div class="libic">${ic(/TV/i.test(d.app + d.device) ? 'tv' : 'devices', 24)}</div><div class="g"><b>${esc(d.device || 'Unknown device')}</b><span>${esc(d.app || 'Unknown app')} · signed in as ${esc(d.user)}</span><span>Last used ${ago(d.lastSeen)}${d.ip ? ' · ' + esc(d.ip) : ''}</span></div>
       ${d.current ? pill('off', 'This device') : `<button class="danger sm" data-deldev="${d.id}">Sign out</button>`}</div>`).join('')}</div>
-    <p class="mut">Every browser, phone and TV that is signed in. Signing a device out does not change the password; to keep someone out for good, also change the user's password on the Users page.</p>` + foot;
+    <p class="mut">Every browser, phone and TV that is signed in. Signing a device out does not change the password; to keep someone out for good, also change the user's password on the People page.</p>` + foot;
   }
 
   if (tab === 'dlna') {
@@ -1906,7 +1906,7 @@ function fixMatch(id, kind, name) {
   $('#mgo').onclick = go; $('#mq').onkeydown = e => e.key === 'Enter' && go(); $('#mq').focus();
 }
 
-/* ---------- Settings → Request server ---------- */
+/* ---------- Settings → Aurora Requests ---------- */
 const RQ_DOWNLOAD = 'https://github.com/johnny4091-allstar/Aurora-Media-server/releases/latest';
 async function requestServerPage(head, foot, { sw, val, flash }) {
   const c = await api('/requestserver');

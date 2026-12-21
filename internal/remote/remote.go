@@ -310,7 +310,7 @@ func (m *Manager) Sync(ctx context.Context) {
 	}
 	port := m.Port()
 	if port == 0 {
-		m.set("error", "The HTTPS port is turned off. Set an HTTPS port in Settings → Network, restart Aurora, then try again.", "")
+		m.set("error", "The HTTPS port is turned off. Set an HTTPS port in Settings → Ports & security, restart Aurora, then try again.", "")
 		return
 	}
 	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
