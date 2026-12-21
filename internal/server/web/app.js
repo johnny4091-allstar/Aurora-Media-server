@@ -2043,25 +2043,37 @@ function leaves(t, key) {
 // nextStop picks where the remote goes: things straight ahead, in line with the current one,
 // win over things off to the side, and among those the nearest edge wins, as in TV apps.
 function nextStop(cur, all, d) {
-  const c = cur.getBoundingClientRect(); let best = null, bs = Infinity;
+  const c = cur.getBoundingClientRect();
   const mid = r => [r.left + r.width / 2, r.top + r.height / 2], cm = mid(c), inRail = !!cur.closest('#side');
   // The menu is down the left side on big screens and along the bottom on narrow ones (and on TVs
   // whose browser reports a narrow screen). Down the side, up and down stay in the page and left
   // reaches the menu; along the bottom, down reaches it and left and right stay in the page.
   const nr = $('#nav').getBoundingClientRect(), menuDown = nr.height >= nr.width;
+  if (inRail && !menuDown && d[1] > 0) return null; // nothing is below a menu along the bottom
+  // The menu and the bar at the top stay where they are while the page scrolls under them, so the
+  // page comes first: the menu along the bottom is reached from the end of the page, the bar at the
+  // top from its start, and never the other way round.
+  const inPage = !inRail && !cur.closest('#bar');
+  const best = { page: null, chrome: null };
   for (const el of all) {
     if (el === cur || el.contains(cur)) continue;
-    if (!inRail && el.closest('#nav') && (menuDown ? d[1] : d[0])) continue;
-    if (inRail && (menuDown ? d[1] : d[0]) && !el.closest('#side')) continue; // along the menu stays in the menu
+    const menu = !!el.closest('#side'), top = !!el.closest('#bar');
+    if (!inRail && menu && (menuDown ? d[1] : d[0])) continue;
+    if (inRail && (menuDown ? d[1] : d[0]) && !menu) continue; // along the menu stays in the menu
+    if (inPage && top && d[1] > 0) continue;
+    if (inPage && menu && !menuDown && d[1] < 0) continue;
     const r = el.getBoundingClientRect(), m = mid(r);
     const ahead = d[0] ? (m[0] - cm[0]) * d[0] > 2 : (m[1] - cm[1]) * d[1] > 2;
     if (!ahead) continue;
     const gap = d[0] > 0 ? r.left - c.right : d[0] < 0 ? c.left - r.right : d[1] > 0 ? r.top - c.bottom : c.top - r.bottom;
     const lo = d[0] ? Math.max(c.top, r.top) : Math.max(c.left, r.left), hi = d[0] ? Math.min(c.bottom, r.bottom) : Math.min(c.right, r.right);
-    const side = hi > lo ? 0 : lo - hi; // how far off the straight line it is
+    const off = hi > lo ? 0 : lo - hi; // how far off the straight line it is
     const centre = d[0] ? Math.abs(m[1] - cm[1]) : Math.abs(m[0] - cm[0]);
-    const sc = (side ? 100000 + side * 4 : 0) + Math.max(0, gap) * 2 + centre * (d[1] ? 1 : 0.5);
-    if (sc < bs) { bs = sc; best = el; }
+    const sc = (off ? 100000 + off * 4 : 0) + Math.max(0, gap) * 2 + centre * (d[1] ? 1 : 0.5);
+    const group = inPage && (menu || top) ? 'chrome' : 'page';
+    if (!best[group] || sc < best[group].sc) best[group] = { el, sc, inline: !off };
   }
-  return best;
+  const p = best.page, ch = best.chrome;
+  // a menu item straight ahead beats a page item off to one side (left from a row's first card)
+  return (p && (p.inline || !ch || !ch.inline) ? p : ch || p)?.el || null;
 }
