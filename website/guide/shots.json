@@ -1,0 +1,59 @@
+{
+  "_": "The guide's pictures. make-shots.sh takes them from a real Aurora with demo files; each mark is found by its selector, so the arrows follow the buttons when the app changes. A mark has a number (n), a label, or both; side says where the label sits (left, right, above, below).",
+  "shots": [
+    { "id": "setup", "path": "#/", "before": "setup", "marks": [
+      { "sel": "#u", "n": 1 }, { "sel": "#p", "n": 2 }, { "sel": "#go", "n": 3 } ] },
+    { "id": "home", "path": "#/", "marks": [
+      { "sel": "#nav a[data-r='/admin']", "label": "Settings", "side": "right" } ] },
+    { "id": "home-continue", "path": "#/", "do": [{ "scroll": ".rowhead" }], "marks": [
+      { "sel": ".rowscroll a.card", "label": "Continue watching", "side": "below" } ] },
+    { "id": "movies", "path": "#/lib/1", "wait": 2200, "marks": [
+      { "sel": "#nav a[data-r='/lib/1']", "label": "Movies", "side": "right" }, { "sel": "#app a.card", "n": 1 } ] },
+    { "id": "tv-focus", "path": "#/", "do": [{ "keys": ["ArrowDown", "ArrowDown"] }], "wait": 2200, "marks": [
+      { "sel": ":focus", "label": "The bright outline shows where you are", "side": "below" } ] },
+    { "id": "tv-menu", "path": "#/", "do": [{ "keys": ["ArrowDown", "ArrowLeft"] }], "wait": 2200, "marks": [
+      { "sel": ":focus", "label": "Left opens the menu", "side": "right" } ] },
+    { "id": "libraries-menu", "path": "#/admin/libraries", "marks": [
+      { "sel": ".setnav a[href='#/admin/libraries']", "label": "Libraries", "side": "right" } ] },
+    { "id": "libraries-form", "path": "#/admin/libraries", "clip": "#ln", "clipUp": ".panel", "marks": [
+      { "sel": "#lk", "n": 1, "at": "left" }, { "sel": "#browse", "n": 2 }, { "sel": "#ln", "n": 3, "at": "left" }, { "sel": "#addlib", "n": 4, "at": "left" } ] },
+    { "id": "people", "path": "#/admin/users", "clip": "#nu", "clipUp": ".panel", "marks": [
+      { "sel": "#nu", "n": 1 }, { "sel": "#np", "n": 2 }, { "sel": "#adduser", "n": 3, "at": "left" } ] },
+    { "id": "item", "path": "item:first-movie", "marks": [
+      { "sel": "#a-play", "n": 1 }, { "sel": "#a-fix", "label": "Fix match", "side": "below" } ] },
+    { "id": "tasks", "path": "#/admin/tasks", "clip": "[data-sched='scan']", "clipUp": ".hrow", "pad": 16, "marks": [
+      { "sel": "[data-sched='scan']", "n": 1 }, { "sel": "[data-run='scan']", "n": 2 } ] },
+    { "id": "remote-app", "path": "#/admin/remote", "clip": "a[href$='Aurora-android.apk']", "clipUp": ".panel", "marks": [
+      { "sel": "a[href$='Aurora-android.apk'] button", "label": "Download the app", "side": "right" } ] },
+    { "id": "remote-away", "path": "#/admin/remote", "clip": "#ra", "clipUp": ".panel", "marks": [
+      { "sel": "#ra", "up": ".swrow", "label": "Switch on", "side": "right" } ] },
+    { "id": "remote-cast", "path": "#/admin/remote", "clip": ".panel h2", "clipText": "Chromecast", "clipUp": ".panel", "marks": [
+      { "sel": ".panel .frow", "text": "This page", "n": 1 } ] },
+    { "id": "dlna", "path": "#/admin/dlna", "clip": "#dlna", "clipUp": ".panel", "marks": [
+      { "sel": "#dlna", "up": ".swrow", "n": 1 }, { "sel": "#dn", "n": 2 } ] },
+    { "id": "livetv-add", "path": "#/admin/livetv", "clip": "#lkind", "clipUp": ".panel", "marks": [
+      { "sel": "#lkind", "n": 1 }, { "sel": "#lu", "n": 2 }, { "sel": "#lname2", "n": 3 }, { "sel": "#ladd", "n": 4, "at": "left" } ] },
+    { "id": "livetv-dvr", "path": "#/admin/livetv", "clip": "#dvf", "clipUp": ".panel", "marks": [
+      { "sel": "#dvf", "n": 1 }, { "sel": "#dvb", "n": 2 }, { "sel": "#dva", "n": 3 } ] },
+    { "id": "guide-grid", "path": "#/live/guide", "wait": 2500, "marks": [
+      { "sel": ".gp:not(.past):not(.none)", "label": "Choose a programme", "side": "below" } ] },
+    { "id": "overview", "path": "#/admin/overview", "wait": 3500, "marks": [
+      { "sel": "#fixes0", "n": 1, "at": "left" }, { "sel": "#setup .setup", "n": 2, "at": "left" } ] },
+    { "id": "find", "path": "#/admin/overview", "do": [{ "focus": "#setfind" }, { "type": "subtitle" }], "wait": 600, "marks": [
+      { "sel": ".setfind", "label": "Type a word", "side": "below" } ] },
+    { "id": "backup", "path": "#/admin/backup", "marks": [
+      { "sel": "#bknow", "label": "Back up now", "side": "right" } ] },
+    { "id": "updates", "path": "#/admin/updates", "wait": 2500, "marks": [
+      { "sel": "#chk", "n": 1 } ] },
+    { "id": "conversion", "path": "#/admin/transcoding", "wait": 4000, "clip": ".encs", "clipUp": ".panel", "marks": [
+      { "sel": ".enc", "n": 1 } ] },
+    { "id": "pass", "path": "#/admin/pass", "clip": "#pk", "clipUp": ".panel", "marks": [
+      { "sel": "#pk", "n": 1 }, { "sel": "#pkgo", "n": 2, "at": "left" } ] },
+    { "id": "posters", "path": "#/admin/general", "clip": "#tm", "clipUp": ".panel", "marks": [
+      { "sel": "#tm", "label": "Your own key", "side": "below" } ] },
+    { "id": "requests", "path": "#/admin/requestserver", "clip": "#ru", "clipUp": ".panel", "marks": [
+      { "sel": "#ru", "n": 1 }, { "sel": "#rk", "n": 2 }, { "sel": "#rgo", "n": 3, "at": "left" } ] },
+    { "id": "history", "path": "#/admin/activity", "marks": [
+      { "sel": ".chips", "label": "Filters", "side": "below" } ] }
+  ]
+}

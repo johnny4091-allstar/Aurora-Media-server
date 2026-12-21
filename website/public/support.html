@@ -8,7 +8,7 @@
 <meta property="og:title" content="Support | Aurora Media Server">
 <meta property="og:description" content="Getting started with Aurora Media Server and answers to common questions.">
 <meta property="og:type" content="website">
-<meta property="og:image" content="img/social.png">
+<meta property="og:image" content="https://aurora-media-server.org/img/social.png">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#07070d">
 <link rel="icon" href="img/icon.svg" type="image/svg+xml">
@@ -17,7 +17,7 @@
 <body>
 <header class="top"><div class="wrap">
   <a class="brand" href="./"><img class="wm" src="img/wordmark.svg" alt="Aurora Media Server" height="30"></a>
-  <nav class="nav" id="nav"><a href="features.html">Features</a><a href="features.html#live">Live TV</a><a href="pricing.html">Pricing</a><a href="download.html">Download</a><a href="support.html" class="on">Support</a></nav>
+  <nav class="nav" id="nav"><a href="features.html">Features</a><a href="features.html#live">Live TV</a><a href="pricing.html">Pricing</a><a href="download.html">Download</a><a href="guide/">Guide</a><a href="support.html" class="on">Support</a></nav>
   <a class="btn pri sm" href="download.html">Download free</a>
   <button class="menu" aria-label="Menu" aria-controls="nav" aria-expanded="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
 </div></header>
@@ -30,8 +30,8 @@
 
 <section style="padding-top:20px"><div class="wrap">
   <div class="grid">
-    <div class="card"><div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7.500 11l4.500 4.500 4.500-4.500M5 20h14"/></svg></div><h3>Getting started</h3><p>Install Aurora on Windows or Linux, create your login and add your first library. <a href="download.html" style="color:#b9a2ff">Go to downloads</a></p></div>
-    <div class="card"><div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M11 18h2"/></svg></div><h3>Connecting a device</h3><p>On the same Wi-Fi, open <b>http://your-pc-address:2026</b> in a browser, or type the same address into the Android app.</p></div>
+    <div class="card"><div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7.500 11l4.500 4.500 4.500-4.500M5 20h14"/></svg></div><h3>The Aurora Guide</h3><p>Step-by-step help with a picture for every step: installing, libraries, TVs and phones, live TV and fixing problems. <a href="guide/" style="color:#b9a2ff">Open the guide</a></p></div>
+    <div class="card"><div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M11 18h2"/></svg></div><h3>Connecting a device</h3><p>On the same Wi-Fi, open <b>http://your-pc-address:2026</b> in a browser, or type the same address into the Android app. <a href="guide/android-app.html" style="color:#b9a2ff">Install the app</a></p></div>
     <div class="card"><div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20s-7.500-4.600-7.500-10.200A4.300 4.300 0 0 1 12 7.300a4.300 4.300 0 0 1 7.500 2.500C19.500 15.400 12 20 12 20z"/></svg></div><h3>Something not working?</h3><p>Tell us what happened and we will look into it. <a href="https://github.com/johnny4091-allstar/Aurora-Media-server/issues" style="color:#b9a2ff">Report a problem</a></p></div>
   </div>
 
@@ -42,7 +42,7 @@
     <details><summary>How should I name my files?</summary><p>Movies: <b>Name (Year).mkv</b>. Shows: <b>Show Name S01E02.mkv</b>, ideally in a folder per show. Music: <b>Artist / Album / 01 - Track</b>. Aurora handles most other naming too.</p></details>
     <details><summary>Why are some posters missing?</summary><p>Posters and descriptions come from an online film database. Add the free key in Settings, then run "Refresh posters". If one title is wrong, open it and choose "Fix match".</p></details>
     <details><summary>How do I watch on my TV?</summary><p>On Android TV, install the Aurora app. On other TVs, use Chromecast from your browser, turn on DLNA in Settings so the TV sees Aurora as a source, or open Aurora in the TV's web browser.</p></details>
-    <details><summary>Can I watch when I am not at home?</summary><p>Yes. In Settings, open "Phone &amp; remote" and switch on "Let me reach Aurora from the internet". Aurora sets up your router and shows you the address to use. Your router needs UPnP switched on.</p></details>
+    <details><summary>Can I watch when I am not at home?</summary><p>Yes. In Settings, open "Phones &amp; TVs" and switch on "Let me reach Aurora from the internet". Aurora sets up your router and shows you the address to use. Your router needs UPnP switched on.</p></details>
     <details><summary>How do I add live TV?</summary><p>In Settings, open "Live TV" and add a source: a channel list address (M3U), an Xtream login from your provider, or an HDHomeRun tuner on your network. Aurora does not come with channels of its own.</p></details>
     <details><summary>A video keeps stopping to load. What can I do?</summary><p>That usually means your PC is converting the video and cannot keep up. Try the Android app, which plays most files without conversion, or switch on graphics card conversion in Settings.</p></details>
     <details><summary>How do I update?</summary><p>Aurora checks for updates by itself. You can also press "Check now" under Settings, Updates. The Android app offers new versions when it starts.</p></details>
@@ -64,7 +64,7 @@
       <p>Your movies, shows, music and live TV, streamed from your own computer to every screen you own.</p>
     </div>
     <div><h4>Product</h4><a href="features.html">Features</a><a href="features.html#live">Live TV &amp; recording</a><a href="pricing.html">Pricing</a><a href="download.html">Download</a></div>
-    <div><h4>Help</h4><a href="support.html">Getting started</a><a href="support.html#faq">Questions</a><a href="https://github.com/johnny4091-allstar/Aurora-Media-server/issues">Report a problem</a><a href="https://github.com/johnny4091-allstar/Aurora-Media-server/releases">Release notes</a></div>
+    <div><h4>Help</h4><a href="guide/">Aurora Guide</a><a href="support.html">Getting started</a><a href="support.html#faq">Questions</a><a href="https://github.com/johnny4091-allstar/Aurora-Media-server/issues">Report a problem</a><a href="https://github.com/johnny4091-allstar/Aurora-Media-server/releases">Release notes</a></div>
     <div><h4>Company</h4><a href="terms.html">Terms of service</a><a href="privacy.html">Privacy</a><a href="https://github.com/johnny4091-allstar/Aurora-Media-server">Source code</a></div>
   </div>
   <div class="legal"><span>&copy; 2026 Aurora Media Server</span><span>Aurora plays media you already own. It does not provide any films, shows or channels.</span></div>
