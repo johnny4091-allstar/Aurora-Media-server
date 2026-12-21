@@ -842,3 +842,5 @@ input:not([type=checkbox]):not([type=radio]):not([type=range]):focus-visible,sel
    off the bottom of the screen where the remote cannot be seen */
 @media (max-height:760px) and (min-width:901px){.setnav{position:static;max-height:none}}
 .setnav.tall{position:static;max-height:none}
+/* On a TV the highlight is seen from across the room: a thicker ring on buttons and links */
+html.tv :focus-visible{outline-width:3px;outline-offset:3px}

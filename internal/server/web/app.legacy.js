@@ -1,4 +1,4 @@
-// Made by scripts/legacy-js.sh from app.js (sha256 0f4aad45f1358aead47c62aa132e35aa0d19bd91529709ef260e73c70e60a19f), for older TV browsers. Do not edit.
+// Made by scripts/legacy-js.sh from app.js (sha256 eb5a60b92d35b490652838f2f8943e63198f09623c5243b11377683e92e1d453), for older TV browsers. Do not edit.
 "use strict";
 var __defProp = Object.defineProperty;
 var __defProps = Object.defineProperties;
@@ -3590,6 +3590,7 @@ function visibleFocusables(free) {
 }
 const TV = matchMedia("(pointer: none)").matches || /\b(Android TV|GoogleTV|AFT[A-Z]\w*|BRAVIA|SMART-TV|SmartTV|Tizen|Web0S|webOS|HbbTV|CrKey|Philips|NetCast|AndroidTV|AuroraTV)\b/i.test(navigator.userAgent);
 let dpad = TV;
+document.documentElement.classList.toggle("tv", TV);
 const TVOS = /\b(Tizen|Web0S|webOS|HbbTV|NetCast)\b/i.test(navigator.userAgent);
 const KEYCODES = {
   37: "ArrowLeft",

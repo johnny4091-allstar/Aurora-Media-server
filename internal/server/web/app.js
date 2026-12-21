@@ -2012,6 +2012,7 @@ function visibleFocusables(free) {
 // A TV: no mouse or touch, or a TV browser by name. There the remote is the only way around.
 const TV = matchMedia('(pointer: none)').matches || /\b(Android TV|GoogleTV|AFT[A-Z]\w*|BRAVIA|SMART-TV|SmartTV|Tizen|Web0S|webOS|HbbTV|CrKey|Philips|NetCast|AndroidTV|AuroraTV)\b/i.test(navigator.userAgent);
 let dpad = TV;
+document.documentElement.classList.toggle('tv', TV); // thicker highlights, seen from across the room
 // Remote buttons usually arrive with names, but some TV browsers give only a number.
 // On Samsung (Tizen) and LG (webOS) TVs 19 is Pause; elsewhere it can be the Android code for Up.
 const TVOS = /\b(Tizen|Web0S|webOS|HbbTV|NetCast)\b/i.test(navigator.userAgent);
