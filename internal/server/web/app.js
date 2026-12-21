@@ -2044,10 +2044,15 @@ function leaves(t, key) {
 // win over things off to the side, and among those the nearest edge wins, as in TV apps.
 function nextStop(cur, all, d) {
   const c = cur.getBoundingClientRect(); let best = null, bs = Infinity;
-  const mid = r => [r.left + r.width / 2, r.top + r.height / 2], cm = mid(c), inRail = !!cur.closest('#nav');
+  const mid = r => [r.left + r.width / 2, r.top + r.height / 2], cm = mid(c), inRail = !!cur.closest('#side');
+  // The menu is down the left side on big screens and along the bottom on narrow ones (and on TVs
+  // whose browser reports a narrow screen). Down the side, up and down stay in the page and left
+  // reaches the menu; along the bottom, down reaches it and left and right stay in the page.
+  const nr = $('#nav').getBoundingClientRect(), menuDown = nr.height >= nr.width;
   for (const el of all) {
     if (el === cur || el.contains(cur)) continue;
-    if (d[1] && !inRail && el.closest('#nav')) continue; // up and down stay in the page; left reaches the menu
+    if (!inRail && el.closest('#nav') && (menuDown ? d[1] : d[0])) continue;
+    if (inRail && (menuDown ? d[1] : d[0]) && !el.closest('#side')) continue; // along the menu stays in the menu
     const r = el.getBoundingClientRect(), m = mid(r);
     const ahead = d[0] ? (m[0] - cm[0]) * d[0] > 2 : (m[1] - cm[1]) * d[1] > 2;
     if (!ahead) continue;

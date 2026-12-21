@@ -381,6 +381,8 @@ print("ok: Back leaves live TV and frees the channel")
 adb("shell", "pm", "clear", PKG)
 adb("shell", "wm", "size", "1920x1080")
 adb("shell", "wm", "density", "320")
+adb("shell", "settings", "put", "system", "accelerometer_rotation", "0")
+adb("shell", "settings", "put", "system", "user_rotation", "1")  # sideways, like a TV
 time.sleep(3)
 launch()
 n = wait_for("server")
@@ -418,21 +420,25 @@ key(DPAD_DOWN)
 if focus() == "body":
     shot("7b-nothing-chosen")
     sys.exit("FAIL: the remote's first press chose nothing")
-for _ in range(4):
+# The menu runs down the left side on a TV, or along the bottom on a narrow screen.
+side = cdp.eval("(() => { const r = document.querySelector('#nav').getBoundingClientRect(); return r.height >= r.width; })()")
+to_menu, back, along = (DPAD_LEFT, DPAD_UP, DPAD_DOWN) if side else (DPAD_DOWN, DPAD_LEFT, DPAD_RIGHT)
+print("layout: menu %s" % ("down the side" if side else "along the bottom"))
+for _ in range(15):
     if focus().startswith("menu:"):
         break
-    key(DPAD_LEFT)
+    key(to_menu)
 if not focus().startswith("menu:"):
     shot("7b-no-menu")
-    sys.exit("FAIL: remote 'left' did not reach the menu (at %s)" % focus())
-for _ in range(10):
+    sys.exit("FAIL: the remote did not reach the menu (at %s)" % focus())
+for _ in range(8):
     if focus() == "menu:Home":
         break
-    key(DPAD_UP)
-for _ in range(10):
+    key(back)
+for _ in range(8):
     if focus() == "menu:Movies":
         break
-    key(DPAD_DOWN)
+    key(along)
 if focus() != "menu:Movies":
     shot("7b-no-movies")
     sys.exit("FAIL: up and down in the menu did not reach Movies (at %s)" % focus())
@@ -452,17 +458,19 @@ shot("7b-movie-page")
 key(BACK)
 cdp.wait("location.hash.startsWith('#/lib/')", "Back did not return to the movies")
 print("ok: with the remote: menu, Movies, a movie and Back (%s)" % title)
-# Up to the search box must not open the keyboard (it would take over the remote); OK does.
-for _ in range(12):
-    if focus() == "search":
-        break
-    key(DPAD_UP)
-if focus() == "search":
+# Up to the top and to the search box: landing on a text box must never open the keyboard (it
+# would take over the remote).
+for _ in range(14):
     if keyboard_shown():
         shot("7b-keyboard")
-        sys.exit("FAIL: landing on the search box opened the keyboard")
-    key(DPAD_DOWN)
+        sys.exit("FAIL: the keyboard opened while moving with the remote (at %s)" % focus())
     if focus() == "search":
+        break
+    key(DPAD_RIGHT if focus() == "a:Aurora home" else DPAD_UP)
+if focus() == "search":
+    key(DPAD_DOWN)
+    if focus() == "search" or keyboard_shown():
+        shot("7b-stuck-search")
         sys.exit("FAIL: the remote is stuck in the search box")
     print("ok: the search box does not take over the remote")
 else:
@@ -489,5 +497,6 @@ wait_for("server")
 shot("9-back-to-connect")
 print("ok: Back menu returns to the connect screen")
 adb("shell", "wm", "size", "reset")
+adb("shell", "settings", "put", "system", "user_rotation", "0")
 adb("shell", "wm", "density", "reset")
 print("ALL ANDROID CHECKS PASSED")
