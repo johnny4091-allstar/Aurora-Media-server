@@ -52,7 +52,14 @@ Check the numbers, that Aurora is running on the PC, and that both are on the sa
 
 ## Use it
 
-On a TV, use the arrows and OK on the remote; see [Use Aurora with a TV remote](tv-remote). The `Back` button closes a menu first, then goes back a page. On the first page, `Back` (or the remote's **Menu** button) offers `Change server or user`, `Check for app update` and `Exit`.
+On a TV, use the arrows and OK on the remote; see [Use Aurora with a TV remote](tv-remote). The `Back` button closes a menu first, then goes back a page. On the first page, `Back` (or the remote's **Menu** button) opens the app's menu:
+
+- `Change server or user` and `Check for app update`.
+- `Opening animation`: the robot that writes Aurora with a laser plays each time the app opens. Any button, or a tap, skips it. Turn it off here, or only its sounds with `Its sounds`.
+- `Screens`: the app carries its own menus, home screen and settings, so they change when the app updates. Your films, pictures and settings still come from your server. If something looks wrong after an update, choose this to use your server's screens instead, and again to go back.
+- `Exit`.
+
+The app shows its own screens with Aurora 1.0.27 or newer on your server; with an older server it shows the server's.
 
 If the PC with Aurora is off when you open the app, it says it **can't reach** the server, and keeps trying by itself every few seconds: switch the PC on and the app carries on.
 

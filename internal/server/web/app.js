@@ -2167,7 +2167,9 @@ async function requestServerPage(head, foot, { sw, val, flash }) {
 /* ---------- PWA ---------- */
 let installEvt = null;
 window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvt = e; });
-if ('serviceWorker' in navigator && isSecureContext) navigator.serviceWorker.register('/sw.js').catch(() => { });
+// The Android app carries these screens itself: no copy kept for working offline (an older one goes).
+if ('serviceWorker' in navigator && /AuroraAndroid/.test(navigator.userAgent)) navigator.serviceWorker.getRegistrations().then(rs => rs.forEach(r => r.unregister())).catch(() => { });
+else if ('serviceWorker' in navigator && isSecureContext) navigator.serviceWorker.register('/sw.js').catch(() => { });
 
 /* ---------- remote-control / D-pad navigation (TV browsers, keyboards) ---------- */
 const FOCUSABLE = 'a.card, a[href], button:not([disabled]), input:not([type=hidden]):not([disabled]), select:not([disabled]), textarea:not([disabled]), [data-play], .chip[data-s], .mlist [data-pick], .tracks>div, .eplist>div, .chan, .sr[tabindex], .popup>div, [data-fs], summary, #sres [data-all], label.enc';

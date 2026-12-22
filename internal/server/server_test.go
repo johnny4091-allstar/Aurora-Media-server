@@ -17,6 +17,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -1483,5 +1484,45 @@ func TestAppIntroCopy(t *testing.T) {
 	m := regexp.MustCompile(`<div id="splash".*`).Find(page)
 	if a < 0 || z < a || m == nil || !strings.Contains(string(html), s[a:z]) || !strings.Contains(string(html), strings.TrimSpace(string(m))) {
 		t.Fatal("the app's intro.html is not the server's opening animation as it is now: run python3 scripts/app-intro.py")
+	}
+}
+
+// The Android app shows its own copy of Aurora's screens (scripts/app-ui.py makes it): it must be
+// the interface as it is now.
+func TestAppScreensCopy(t *testing.T) {
+	b, err := os.ReadFile("../../android/app/src/main/assets/ui/screens.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var list struct {
+		NeedsServer string
+		Files       []string
+	}
+	if err := json.Unmarshal(b, &list); err != nil || len(list.Files) < 10 || list.NeedsServer == "" {
+		t.Fatalf("screens.json: %v %+v", err, list)
+	}
+	norm := func(b []byte) []byte { return bytes.ReplaceAll(b, []byte("\r\n"), []byte("\n")) }
+	for _, f := range list.Files {
+		src := "web" + f
+		if strings.HasPrefix(f, "/fonts/") || f == "/style.css" || f == "/compat.js" || f == "/art.js" || strings.HasPrefix(f, "/requests") {
+			src = "../look" + f
+		}
+		want, err := os.ReadFile(src)
+		if err != nil {
+			t.Fatalf("%s: %v", f, err)
+		}
+		if f == "/index.html" {
+			want = bytes.Replace(want, []byte(`<html lang="en">`), []byte(`<html lang="en" data-screens="app">`), 1)
+		}
+		got, err := os.ReadFile("../../android/app/src/main/assets/ui" + f)
+		if err != nil || !bytes.Equal(norm(got), norm(want)) {
+			t.Fatalf("the app's copy of %s is not the interface as it is now: run scripts/legacy-js.sh and python3 scripts/app-ui.py", f)
+		}
+	}
+	// every file the page needs is in the app's copy
+	for _, f := range []string{"/index.html", "/app.js", "/app.legacy.js", "/style.css", "/compat.js", "/intro.js", "/hls.min.js", "/requests.js", "/art.js"} {
+		if !slices.Contains(list.Files, f) {
+			t.Fatalf("the app's copy has no %s", f)
+		}
 	}
 }

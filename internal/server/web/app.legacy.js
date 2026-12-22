@@ -1,4 +1,4 @@
-// Made by scripts/legacy-js.sh from app.js (sha256 d8f5878f0b04256898ee64c934ee39278b8ba914d22946687182659ca26d759f), for older TV browsers. Do not edit.
+// Made by scripts/legacy-js.sh from app.js (sha256 929a6fedb4ea3b2ff0282d794f640f2528b897a845e18f95f6a76e786de1626f), for older TV browsers. Do not edit.
 "use strict";
 var __defProp = Object.defineProperty;
 var __defProps = Object.defineProperties;
@@ -3892,7 +3892,9 @@ window.addEventListener("beforeinstallprompt", (e) => {
   e.preventDefault();
   installEvt = e;
 });
-if ("serviceWorker" in navigator && isSecureContext) navigator.serviceWorker.register("/sw.js").catch(() => {
+if ("serviceWorker" in navigator && /AuroraAndroid/.test(navigator.userAgent)) navigator.serviceWorker.getRegistrations().then((rs) => rs.forEach((r) => r.unregister())).catch(() => {
+});
+else if ("serviceWorker" in navigator && isSecureContext) navigator.serviceWorker.register("/sw.js").catch(() => {
 });
 const FOCUSABLE = "a.card, a[href], button:not([disabled]), input:not([type=hidden]):not([disabled]), select:not([disabled]), textarea:not([disabled]), [data-play], .chip[data-s], .mlist [data-pick], .tracks>div, .eplist>div, .chan, .sr[tabindex], .popup>div, [data-fs], summary, #sres [data-all], label.enc";
 const INNER = ".eplist>div button";
