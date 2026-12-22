@@ -43,7 +43,9 @@ const IC = {
   replay: 'M12 5V1L7 6l5 5V7c3.31 0 6 2.69 6 6s-2.69 6-6 6-6-2.69-6-6H4c0 4.42 3.58 8 8 8s8-3.58 8-8-3.58-8-8-8z',
   sort: 'M3 18h6v-2H3v2zM3 6v2h18V6H3zm0 7h12v-2H3v2z',
   list: 'M3 13h2v-2H3v2zm0 4h2v-2H3v2zm0-8h2V7H3v2zm4 4h14v-2H7v2zm0 4h14v-2H7v2zM7 7v2h14V7H7z',
-  warn: 'M1 21h22L12 2 1 21zm12-3h-2v-2h2v2zm0-4h-2v-4h2v4z'
+  warn: 'M1 21h22L12 2 1 21zm12-3h-2v-2h2v2zm0-4h-2v-4h2v4z',
+  spark: 'M10 3l1.9 5.6L17.5 10.5l-5.6 1.9L10 18l-1.9-5.6L2.5 10.5l5.6-1.9zM18 13l.95 2.55L21.5 16.5l-2.55.95L18 20l-.95-2.55L14.5 16.5l2.55-.95zM18 2l.7 1.8 1.8.7-1.8.7L18 7l-.7-1.8-1.8-.7 1.8-.7z',
+  calendar: 'M19 4h-1V2h-2v2H8V2H6v2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2zm0 16H5V10h14v10zm0-12H5V6h14v2zM7 12h5v5H7z'
 };
 const ic = (n, sz = 22) => `<svg viewBox="0 0 24 24" width="${sz}" height="${sz}" fill="currentColor" aria-hidden="true"><path d="${IC[n]}"/></svg>`;
 const clock = s => { s = Math.max(0, Math.round(s || 0)); const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = s % 60; return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(x).padStart(2, '0'); };
@@ -116,10 +118,18 @@ async function boot() {
   $('#srvver').textContent = 'Running · v' + status.version;
   const kindIcon = { movie: 'film', show: 'tv', music: 'music' };
   const link = (r, icon, label) => `<a href="#${r}" data-r="${r}">${ic(icon, 24)}<span>${esc(label)}</span></a>`;
-  $('#nav').innerHTML = link('/', 'home', 'Home') + libs.map(l => link('/lib/' + l.id, kindIcon[l.kind] || 'film', l.name)).join('') +
+  const watchable = libs.some(l => l.kind !== 'music'), hasShows = libs.some(l => l.kind === 'show');
+  $('#nav').innerHTML = link('/', 'home', 'Home') + (watchable ? link('/foryou', 'spark', 'For You') : '') + libs.map(l => link('/lib/' + l.id, kindIcon[l.kind] || 'film', l.name)).join('') +
+    (hasShows || liveInfo.total ? link('/calendar', 'calendar', 'Calendar') : '') +
     (liveInfo.total || (passLocked() && me.admin) ? link('/live', 'livetv', 'Live TV') : '') + link('/mylist', 'bookmark', 'My List') +
     (reqOn() ? link('/discover', 'explore', 'Discover') + link('/requests', 'inbox', 'Requests') : '') + `<a href="#/search" data-r="/search" id="navsearch">${ic('search', 24)}<span>Search</span></a>` +
-    link('/admin', 'gear', 'Settings');
+    link('/admin', 'gear', 'Settings') + `<a href="#" id="navmore" role="button" aria-haspopup="menu" hidden>${ic('list', 24)}<span>More</span></a>`;
+  $('#navmore').onclick = e => {
+    e.preventDefault(); e.stopPropagation(); const more = $('#navmore'), r = more.getBoundingClientRect();
+    popup(more, $$('#nav a[hidden]:not(#navmore)').map(a => ({ label: a.textContent.trim(), on: a.classList.contains('on'), fn: () => { location.hash = a.getAttribute('href'); } })), document.body);
+    $('.popup').style.cssText = `position:fixed;top:${Math.round(r.bottom + 8)}px;left:${Math.round(Math.min(r.left, innerWidth - 240))}px;right:auto`;
+  };
+  fitNav(); document.fonts?.ready.then(fitNav); // the tabs' width changes once the font is in
   $('#navsearch').onclick = e => { e.preventDefault(); $('#bar').classList.add('searching'); $('#search').focus(); };
   $('#bell').hidden = !reqOn();
   initCast();
@@ -248,6 +258,7 @@ async function route() {
   clearInterval(featTimer); document.body.classList.toggle('home', h === '/');
   $$('#nav a').forEach(a => a.classList.toggle('on', a.dataset.r === h || (a.dataset.r !== '/' && (h.startsWith(a.dataset.r + '/') || h.startsWith(a.dataset.r + '?')))));
   $('#setlink').classList.toggle('on', h.startsWith('/admin'));
+  $('#navmore')?.classList.toggle('on', $$('#nav a[hidden].on').length > 0);
   if (innerWidth <= 900) $('#nav a.on')?.scrollIntoView({ inline: 'nearest', block: 'nearest' }); // the bottom bar shows where you are
   if (!again) { app.innerHTML = skeleton(); window.scrollTo(0, 0); }
   afterRender = () => { }; // a page that sets none must not run the previous page's
@@ -259,6 +270,8 @@ async function route() {
     else if ((m = h.match(/^\/show\/(.+)$/))) html = await pageShow(m[1]);
     else if ((m = raw.match(/^\/album\/([^/]*)\/(.*)$/))) html = await pageAlbum(undo(m[1]), undo(m[2])); // split before decoding: "AC/DC" has a slash
     else if (h === '/mylist') html = await pageMyList();
+    else if (h === '/foryou') html = await pageForYou();
+    else if (h === '/calendar') html = await pageCalendar();
     else if (h.startsWith('/live') && passLocked()) { document.title = 'Live TV · Aurora'; afterRender = () => { }; html = passWall('Live TV and recording are'); }
     else if (h === '/live') html = await pageLive();
     else if (h === '/live/guide') html = await pageGuide();
@@ -350,6 +363,77 @@ async function pageMyList() {
   if (!items.length && !mine.length) return `<div class="toolbar"><h1>My List</h1></div>` + empty('bookmark', 'Your list is empty.', `<p class="mut">Use the ${ic('plus', 16)} button on any movie or show to save it here.</p>`);
   return `<div class="toolbar"><h1>My List</h1><span class="mut">${items.length + mine.length} saved</span></div>
     <div class="grid w" id="grid">${mine.map(s => cardShow(s, true)).join('')}${items.map(m => cardItem(m, { ratio: 'w' })).join('')}</div>`;
+}
+
+/* ---------- For You ---------- */
+// Rows picked by the server from what this person watches; the first pick gets the big picture.
+async function pageForYou() {
+  document.title = 'For You · Aurora'; afterRender = () => { };
+  const { rows } = await api('/foryou');
+  if (!rows.length) return `<div class="toolbar"><h1>For You</h1></div>` + empty('spark', 'Nothing to suggest yet.', `<p class="mut">When your libraries have movies or shows you have not watched, picks for you show up here.</p>`);
+  const card = it => it.show ? cardShow(it.show) : cardItem(it.media, { ratio: 'p' });
+  const top = rows[0].items[0], m = top.media, sh = top.show;
+  const f = m ? { key: 'media:' + m.id, title: m.title, art: m.backdrop || thumbOf(m), real: !!m.backdrop, overview: m.overview, href: '#/item/' + m.id, rating: m.rating, tags: [m.year, m.genres, dur(m.duration)] }
+    : { key: 'show:' + sh.name, title: sh.name, art: showArt(sh), real: !!sh.backdrop, overview: sh.overview, href: '#/show/' + enc(sh.name), rating: sh.rating, tags: [sh.year, sh.genres, showSub(sh).split(' · ').pop()] };
+  afterRender = () => { if (m) techChips(m.id).then(c => { if ($('#fchips')) $('#fchips').innerHTML = c; }); };
+  return `<div class="hero big spot"><div class="bd ${f.real ? 'clear' : ''}" style="background-image:url('${esc(f.art)}')"></div><div class="in"><div class="info">
+    <div class="ftag"><i></i>${rows[0].title === 'Picked for you' ? 'Top pick for you' : 'A good place to start'}</div><h1>${esc(f.title)}</h1>
+    <div class="fmeta">${metaLine(f.tags.filter(Boolean), f.rating)}</div><div class="fchips" id="fchips"></div>
+    ${f.overview ? `<p class="overview">${esc(f.overview)}</p>` : ''}
+    <div class="actions"><button id="a-play" class="big" ${m ? `data-play="${m.id}"` : `data-playshow="${esc(sh.name)}"`}>${ic('play', 22)}&nbsp;Play</button>${listBtn(f.key, 'ghost big glass')}<a class="round" href="${f.href}" aria-label="More about ${esc(f.title)}" data-tip="More info">${ic('info', 24)}</a></div></div></div></div>` +
+    rows.map((r, i) => i ? r : { ...r, items: r.items.slice(1) }).filter(r => r.items.length).map(r => row(r.title, r.items.map(card).join(''))).join('');
+}
+
+/* ---------- Calendar ---------- */
+// New episodes of the library's shows by the day they air, planned recordings, and what was added.
+const dayKey = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+const keyDay = k => { const [y, mo, d] = k.split('-').map(Number); return new Date(y, mo - 1, d); };
+function calDay(k) {
+  const t = new Date(), diff = Math.round((keyDay(k) - new Date(t.getFullYear(), t.getMonth(), t.getDate())) / 864e5);
+  const long = keyDay(k).toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' });
+  return diff === 0 ? ['Today', long] : diff === 1 ? ['Tomorrow', long] : diff === -1 ? ['Yesterday', long] : [long, ''];
+}
+async function pageCalendar() {
+  document.title = 'Calendar · Aurora'; afterRender = () => { };
+  const c = await api('/calendar'), today = dayKey(new Date()), days = new Map();
+  const put = (k, html) => { if (!days.has(k)) days.set(k, []); days.get(k).push(html); }, more = new Map();
+  const hhmm = t => new Date(t * 1000).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+  for (const e of c.episodes) {
+    if (e.date < today && !e.have && e.date < dayKey(new Date(Date.now() - 7 * 864e5))) continue;
+    const art = e.still || e.backdrop || (e.thumbId ? `/api/media/${e.thumbId}/thumb` : '') || e.poster;
+    const note = e.date >= today && !e.have ? 'New episode' : e.have ? (e.watched ? '✓ Watched' : 'In your library') : 'Not in your library yet';
+    put(e.date, `<a class="card w cal ${e.date >= today && !e.have ? 'soon' : ''}" href="${e.have ? '#/item/' + e.have : '#/show/' + enc(e.show)}" title="${esc(e.show)}">
+      <div class="thumb">${phArt(e.show)}${imgTag(art)}<span class="epb">S${e.season} E${e.episode}</span></div>
+      <div class="t">${esc(e.show)}</div><div class="s">${[esc(e.name || 'Episode ' + e.episode), note].join(' · ')}</div></a>`);
+  }
+  for (const x of c.recordings) {
+    const k = dayKey(new Date(x.start * 1000));
+    put(k, `<a class="card w cal rec" href="#/live/recordings" title="${esc(x.title)}"><div class="thumb">${phArt(x.title)}<span class="epb">${x.status === 'recording' ? '● Recording now' : hhmm(x.start)}</span></div>
+      <div class="t">${esc(x.title)}</div><div class="s">Recording · ${esc(x.channel)}</div></a>`);
+  }
+  // What was added: a show's episodes added the same day make one card.
+  const added = new Map();
+  for (const a of c.added) {
+    const k = dayKey(new Date(a.addedAt * 1000)), g = k + '|' + (a.kind === 'show' ? 'show:' + a.show : 'media:' + a.id);
+    if (!added.has(g)) added.set(g, { k, list: [] }); added.get(g).list.push(a);
+  }
+  for (const { k, list } of added.values()) {
+    const a = list[0], shown = (days.get(k) || []).filter(h => h.includes('cal add')).length;
+    if (shown >= 12) { more.set(k, (more.get(k) || 0) + list.length); continue; }
+    if (list.length === 1) { put(k, cardItem(a, { ratio: 'w' }).replace('class="card w"', 'class="card w cal add"')); continue; }
+    put(k, `<a class="card w cal add" href="#/show/${enc(a.show)}" title="${esc(a.show)}"><div class="thumb">${phArt(a.show)}${imgTag(a.backdrop || thumbOf(a) || a.poster)}<span class="epb">${list.length} episodes</span></div>
+      <div class="t">${esc(a.show)}</div><div class="s">Added · ${list.length} new episodes</div></a>`);
+  }
+  const notes = [];
+  if (!c.tmdb && libs.some(l => l.kind === 'show')) notes.push(me.admin ? `To see when new episodes air, turn on posters and descriptions. <a href="#/admin/general">Open Settings</a>` : 'New episode dates show here once the person who runs this server turns on posters and descriptions.');
+  if (c.partial) notes.push('Still looking up some shows. Open the calendar again in a minute to see them all.');
+  const note = notes.filter(Boolean).map(n => `<p class="calnote">${ic('info', 18)}<span>${n}</span></p>`).join('');
+  const day = k => { const [a, b] = calDay(k); return `<section class="calday"><h2>${esc(a)}${b ? `<span>${esc(b)}</span>` : ''}</h2><div class="grid w">${days.get(k).join('')}</div>${more.get(k) ? `<p class="calmore">and ${more.get(k)} more added this day</p>` : ''}</section>`; };
+  const keys = [...days.keys()], next = keys.filter(k => k >= today).sort(), past = keys.filter(k => k < today).sort().reverse();
+  const head = `<div class="toolbar"><h1>Calendar</h1><span class="mut">New episodes, recordings and what was added</span></div>${note}`;
+  if (!keys.length) return head + empty('calendar', 'Nothing on the calendar this week.', `<p class="mut">New episodes of your shows, planned recordings and new additions show up here.</p>`);
+  return head + (next.length ? `<div class="calsec">Coming up</div>${next.map(day).join('')}` : `<div class="calsec">Coming up</div><p class="mut">No new episodes or recordings planned yet.</p>`) +
+    (past.length ? `<div class="calsec">This past week</div>${past.map(day).join('')}` : '');
 }
 
 async function pageLib(lid, nid) {
@@ -1219,6 +1303,20 @@ async function navBadges() {
 // be out of sight for good (an administrator's menu on a TV). It then scrolls with the page.
 const fitSetNav = () => { const nav = $('.setnav'); if (nav) nav.classList.toggle('tall', nav.scrollHeight > innerHeight - 100); };
 addEventListener('resize', fitSetNav);
+// When the tabs do not all fit in the bar across the top, the last ones move into a "More" menu.
+// (The menu along the bottom of a phone scrolls instead, and the side menu has room.)
+function fitNav() {
+  const nav = $('#nav'), more = $('#navmore'); if (!nav || !more) return;
+  const tabs = $$('#nav a:not(#navmore)');
+  tabs.forEach(a => { a.hidden = false; }); more.hidden = true;
+  const r = nav.getBoundingClientRect();
+  if (!r.width || r.height >= r.width || r.top > innerHeight / 2 || nav.scrollWidth <= nav.clientWidth + 1) { more.classList.remove('on'); return; }
+  more.hidden = false;
+  const shown = tabs.filter(a => getComputedStyle(a).display !== 'none');
+  for (let i = shown.length - 1; i > 1 && nav.scrollWidth > nav.clientWidth + 1; i--) shown[i].hidden = true;
+  more.classList.toggle('on', shown.some(a => a.hidden && a.classList.contains('on')));
+}
+addEventListener('resize', () => { clearTimeout(fitNav.t); fitNav.t = setTimeout(fitNav, 150); });
 function wireSetNav() {
   const nav = $('.setnav'); if (!nav) return;
   fitSetNav();
@@ -2179,7 +2277,7 @@ function nextStop(cur, all, d) {
   // Where the menu is: in the bar across the top (big screens and TVs), along the bottom (narrow
   // screens), or down the left side. The bar at the top also holds the logo, search and account.
   const nr = $('#nav').getBoundingClientRect(), menuAt = nr.height >= nr.width ? 'side' : nr.top < innerHeight / 2 ? 'top' : 'bottom';
-  const zone = el => el.closest('#side') ? menuAt : el.closest('#bar') ? 'top' : 'page';
+  const zone = el => el.closest('.popup') ? 'page' : el.closest('#side') ? menuAt : el.closest('#bar') ? 'top' : 'page';
   const zc = zone(cur);
   if (zc === 'bottom' && d[1] > 0) return null; // nothing is below a menu along the bottom
   if (zc === 'top' && d[1] < 0) return null; // nor above the bar at the top
@@ -2228,7 +2326,7 @@ function nextStop(cur, all, d) {
   const to = (p || ch)?.el || null;
   // Up into the bar at the top lands on the menu's choice for this page, as on other TV apps.
   if (to && zc === 'page' && menuAt === 'top' && zone(to) === 'top') {
-    const on = $('#nav a.on'); if (on && all.includes(on)) return on;
+    const on = $$('#nav a.on').find(a => all.includes(a)); if (on) return on;
   }
   return to;
 }

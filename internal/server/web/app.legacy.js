@@ -1,4 +1,4 @@
-// Made by scripts/legacy-js.sh from app.js (sha256 59670536b6d97f1a3d91e7b7f3a3495667b4bf2bd53a4b052f4ab05202d73817), for older TV browsers. Do not edit.
+// Made by scripts/legacy-js.sh from app.js (sha256 cbb4804e12dbfdd9b6a7a46828257d077ca7553b6c9e78c8b241e130a1f3261e), for older TV browsers. Do not edit.
 "use strict";
 var __defProp = Object.defineProperty;
 var __defProps = Object.defineProperties;
@@ -81,7 +81,9 @@ const IC = {
   replay: "M12 5V1L7 6l5 5V7c3.31 0 6 2.69 6 6s-2.69 6-6 6-6-2.69-6-6H4c0 4.42 3.58 8 8 8s8-3.58 8-8-3.58-8-8-8z",
   sort: "M3 18h6v-2H3v2zM3 6v2h18V6H3zm0 7h12v-2H3v2z",
   list: "M3 13h2v-2H3v2zm0 4h2v-2H3v2zm0-8h2V7H3v2zm4 4h14v-2H7v2zm0 4h14v-2H7v2zM7 7v2h14V7H7z",
-  warn: "M1 21h22L12 2 1 21zm12-3h-2v-2h2v2zm0-4h-2v-4h2v4z"
+  warn: "M1 21h22L12 2 1 21zm12-3h-2v-2h2v2zm0-4h-2v-4h2v4z",
+  spark: "M10 3l1.9 5.6L17.5 10.5l-5.6 1.9L10 18l-1.9-5.6L2.5 10.5l5.6-1.9zM18 13l.95 2.55L21.5 16.5l-2.55.95L18 20l-.95-2.55L14.5 16.5l2.55-.95zM18 2l.7 1.8 1.8.7-1.8.7L18 7l-.7-1.8-1.8-.7 1.8-.7z",
+  calendar: "M19 4h-1V2h-2v2H8V2H6v2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2zm0 16H5V10h14v10zm0-12H5V6h14v2zM7 12h5v5H7z"
 };
 const ic = (n, sz = 22) => `<svg viewBox="0 0 24 24" width="${sz}" height="${sz}" fill="currentColor" aria-hidden="true"><path d="${IC[n]}"/></svg>`;
 const clock = (s) => {
@@ -201,6 +203,7 @@ function hideSplash() {
 }
 setTimeout(hideSplash, 6e3);
 async function boot() {
+  var _a2;
   status = await (await fetch("/api/status")).json();
   PC = egPath("PC", "computer");
   try {
@@ -221,7 +224,19 @@ async function boot() {
   $("#srvver").textContent = "Running · v" + status.version;
   const kindIcon = { movie: "film", show: "tv", music: "music" };
   const link = (r, icon, label) => `<a href="#${r}" data-r="${r}">${ic(icon, 24)}<span>${esc(label)}</span></a>`;
-  $("#nav").innerHTML = link("/", "home", "Home") + libs.map((l) => link("/lib/" + l.id, kindIcon[l.kind] || "film", l.name)).join("") + (liveInfo.total || passLocked() && me.admin ? link("/live", "livetv", "Live TV") : "") + link("/mylist", "bookmark", "My List") + (reqOn() ? link("/discover", "explore", "Discover") + link("/requests", "inbox", "Requests") : "") + `<a href="#/search" data-r="/search" id="navsearch">${ic("search", 24)}<span>Search</span></a>` + link("/admin", "gear", "Settings");
+  const watchable = libs.some((l) => l.kind !== "music"), hasShows = libs.some((l) => l.kind === "show");
+  $("#nav").innerHTML = link("/", "home", "Home") + (watchable ? link("/foryou", "spark", "For You") : "") + libs.map((l) => link("/lib/" + l.id, kindIcon[l.kind] || "film", l.name)).join("") + (hasShows || liveInfo.total ? link("/calendar", "calendar", "Calendar") : "") + (liveInfo.total || passLocked() && me.admin ? link("/live", "livetv", "Live TV") : "") + link("/mylist", "bookmark", "My List") + (reqOn() ? link("/discover", "explore", "Discover") + link("/requests", "inbox", "Requests") : "") + `<a href="#/search" data-r="/search" id="navsearch">${ic("search", 24)}<span>Search</span></a>` + link("/admin", "gear", "Settings") + `<a href="#" id="navmore" role="button" aria-haspopup="menu" hidden>${ic("list", 24)}<span>More</span></a>`;
+  $("#navmore").onclick = (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    const more = $("#navmore"), r = more.getBoundingClientRect();
+    popup(more, $$("#nav a[hidden]:not(#navmore)").map((a) => ({ label: a.textContent.trim(), on: a.classList.contains("on"), fn: () => {
+      location.hash = a.getAttribute("href");
+    } })), document.body);
+    $(".popup").style.cssText = `position:fixed;top:${Math.round(r.bottom + 8)}px;left:${Math.round(Math.min(r.left, innerWidth - 240))}px;right:auto`;
+  };
+  fitNav();
+  (_a2 = document.fonts) == null ? void 0 : _a2.ready.then(fitNav);
   $("#navsearch").onclick = (e) => {
     e.preventDefault();
     $("#bar").classList.add("searching");
@@ -379,7 +394,7 @@ const editing = () => $$("#app input, #app textarea, #app select").some((e) => e
 let lastRoute = null;
 const spots = /* @__PURE__ */ new Map();
 async function route() {
-  var _a2, _b;
+  var _a2, _b, _c;
   const raw = location.hash.slice(1), id = ++navId, h = (undo(raw) || "/").replace(/(.)\/+$/, "$1"), app = $("#app");
   const again = raw === lastRoute && !!me, y = scrollY, keep = again ? focusKey(document.activeElement) : null;
   if (!again && lastRoute) spots.set(lastRoute, { y, key: focusKey(document.activeElement) || (lastStop.hash === "#" + lastRoute ? lastStop.key : null) });
@@ -388,7 +403,8 @@ async function route() {
   document.body.classList.toggle("home", h === "/");
   $$("#nav a").forEach((a) => a.classList.toggle("on", a.dataset.r === h || a.dataset.r !== "/" && (h.startsWith(a.dataset.r + "/") || h.startsWith(a.dataset.r + "?"))));
   $("#setlink").classList.toggle("on", h.startsWith("/admin"));
-  if (innerWidth <= 900) (_a2 = $("#nav a.on")) == null ? void 0 : _a2.scrollIntoView({ inline: "nearest", block: "nearest" });
+  (_a2 = $("#navmore")) == null ? void 0 : _a2.classList.toggle("on", $$("#nav a[hidden].on").length > 0);
+  if (innerWidth <= 900) (_b = $("#nav a.on")) == null ? void 0 : _b.scrollIntoView({ inline: "nearest", block: "nearest" });
   if (!again) {
     app.innerHTML = skeleton();
     window.scrollTo(0, 0);
@@ -403,6 +419,8 @@ async function route() {
     else if (m = h.match(/^\/show\/(.+)$/)) html = await pageShow(m[1]);
     else if (m = raw.match(/^\/album\/([^/]*)\/(.*)$/)) html = await pageAlbum(undo(m[1]), undo(m[2]));
     else if (h === "/mylist") html = await pageMyList();
+    else if (h === "/foryou") html = await pageForYou();
+    else if (h === "/calendar") html = await pageCalendar();
     else if (h.startsWith("/live") && passLocked()) {
       document.title = "Live TV · Aurora";
       afterRender = () => {
@@ -420,7 +438,7 @@ async function route() {
     afterRender();
     if (again) {
       window.scrollTo(0, y);
-      if (keep) (_b = $(keep)) == null ? void 0 : _b.focus({ preventScroll: true });
+      if (keep) (_c = $(keep)) == null ? void 0 : _c.focus({ preventScroll: true });
     } else if (spots.has(raw)) {
       const sp = spots.get(raw), el = sp.key && $(sp.key);
       window.scrollTo(0, sp.y);
@@ -539,6 +557,91 @@ async function pageMyList() {
   if (!items.length && !mine.length) return `<div class="toolbar"><h1>My List</h1></div>` + empty("bookmark", "Your list is empty.", `<p class="mut">Use the ${ic("plus", 16)} button on any movie or show to save it here.</p>`);
   return `<div class="toolbar"><h1>My List</h1><span class="mut">${items.length + mine.length} saved</span></div>
     <div class="grid w" id="grid">${mine.map((s) => cardShow(s, true)).join("")}${items.map((m) => cardItem(m, { ratio: "w" })).join("")}</div>`;
+}
+async function pageForYou() {
+  document.title = "For You · Aurora";
+  afterRender = () => {
+  };
+  const { rows } = await api("/foryou");
+  if (!rows.length) return `<div class="toolbar"><h1>For You</h1></div>` + empty("spark", "Nothing to suggest yet.", `<p class="mut">When your libraries have movies or shows you have not watched, picks for you show up here.</p>`);
+  const card = (it) => it.show ? cardShow(it.show) : cardItem(it.media, { ratio: "p" });
+  const top = rows[0].items[0], m = top.media, sh = top.show;
+  const f = m ? { key: "media:" + m.id, title: m.title, art: m.backdrop || thumbOf(m), real: !!m.backdrop, overview: m.overview, href: "#/item/" + m.id, rating: m.rating, tags: [m.year, m.genres, dur(m.duration)] } : { key: "show:" + sh.name, title: sh.name, art: showArt(sh), real: !!sh.backdrop, overview: sh.overview, href: "#/show/" + enc(sh.name), rating: sh.rating, tags: [sh.year, sh.genres, showSub(sh).split(" · ").pop()] };
+  afterRender = () => {
+    if (m) techChips(m.id).then((c) => {
+      if ($("#fchips")) $("#fchips").innerHTML = c;
+    });
+  };
+  return `<div class="hero big spot"><div class="bd ${f.real ? "clear" : ""}" style="background-image:url('${esc(f.art)}')"></div><div class="in"><div class="info">
+    <div class="ftag"><i></i>${rows[0].title === "Picked for you" ? "Top pick for you" : "A good place to start"}</div><h1>${esc(f.title)}</h1>
+    <div class="fmeta">${metaLine(f.tags.filter(Boolean), f.rating)}</div><div class="fchips" id="fchips"></div>
+    ${f.overview ? `<p class="overview">${esc(f.overview)}</p>` : ""}
+    <div class="actions"><button id="a-play" class="big" ${m ? `data-play="${m.id}"` : `data-playshow="${esc(sh.name)}"`}>${ic("play", 22)}&nbsp;Play</button>${listBtn(f.key, "ghost big glass")}<a class="round" href="${f.href}" aria-label="More about ${esc(f.title)}" data-tip="More info">${ic("info", 24)}</a></div></div></div></div>` + rows.map((r, i) => i ? r : __spreadProps(__spreadValues({}, r), { items: r.items.slice(1) })).filter((r) => r.items.length).map((r) => row(r.title, r.items.map(card).join(""))).join("");
+}
+const dayKey = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+const keyDay = (k) => {
+  const [y, mo, d] = k.split("-").map(Number);
+  return new Date(y, mo - 1, d);
+};
+function calDay(k) {
+  const t = /* @__PURE__ */ new Date(), diff = Math.round((keyDay(k) - new Date(t.getFullYear(), t.getMonth(), t.getDate())) / 864e5);
+  const long = keyDay(k).toLocaleDateString(void 0, { weekday: "long", day: "numeric", month: "long" });
+  return diff === 0 ? ["Today", long] : diff === 1 ? ["Tomorrow", long] : diff === -1 ? ["Yesterday", long] : [long, ""];
+}
+async function pageCalendar() {
+  document.title = "Calendar · Aurora";
+  afterRender = () => {
+  };
+  const c = await api("/calendar"), today = dayKey(/* @__PURE__ */ new Date()), days = /* @__PURE__ */ new Map();
+  const put = (k, html) => {
+    if (!days.has(k)) days.set(k, []);
+    days.get(k).push(html);
+  }, more = /* @__PURE__ */ new Map();
+  const hhmm2 = (t) => new Date(t * 1e3).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+  for (const e of c.episodes) {
+    if (e.date < today && !e.have && e.date < dayKey(new Date(Date.now() - 7 * 864e5))) continue;
+    const art = e.still || e.backdrop || (e.thumbId ? `/api/media/${e.thumbId}/thumb` : "") || e.poster;
+    const note2 = e.date >= today && !e.have ? "New episode" : e.have ? e.watched ? "✓ Watched" : "In your library" : "Not in your library yet";
+    put(e.date, `<a class="card w cal ${e.date >= today && !e.have ? "soon" : ""}" href="${e.have ? "#/item/" + e.have : "#/show/" + enc(e.show)}" title="${esc(e.show)}">
+      <div class="thumb">${phArt(e.show)}${imgTag(art)}<span class="epb">S${e.season} E${e.episode}</span></div>
+      <div class="t">${esc(e.show)}</div><div class="s">${[esc(e.name || "Episode " + e.episode), note2].join(" · ")}</div></a>`);
+  }
+  for (const x of c.recordings) {
+    const k = dayKey(new Date(x.start * 1e3));
+    put(k, `<a class="card w cal rec" href="#/live/recordings" title="${esc(x.title)}"><div class="thumb">${phArt(x.title)}<span class="epb">${x.status === "recording" ? "● Recording now" : hhmm2(x.start)}</span></div>
+      <div class="t">${esc(x.title)}</div><div class="s">Recording · ${esc(x.channel)}</div></a>`);
+  }
+  const added = /* @__PURE__ */ new Map();
+  for (const a of c.added) {
+    const k = dayKey(new Date(a.addedAt * 1e3)), g = k + "|" + (a.kind === "show" ? "show:" + a.show : "media:" + a.id);
+    if (!added.has(g)) added.set(g, { k, list: [] });
+    added.get(g).list.push(a);
+  }
+  for (const { k, list } of added.values()) {
+    const a = list[0], shown = (days.get(k) || []).filter((h) => h.includes("cal add")).length;
+    if (shown >= 12) {
+      more.set(k, (more.get(k) || 0) + list.length);
+      continue;
+    }
+    if (list.length === 1) {
+      put(k, cardItem(a, { ratio: "w" }).replace('class="card w"', 'class="card w cal add"'));
+      continue;
+    }
+    put(k, `<a class="card w cal add" href="#/show/${enc(a.show)}" title="${esc(a.show)}"><div class="thumb">${phArt(a.show)}${imgTag(a.backdrop || thumbOf(a) || a.poster)}<span class="epb">${list.length} episodes</span></div>
+      <div class="t">${esc(a.show)}</div><div class="s">Added · ${list.length} new episodes</div></a>`);
+  }
+  const notes = [];
+  if (!c.tmdb && libs.some((l) => l.kind === "show")) notes.push(me.admin ? `To see when new episodes air, turn on posters and descriptions. <a href="#/admin/general">Open Settings</a>` : "New episode dates show here once the person who runs this server turns on posters and descriptions.");
+  if (c.partial) notes.push("Still looking up some shows. Open the calendar again in a minute to see them all.");
+  const note = notes.filter(Boolean).map((n) => `<p class="calnote">${ic("info", 18)}<span>${n}</span></p>`).join("");
+  const day = (k) => {
+    const [a, b] = calDay(k);
+    return `<section class="calday"><h2>${esc(a)}${b ? `<span>${esc(b)}</span>` : ""}</h2><div class="grid w">${days.get(k).join("")}</div>${more.get(k) ? `<p class="calmore">and ${more.get(k)} more added this day</p>` : ""}</section>`;
+  };
+  const keys = [...days.keys()], next = keys.filter((k) => k >= today).sort(), past = keys.filter((k) => k < today).sort().reverse();
+  const head = `<div class="toolbar"><h1>Calendar</h1><span class="mut">New episodes, recordings and what was added</span></div>${note}`;
+  if (!keys.length) return head + empty("calendar", "Nothing on the calendar this week.", `<p class="mut">New episodes of your shows, planned recordings and new additions show up here.</p>`);
+  return head + (next.length ? `<div class="calsec">Coming up</div>${next.map(day).join("")}` : `<div class="calsec">Coming up</div><p class="mut">No new episodes or recordings planned yet.</p>`) + (past.length ? `<div class="calsec">This past week</div>${past.map(day).join("")}` : "");
 }
 async function pageLib(lid, nid) {
   const lib = libs.find((l) => l.id === lid);
@@ -2169,6 +2272,28 @@ const fitSetNav = () => {
   if (nav) nav.classList.toggle("tall", nav.scrollHeight > innerHeight - 100);
 };
 addEventListener("resize", fitSetNav);
+function fitNav() {
+  const nav = $("#nav"), more = $("#navmore");
+  if (!nav || !more) return;
+  const tabs = $$("#nav a:not(#navmore)");
+  tabs.forEach((a) => {
+    a.hidden = false;
+  });
+  more.hidden = true;
+  const r = nav.getBoundingClientRect();
+  if (!r.width || r.height >= r.width || r.top > innerHeight / 2 || nav.scrollWidth <= nav.clientWidth + 1) {
+    more.classList.remove("on");
+    return;
+  }
+  more.hidden = false;
+  const shown = tabs.filter((a) => getComputedStyle(a).display !== "none");
+  for (let i = shown.length - 1; i > 1 && nav.scrollWidth > nav.clientWidth + 1; i--) shown[i].hidden = true;
+  more.classList.toggle("on", shown.some((a) => a.hidden && a.classList.contains("on")));
+}
+addEventListener("resize", () => {
+  clearTimeout(fitNav.t);
+  fitNav.t = setTimeout(fitNav, 150);
+});
 function wireSetNav() {
   const nav = $(".setnav");
   if (!nav) return;
@@ -3867,7 +3992,7 @@ function nextStop(cur2, all, d) {
   const c = cur2.getBoundingClientRect();
   const mid = (r) => [r.left + r.width / 2, r.top + r.height / 2], cm = mid(c);
   const nr = $("#nav").getBoundingClientRect(), menuAt = nr.height >= nr.width ? "side" : nr.top < innerHeight / 2 ? "top" : "bottom";
-  const zone = (el) => el.closest("#side") ? menuAt : el.closest("#bar") ? "top" : "page";
+  const zone = (el) => el.closest(".popup") ? "page" : el.closest("#side") ? menuAt : el.closest("#bar") ? "top" : "page";
   const zc = zone(cur2);
   if (zc === "bottom" && d[1] > 0) return null;
   if (zc === "top" && d[1] < 0) return null;
@@ -3907,8 +4032,8 @@ function nextStop(cur2, all, d) {
   if (menuAt === "side" && ch && ch.inline && p && !p.inline && ch.el.closest("#side")) return ch.el;
   const to = ((_a2 = p || ch) == null ? void 0 : _a2.el) || null;
   if (to && zc === "page" && menuAt === "top" && zone(to) === "top") {
-    const on = $("#nav a.on");
-    if (on && all.includes(on)) return on;
+    const on = $$("#nav a.on").find((a) => all.includes(a));
+    if (on) return on;
   }
   return to;
 }

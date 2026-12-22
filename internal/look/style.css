@@ -1006,3 +1006,20 @@ button.lpill:hover,label.lpill:hover{background:#ffffff1a}
   .az span{color:#ffffff2b}
   .az button:hover,.az button:focus-visible{outline:0;background:var(--acc);color:#04130f}
 }
+
+/* For You and the Calendar */
+.hero.big.spot{min-height:min(50vh,620px)}
+.hero.big.spot+.rowhead{margin-top:8px}
+.calsec{margin:30px 0 4px;font:700 13px/1 Inter,sans-serif;letter-spacing:2px;text-transform:uppercase;color:var(--mut)}
+.calday{margin:18px 0 26px}
+.calday h2{display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 14px;margin:0 0 14px;font-size:22px;font-weight:700;border-left:4px solid var(--acc);padding-left:12px;line-height:1.15}
+.calday h2 span{font-size:15px;font-weight:500;color:var(--mut)}
+.card.cal.soon .epb{background:var(--acc);color:#04130f}
+.card.cal.rec .epb{background:#d92a3c;color:#fff}
+.calnote{display:flex;gap:10px;align-items:flex-start;max-width:760px;margin:0 0 14px;padding:12px 14px;border-radius:12px;background:var(--panel);border:1px solid var(--line);color:#d5d8e6;font-size:14.5px}
+.calnote svg{flex:none;margin-top:1px;color:var(--acc)}.calnote a{color:var(--acc);text-decoration:underline}
+.calday .grid.w{grid-template-columns:repeat(auto-fill,minmax(200px,1fr));grid-template-columns:repeat(auto-fill,minmax(clamp(160px,15vw,300px),1fr))}
+.calmore{margin:10px 0 0;color:var(--mut);font-size:14px}
+@media (max-width:600px){.calday .grid.w{grid-template-columns:1fr 1fr;gap:16px 10px}.calday h2{font-size:19px}.calday h2 span{font-size:13.5px}}
+#nav a[hidden]{display:none!important}
+#navmore span::after{content:"";display:inline-block;width:6px;height:6px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(45deg);margin:0 2px 3px 9px}
