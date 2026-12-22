@@ -218,8 +218,8 @@ func (s *Server) Handler() http.Handler {
 	// The page carries the running version, so the opening animation knows at once whether
 	// Aurora was updated since this device last saw it.
 	index, _ := fs.ReadFile(sub, "index.html")
-	// AURORA_INTRO=off makes "never" the starting choice (automated tests, shop demos); each device's
-	// own choice under My preferences still wins.
+	// AURORA_INTRO=off makes "never" the starting choice (automated tests, shop demos; otherwise it is
+	// every time); each device's own choice under My preferences still wins.
 	intro := ""
 	if os.Getenv("AURORA_INTRO") == "off" {
 		intro = ` data-intro="off"`

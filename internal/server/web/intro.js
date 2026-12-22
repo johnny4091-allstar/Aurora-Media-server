@@ -1,9 +1,9 @@
 // The opening animation: a little robot writes "Aurora" with a laser while Aurora starts, with
-// sounds made on the spot (no sound files). It plays in full the first time Aurora opens on this
-// device after an update; a person can choose every time, or never, under My preferences,
-// Playback, where "Play it now" shows it again. Otherwise, and on engines too old for it, the
-// finished picture shows while Aurora starts. Any key, click or tap skips it. Written for old TV
-// browsers too: no newer JavaScript.
+// sounds made on the spot (no sound files). It plays each time Aurora opens; a person can choose
+// only the first time after an update, or never, under My preferences, Playback, where "Play it
+// now" shows it again. Otherwise, and on engines too old for it, the finished picture shows while
+// Aurora starts. Any key, click or tap skips it. Written for old TV browsers too: no newer
+// JavaScript.
 (function () {
   var first = document.getElementById('splash');
   if (!first) return;
@@ -26,15 +26,15 @@
 
   function run(sp, now) {
     fit();
-    var d = document.documentElement, mode = get('intro', d.getAttribute('data-intro') || 'update'), ver = d.getAttribute('data-version') || '';
+    var d = document.documentElement, mode = get('intro', d.getAttribute('data-intro') || 'always'), ver = d.getAttribute('data-version') || '';
     var full = modern && (now || (!calm && (mode === 'always' || (mode === 'update' && get('introSeen', '') !== ver))));
     var S = window.auroraSplash = { full: full, ready: !!now, ended: !full, go: function () { } };
     if (!full) { sp.className = 'still'; return; }
-    put('introSeen', ver);
     var started = false, timer = 0, audio = null;
     S.go = function () {
       if (started || S.ended) return;
       started = true;
+      put('introSeen', ver); // seen once it plays: a page loaded behind the app's start screen, or reloaded, does not count
       sp.className = 'play';
       if (get('introSound', true)) audio = sounds();
       timer = setTimeout(end, 11200);

@@ -1711,7 +1711,7 @@ async function adminPage(tab, nid) {
       $('#pis').onchange = () => store.set('introSound', $('#pis').checked);
       $('#piplay').onclick = () => { if (!window.auroraIntro || !auroraIntro()) toast('This device shows the Aurora logo instead of the animation.'); };
     };
-    const intro = store.get('intro', document.documentElement.dataset.intro || 'update'), io = (v, n) => `<option value="${v}" ${intro === v ? 'selected' : ''}>${n}</option>`;
+    const intro = store.get('intro', document.documentElement.dataset.intro || 'always'), io = (v, n) => `<option value="${v}" ${intro === v ? 'selected' : ''}>${n}</option>`;
     return head + `<div class="panel"><h2>Sound</h2>
     <div class="frow"><label>Preferred language</label><select id="pa"><option value="">The file's own default</option>${langs(prefs.audioLang || '')}</select></div>
     <p class="mut">When a film has more than one soundtrack, Aurora starts with this language if the film has it.</p></div>
@@ -1721,7 +1721,7 @@ async function adminPage(tab, nid) {
     <div class="panel"><h2>TV shows</h2>${sw('pn', prefs.autoNext !== false, 'Play the next episode automatically')}
     <p class="mut">When an episode ends, the next one starts after a short countdown.</p></div>
     <div class="panel"><h2>Opening animation</h2>
-    <div class="frow"><label>Play it</label><select id="pi">${io('update', 'The first time after Aurora updates')}${io('always', 'Every time Aurora opens')}${io('off', 'Never: show the logo only')}</select></div>
+    <div class="frow"><label>Play it</label><select id="pi">${io('always', 'Every time Aurora opens')}${io('update', 'The first time after Aurora updates')}${io('off', 'Never: show the logo only')}</select></div>
     ${sw('pis', store.get('introSound', true), 'With sounds')}
     <p class="mut">A little robot writes Aurora's name with a laser while Aurora starts. Any button skips it. These choices are for this device only.</p>
     <p><button class="ghost" id="piplay">${ic('play', 18)}&nbsp;Play it now</button></p></div>` + foot;
