@@ -201,3 +201,21 @@ func TestControllerDecides(t *testing.T) {
 		t.Fatalf("website down: should follow the newest release, got %+v", r)
 	}
 }
+
+// After an update moves the running program aside (aurora.old), a restart must start the file
+// where the new version now is, not follow the running program to its new name: on Linux the
+// system's answer follows it, and the old version started again would install the update again.
+func TestExecutableStaysPut(t *testing.T) {
+	exe, err := Executable()
+	if err != nil {
+		t.Skip(err)
+	}
+	moved := exe + ".old"
+	if err := os.Rename(exe, moved); err != nil {
+		t.Skip("cannot move the test program here: ", err)
+	}
+	defer os.Rename(moved, exe)
+	if got, _ := Executable(); got != exe {
+		t.Fatalf("Executable after the move = %s, want %s", got, exe)
+	}
+}

@@ -170,7 +170,7 @@ func restartSelf() {
 	if isService {
 		os.Exit(1)
 	}
-	exe, err := os.Executable()
+	exe, err := updater.Executable() // where the update put the new version
 	if err == nil {
 		c := exec.Command(exe, os.Args[1:]...)
 		c.Stdout, c.Stderr = os.Stdout, os.Stderr

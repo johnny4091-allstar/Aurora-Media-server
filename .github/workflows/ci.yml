@@ -228,7 +228,7 @@ jobs:
         run: |
           go build -o aurora ./cmd/aurora
           mkdir -p "$RUNNER_TEMP/data"
-          AURORA_PASS_REQUIRED=0 AURORA_DATA="$RUNNER_TEMP/data" nohup ./aurora > "$RUNNER_TEMP/aurora.log" 2>&1 &
+          AURORA_PASS_REQUIRED=0 AURORA_INTRO=off AURORA_DATA="$RUNNER_TEMP/data" nohup ./aurora > "$RUNNER_TEMP/aurora.log" 2>&1 &
           for i in $(seq 1 20); do curl -sf http://localhost:2026/api/status && break; sleep 1; done
           curl -sf -c ck -H 'Content-Type: application/json' -d '{"name":"admin","password":"secret123"}' http://localhost:2026/api/setup
           # Two films for the player check: HEVC picture with DTS sound, and a Windows Media file.

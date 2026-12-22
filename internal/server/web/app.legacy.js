@@ -1,4 +1,4 @@
-// Made by scripts/legacy-js.sh from app.js (sha256 66c4228df9c1cbd10f1f5a80418c5a906d130caefece220ed82b06364a50cd18), for older TV browsers. Do not edit.
+// Made by scripts/legacy-js.sh from app.js (sha256 ed8faa0fac4c1830e14ae49e25556d5b31633bdad725228a524011167ad81b13), for older TV browsers. Do not edit.
 "use strict";
 var __defProp = Object.defineProperty;
 var __defProps = Object.defineProperties;
@@ -217,6 +217,11 @@ function popup(anchor, items, host = anchor.parentElement) {
   setTimeout(() => document.addEventListener("click", () => p.remove(), { once: true }), 0);
 }
 function hideSplash() {
+  const A2 = window.auroraSplash;
+  if (A2 && A2.full && !A2.ended) {
+    A2.ready = true;
+    return;
+  }
   const s = $("#splash");
   if (!s || s.dataset.going) return;
   s.dataset.going = 1;
@@ -3070,7 +3075,13 @@ function adminPage(tab, nid) {
         $("#pm").onchange = () => savePrefs({ subMode: val("#pm") });
         $("#pl").onchange = () => savePrefs({ subLang: val("#pl") });
         $("#pn").onchange = () => savePrefs({ autoNext: $("#pn").checked });
+        $("#pi").onchange = () => store.set("intro", val("#pi"));
+        $("#pis").onchange = () => store.set("introSound", $("#pis").checked);
+        $("#piplay").onclick = () => {
+          if (!window.auroraIntro || !auroraIntro()) toast("This device shows the Aurora logo instead of the animation.");
+        };
       };
+      const intro = store.get("intro", document.documentElement.dataset.intro || "update"), io = (v, n) => `<option value="${v}" ${intro === v ? "selected" : ""}>${n}</option>`;
       return head + `<div class="panel"><h2>Sound</h2>
     <div class="frow"><label>Preferred language</label><select id="pa"><option value="">The file's own default</option>${langs(prefs.audioLang || "")}</select></div>
     <p class="mut">When a film has more than one soundtrack, Aurora starts with this language if the film has it.</p></div>
@@ -3078,7 +3089,12 @@ function adminPage(tab, nid) {
     <div class="frow"><label>Show subtitles</label><select id="pm"><option value="remember" ${mode === "remember" ? "selected" : ""}>The way I left them last time</option><option value="on" ${mode === "on" ? "selected" : ""}>Always, when the film has them</option><option value="off" ${mode === "off" ? "selected" : ""}>Never, unless I turn them on</option></select></div>
     <div class="frow"><label>Preferred language</label><select id="pl">${langs(prefs.subLang || "eng")}</select></div></div>
     <div class="panel"><h2>TV shows</h2>${sw("pn", prefs.autoNext !== false, "Play the next episode automatically")}
-    <p class="mut">When an episode ends, the next one starts after a short countdown.</p></div>` + foot;
+    <p class="mut">When an episode ends, the next one starts after a short countdown.</p></div>
+    <div class="panel"><h2>Opening animation</h2>
+    <div class="frow"><label>Play it</label><select id="pi">${io("update", "The first time after Aurora updates")}${io("always", "Every time Aurora opens")}${io("off", "Never: show the logo only")}</select></div>
+    ${sw("pis", store.get("introSound", true), "With sounds")}
+    <p class="mut">A little robot writes Aurora's name with a laser while Aurora starts. Any button skips it. These choices are for this device only.</p>
+    <p><button class="ghost" id="piplay">${ic("play", 18)}&nbsp;Play it now</button></p></div>` + foot;
     }
     if (tab === "subtitles") {
       const opt = (v, n, c) => `<option value="${v}" ${c === v ? "selected" : ""}>${n}</option>`;
