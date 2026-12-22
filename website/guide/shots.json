@@ -7,6 +7,10 @@
       { "sel": "#setlink", "label": "Settings", "side": "below" } ] },
     { "id": "home-continue", "path": "#/", "do": [{ "scroll": ".rowhead" }], "marks": [
       { "sel": ".rowscroll a.card", "label": "Continue watching", "side": "below" } ] },
+    { "id": "foryou", "path": "#/foryou", "wait": 2200, "marks": [
+      { "sel": "#nav a[data-r='/foryou']", "label": "For You", "side": "below" }, { "sel": "#a-play", "n": 1 } ] },
+    { "id": "calendar", "path": "#/calendar", "wait": 2200, "marks": [
+      { "sel": "#nav a[data-r='/calendar']", "label": "Calendar", "side": "below" } ] },
     { "id": "movies", "path": "#/lib/1", "wait": 2200, "marks": [
       { "sel": "#nav a[data-r='/lib/1']", "label": "Movies", "side": "below" }, { "sel": "#app a.card", "n": 1 } ] },
     { "id": "tv-focus", "path": "#/", "do": [{ "keys": ["ArrowDown", "ArrowDown"] }], "wait": 2200, "marks": [

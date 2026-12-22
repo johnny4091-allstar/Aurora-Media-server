@@ -33,6 +33,8 @@ I = {
     "heart": svg('<path d="M12 20s-7.500-4.600-7.500-10.200A4.300 4.300 0 0 1 12 7.300a4.300 4.300 0 0 1 7.500 2.500C19.500 15.400 12 20 12 20z"/>'),
     "menu": svg('<path d="M4 7h16M4 12h16M4 17h16"/>'),
     "term": svg('<rect x="3" y="4" width="18" height="16" rx="2.500"/><path d="M7 9l3 3-3 3M12.500 15H17"/>'),
+    "spark": svg('<path d="M10 3l1.900 5.600 5.600 1.900-5.600 1.900L10 18l-1.900-5.600-5.600-1.900 5.600-1.900zM18 14l.800 2.200 2.200.800-2.200.800L18 20l-.800-2.200-2.200-.800 2.200-.800z"/>'),
+    "cal": svg('<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4M7.500 14h3v3h-3z"/>'),
     "copy": svg('<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/>'),
 }
 SITE = "https://aurora-media-server.org"
@@ -258,6 +260,8 @@ features = """<section class="pagehero"><div class="glow"></div><div class="wrap
     cards=card("bolt", "Smart conversion", "Aurora checks each file against what your device can play and converts only what it must.") +
     card("bolt", "Graphics card speed-up", "Use your NVIDIA, Intel or AMD graphics card to convert video faster, with a built-in test button.", True) +
     card("globe", "Watch away from home", "Turn on one switch and Aurora sets up your router so you can reach it from anywhere.", True) +
+    card("spark", "For You", "Picks for each person from the kinds of films and shows they watch, worked out on your own server.") +
+    card("cal", "Calendar", "When new episodes of your shows air, the recordings you planned, and what was added this week.") +
     card("cast", "Chromecast", "Send a video to the TV from your browser and use the page as the remote.") +
     card("tv", "Smart TVs and consoles", "Aurora appears as a source on TVs, consoles and players that support DLNA.") +
     card("music", "Music", "Albums, a play queue and shuffle, with music that keeps playing while you browse.") +
