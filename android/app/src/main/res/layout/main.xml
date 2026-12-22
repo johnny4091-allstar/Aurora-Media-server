@@ -207,4 +207,13 @@
             </FrameLayout>
         </LinearLayout>
     </FrameLayout>
+
+    <!-- The opening animation, from the app's own copy (assets/intro.html): the robot that
+         writes Aurora with a laser, each time the app opens. -->
+    <WebView
+        android:id="@+id/intro"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:contentDescription="Opening animation"
+        android:visibility="gone" />
 </FrameLayout>

@@ -1,16 +1,24 @@
 // The opening animation: a little robot writes "Aurora" with a laser while Aurora starts, with
-// sounds made on the spot (no sound files). It plays in full the first time Aurora opens on this
-// device after an update; a person can choose every time, or never, under My preferences,
-// Playback, where "Play it now" shows it again. Otherwise, and on engines too old for it, the
-// finished picture shows while Aurora starts. Any key, click or tap skips it. Written for old TV
-// browsers too: no newer JavaScript.
+// sounds made on the spot (no sound files). It plays each time Aurora opens; a person can choose
+// only the first time after an update, or never, under My preferences, Playback, where "Play it
+// now" shows it again. Otherwise, and on engines too old for it, the finished picture shows while
+// Aurora starts. Any key, click or tap skips it. Written for old TV browsers too: no newer
+// JavaScript.
+//
+// The Android app carries a copy of this (scripts/app-intro.py) and plays it as its own start
+// screen, whatever the server's version: there it tells the app when it is done (AuroraIntro). The
+// server's page inside such an app (AuroraIntro in its user agent) then shows only the logo.
 (function () {
   var first = document.getElementById('splash');
   if (!first) return;
   var blank = first.cloneNode(true); // for "Play it now"
+  var app = !!(window.auroraAppIntro && window.AuroraIntro); // the Android app's own start screen
+  var appPlays = /\bAuroraIntro\//.test(navigator.userAgent); // the server's page, in an app that plays its own
   var get = function (k, d) { try { var v = JSON.parse(localStorage.getItem('aurora.' + k)); return v === null || v === undefined ? d : v; } catch (e) { return d; } };
   var put = function (k, v) { try { localStorage.setItem('aurora.' + k, JSON.stringify(v)); } catch (e) { } };
-  var modern = !!(window.CSS && CSS.supports && CSS.supports('transform-box', 'fill-box') && document.getAnimations);
+  // What the animation needs (Chrome 64 on). A TV's browser must also be a recent one (Chrome 84 on),
+  // to spare older TV sets; the Android app's own copy plays on Android's web engine from 64 on.
+  var modern = !!(window.CSS && CSS.supports && CSS.supports('transform-box', 'fill-box') && (document.getAnimations || window.auroraAppIntro));
   var calm = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
   // a phone's hint says tap; a TV's and a computer's say press
   var tv = /\b(Android TV|GoogleTV|AFT[A-Z]\w*|BRAVIA|SMART-TV|SmartTV|Tizen|Web0S|webOS|AuroraTV)\b/i.test(navigator.userAgent);
@@ -26,17 +34,21 @@
 
   function run(sp, now) {
     fit();
-    var d = document.documentElement, mode = get('intro', d.getAttribute('data-intro') || 'update'), ver = d.getAttribute('data-version') || '';
-    var full = modern && (now || (!calm && (mode === 'always' || (mode === 'update' && get('introSeen', '') !== ver))));
+    var d = document.documentElement, mode = get('intro', d.getAttribute('data-intro') || 'always'), ver = d.getAttribute('data-version') || '';
+    var full = app ? modern : modern && (now || (!appPlays && !calm && (mode === 'always' || (mode === 'update' && get('introSeen', '') !== ver))));
     var S = window.auroraSplash = { full: full, ready: !!now, ended: !full, go: function () { } };
-    if (!full) { sp.className = 'still'; return; }
-    put('introSeen', ver);
+    if (!full) {
+      sp.className = 'still';
+      if (app) setTimeout(function () { AuroraIntro.done(); }, 1200); // the logo for a moment, then the app goes on
+      return;
+    }
     var started = false, timer = 0, audio = null;
     S.go = function () {
       if (started || S.ended) return;
       started = true;
+      if (!app) put('introSeen', ver); // seen once it plays: a page loaded behind the app's start screen, or reloaded, does not count
       sp.className = 'play';
-      if (get('introSound', true)) audio = sounds();
+      if (app ? AuroraIntro.sound() : get('introSound', true)) audio = sounds();
       timer = setTimeout(end, 11200);
     };
     function end() {
@@ -44,6 +56,7 @@
       S.ended = true;
       clearTimeout(timer);
       document.removeEventListener('keydown', skip, true);
+      if (app) { try { AuroraIntro.done(); } catch (e) { } return; }
       // Aurora is ready behind it: away it goes. Not yet: the finished picture stays until it is.
       if (S.ready && window.hideSplash) window.hideSplash();
     }
@@ -58,7 +71,7 @@
     sp.addEventListener('touchstart', skip);
     // The Android app shows its own start screen first and says when it is gone; an older app
     // does not, so the animation starts by itself a moment later.
-    if (!now && /AuroraAndroid/.test(navigator.userAgent)) setTimeout(S.go, 4000);
+    if (!now && !app && /AuroraAndroid/.test(navigator.userAgent)) setTimeout(S.go, 4000);
     else S.go();
   }
   run(first, false);

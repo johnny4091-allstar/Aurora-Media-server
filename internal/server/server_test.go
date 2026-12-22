@@ -1462,3 +1462,26 @@ func TestIndexAndIntro(t *testing.T) {
 		}
 	}
 }
+
+// The Android app plays its own copy of the opening animation: it must be the server's as it is now
+// (scripts/app-intro.py makes it).
+func TestAppIntroCopy(t *testing.T) {
+	js, _ := os.ReadFile("web/intro.js")
+	appJS, err := os.ReadFile("../../android/app/src/main/assets/intro.js")
+	if err != nil || !bytes.Equal(bytes.ReplaceAll(js, []byte("\r\n"), []byte("\n")), bytes.ReplaceAll(appJS, []byte("\r\n"), []byte("\n"))) {
+		t.Fatal("the app's intro.js differs from web/intro.js: run python3 scripts/app-intro.py")
+	}
+	css, _ := os.ReadFile("../look/style.css")
+	page, _ := os.ReadFile("web/index.html")
+	html, err := os.ReadFile("../../android/app/src/main/assets/intro.html")
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := string(css)
+	a := strings.Index(s, "/* ---------- the opening animation")
+	z := strings.Index(s, "/* ---------- end of the opening animation ---------- */")
+	m := regexp.MustCompile(`<div id="splash".*`).Find(page)
+	if a < 0 || z < a || m == nil || !strings.Contains(string(html), s[a:z]) || !strings.Contains(string(html), strings.TrimSpace(string(m))) {
+		t.Fatal("the app's intro.html is not the server's opening animation as it is now: run python3 scripts/app-intro.py")
+	}
+}

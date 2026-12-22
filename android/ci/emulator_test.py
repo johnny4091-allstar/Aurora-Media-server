@@ -107,7 +107,8 @@ def wait_sessions(n, timeout=40):
 
 
 def launch():
-    adb("shell", "am", "start", "-W", "-n", PKG + "/.MainActivity")
+    # without the opening animation (the robot), which the test of its own below checks
+    adb("shell", "am", "start", "-W", "-n", PKG + "/.MainActivity", "--ez", "intro", "false")
     time.sleep(3)
 
 
@@ -209,8 +210,36 @@ adb("install", "-r", APK)
 start = sessions()
 print("server sessions at start:", start)
 
-# 1. Phone: a first launch shows the splash (the wordmark), then the connect screen.
+# 0. The app's own opening animation: the robot plays at launch, and a press of the remote skips it.
+# (uiautomator waits for a still screen before it reads one, and the robot never keeps still, so
+# the app's view list from dumpsys says whether its view is showing: V visible, G gone.)
+def intro_view():
+    m = re.search(r"\{[0-9a-f]+ ([VGI])[^}]*id/intro\}", adb("shell", "dumpsys", "activity", "top", check=False))
+    return m.group(1) if m else ""
+
+
 adb("shell", "am", "start", "-n", PKG + "/.MainActivity")
+for _ in range(20):
+    if intro_view() == "V":
+        break
+    time.sleep(0.5)
+shot("0-intro")
+assert intro_view() == "V", "the opening animation is not showing at launch (%r)" % intro_view()
+time.sleep(3)
+shot("0-intro-3s")
+assert intro_view() == "V", "the opening animation ended by itself within 3 seconds (%r)" % intro_view()
+key(DPAD_CENTER)
+for _ in range(16):
+    if intro_view() != "V":
+        break
+    time.sleep(0.5)
+assert intro_view() != "V", "a press of the remote did not skip the opening animation"
+wait_for("server")
+print("ok: the opening animation plays at launch, and a press skips it")
+adb("shell", "am", "force-stop", PKG)
+
+# 1. Phone: a first launch shows the splash (the wordmark), then the connect screen.
+adb("shell", "am", "start", "-n", PKG + "/.MainActivity", "--ez", "intro", "false")
 for i in range(6):  # a few pictures while it starts, so one catches the splash
     time.sleep(0.4)
     shot("0-splash-%d" % i)

@@ -27,7 +27,7 @@ On a computer or TV, the menu is the bar across the top: Aurora's tabs in the mi
 
 ## The opening animation
 
-The first time Aurora opens after an update, a little robot writes Aurora's name with a laser while Aurora starts, with sounds. Any button, or a tap, skips it. Under **Settings**, **Playback**, choose whether it plays the first time after an update, every time, or never, and whether it has sounds; `Play it now` shows it again. These choices are for each device. On older TVs, Aurora shows its logo instead.
+Each time Aurora opens, a little robot writes Aurora's name with a laser while Aurora starts, with sounds. Any button, or a tap, skips it. Under **Settings**, **Playback**, choose whether it plays every time, only the first time after an update, or never, and whether it has sounds; `Play it now` shows it again. These choices are for each device. On older TVs, Aurora shows its logo instead.
 
 ## The home screen
 
