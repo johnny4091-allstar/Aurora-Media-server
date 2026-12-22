@@ -74,8 +74,8 @@ public class MainActivity extends Activity {
     private boolean splashGoing;
     private long lastKeyAt;             // when the remote (or keyboard) was last used
     private boolean unreachable;        // the form shows "can't reach the server"
-    /** The oldest web engine the interface runs on (its copy for older TV browsers needs Chrome 56). */
-    static final int MIN_WEBVIEW = 56;
+    /** The oldest web engine the interface runs on (its copy for older TV browsers needs Chrome 53). */
+    static final int MIN_WEBVIEW = 53;
 
     @Override
     protected void onCreate(Bundle saved) {
