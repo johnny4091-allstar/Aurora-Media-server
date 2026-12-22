@@ -1414,6 +1414,9 @@ func TestLegacyApp(t *testing.T) {
 	if err := look.CheckLegacy("web/app.js", "web/app.legacy.js"); err != nil {
 		t.Fatal(err)
 	}
+	if err := look.CheckCompat("../look/compat.js", "web/app.js"); err != nil {
+		t.Fatal(err)
+	}
 }
 
 // A key handler written "el.onkeydown = e => e.key === 'Enter' && go()" returns false for every

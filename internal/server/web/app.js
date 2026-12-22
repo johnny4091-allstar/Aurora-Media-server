@@ -805,10 +805,33 @@ const toggle = () => P.casting ? CAST.rc.playOrPause() : (video.paused ? video.p
 const skip = d => { const c = cur(); seekTo(Math.max(0, Math.min(c.d || 1e9, c.t + d))); };
 const setVol = v => { v = Math.max(0, Math.min(1, v)); store.set('vol', v); $('#pvol').value = v; if (P.casting) { CAST.rp.volumeLevel = v; CAST.rc.setVolumeLevel(); } else { video.volume = v; video.muted = false; } $('#pmute').innerHTML = ic(v ? 'vol' : 'mute'); };
 $('#ppp').onclick = toggle; $('#pback').onclick = () => skip(-10); $('#pfwd').onclick = () => skip(10); $('#pnext').onclick = () => P.nextId && play(P.nextId);
-$('#pclose').onclick = closePlayer; video.onclick = toggle; video.ondblclick = () => fullscreen();
+$('#pclose').onclick = closePlayer; video.ondblclick = () => fullscreen();
+// A click on the picture plays or pauses. A finger's tap only shows the buttons, or hides them
+// again, as in other video apps on a phone; the play button pauses.
+let tapBy = 'mouse', tapIdle = false;
+video.addEventListener('pointerdown', e => { tapBy = e.pointerType; tapIdle = $('#player').classList.contains('idle'); });
+video.onclick = () => {
+  if (tapBy !== 'touch') return toggle();
+  if (tapIdle) return wake(); // the buttons were hidden: show them
+  clearTimeout(idleT); $('#player').classList.add('idle'); // they were showing: hide them
+};
 $('#pvol').oninput = e => setVol(+e.target.value);
 $('#pmute').onclick = () => { if (P.casting) { CAST.rc.muteOrUnmute(); } else { video.muted = !video.muted; $('#pmute').innerHTML = ic(video.muted ? 'mute' : 'vol'); } };
-const fullscreen = () => document.fullscreenElement ? document.exitFullscreen() : $('#player').requestFullscreen?.();
+// Full screen: the whole player where the browser allows it. An iPhone lets only the video itself
+// go full screen, with its own buttons. A phone turns sideways for it.
+function toggleFull(box, vid) {
+  const d = document;
+  if (d.fullscreenElement || d.webkitFullscreenElement) return (d.exitFullscreen || d.webkitExitFullscreen).call(d);
+  const go = box.requestFullscreen || box.webkitRequestFullscreen;
+  if (go) {
+    const r = go.call(box);
+    if (r && r.then && window.screen && screen.orientation && screen.orientation.lock && matchMedia('(pointer:coarse)').matches) r.then(() => screen.orientation.lock('landscape')).catch(() => { });
+    return;
+  }
+  if (vid && vid.webkitEnterFullscreen) vid.webkitEnterFullscreen();
+}
+document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement) try { screen.orientation.unlock(); } catch { } });
+const fullscreen = () => toggleFull($('#player'), video);
 $('#pfs').onclick = fullscreen;
 $('#seek').addEventListener('pointerdown', () => seeking = true);
 ['pointerup', 'pointercancel'].forEach(ev => addEventListener(ev, () => { if (seeking) setTimeout(() => seeking = false, 0); })); // a press that moved nothing sends no change
@@ -981,7 +1004,7 @@ function liveEl() {
   ['mousemove', 'touchstart', 'keydown', 'click'].forEach(ev => el.addEventListener(ev, wakeL)); LV.wake = wakeL;
   $('#lrec').onclick = liveRecMenu; $('#lrecmenu').onclick = e => { const b = e.target.closest('[data-rs]'); if (b) liveRecPick(b.dataset.rs); };
   $('#lclose').onclick = closeLive; $('#lprev').onclick = () => stepLive(-1); $('#lnext').onclick = () => stepLive(1);
-  $('#lfs').onclick = () => document.fullscreenElement ? document.exitFullscreen() : el.requestFullscreen?.();
+  $('#lfs').onclick = () => toggleFull(el, v);
   const vol = x => { v.volume = x; v.muted = x === 0; store.set('vol', x); $('#lvol').value = x; $('#lmute').innerHTML = ic(x ? 'vol' : 'mute'); };
   $('#lvol').oninput = e => vol(+e.target.value); $('#lmute').onclick = () => vol(v.volume && !v.muted ? 0 : (store.get('lastvol', 1) || 1));
   v.addEventListener('volumechange', () => { if (v.volume) store.set('lastvol', v.volume); });
@@ -1586,7 +1609,7 @@ async function adminPage(tab, nid) {
         $('#fixes0').innerHTML = draw(); wire(); recount();
       }).catch(() => { });
     };
-    const page = head.replace(/<div class="admhead">.*$/s, '') + `<div class="ovhero ${n0 ? items.some(x => x.tone === 'bad') ? 'bad' : 'warn' : 'ok'}" id="hero">
+    const page = head.replace(/<div class="admhead">[\s\S]*$/, '') + `<div class="ovhero ${n0 ? items.some(x => x.tone === 'bad') ? 'bad' : 'warn' : 'ok'}" id="hero">
         <span class="ovic" id="heroic">${ic(n0 ? 'warn' : 'check', 30)}</span>
         <div class="ovt"><h1 id="herot">${heroLine(n0)}</h1><p id="herop">${n0 ? 'Everything else is running normally. Each one has a button that sorts it out.' : 'Nothing needs you right now.'}</p></div>
         <div class="ovmeta"><b>${esc(d.name)}</b><span>Version ${esc(d.version)} · <span id="upline">checking for updates…</span></span>

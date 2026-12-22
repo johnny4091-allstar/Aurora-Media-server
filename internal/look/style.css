@@ -1023,3 +1023,31 @@ button.lpill:hover,label.lpill:hover{background:#ffffff1a}
 @media (max-width:600px){.calday .grid.w{grid-template-columns:1fr 1fr;gap:16px 10px}.calday h2{font-size:19px}.calday h2 span{font-size:13.5px}}
 #nav a[hidden]{display:none!important}
 #navmore span::after{content:"";display:inline-block;width:6px;height:6px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(45deg);margin:0 2px 3px 9px}
+
+/* Phones and narrow windows: the big pictures sized for a phone, and nothing wider than the screen
+   (a page even a little too wide makes a phone shrink everything, the player's buttons included). */
+@media(max-width:900px){
+  :root{--pad:14px;--barh:52px}
+  html{overflow-x:hidden}
+  .feat{height:min(64vh,560px);min-height:400px;margin-bottom:6px}
+  .fin{left:16px;right:16px;bottom:46px;max-width:none}
+  .fdots{right:50%;left:auto;transform:translateX(50%);bottom:16px}
+  .ftitle{font-size:clamp(32px,10vw,52px)}
+}
+.hero.big,.feat{overflow-x:clip}
+@supports not (overflow-x:clip){.hero.big .bd{transform:none}}
+/* Fingers: small links and buttons get room around them to be tapped; they look the same. */
+@media(pointer:coarse){
+  header .mbrand{padding:6px 0}
+  .linkb,.stp a,.sech>a,.seeall{display:inline-flex;align-items:center;min-height:40px;padding-left:6px;padding-right:6px}
+  .fxx{min-width:40px;min-height:40px;place-items:center}
+  .fdots button{position:relative}.fdots button::after{content:"";position:absolute;top:-16px;bottom:-16px;left:-5px;right:-5px}
+}
+@media(pointer:coarse){button.sm,a.btn.sm{min-height:36px}}
+/* TVs and streaming sticks: the same look without see-through blur, which a stick's small graphics
+   chip has to redraw on every press of the remote while the rows move under it. */
+html.tv *,html.tv *::before,html.tv *::after{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+/* (more solid backgrounds instead; :where keeps them weaker than the highlight and "on" looks) */
+:where(html.tv) #nav{background:#171a24f2}
+:where(html.tv) button.ghost,:where(html.tv) a.btn.ghost,:where(html.tv) .chip{background-color:#262a36e6}
+:where(html.tv) .pbtn,:where(html.tv) .epb{background-color:#000c}

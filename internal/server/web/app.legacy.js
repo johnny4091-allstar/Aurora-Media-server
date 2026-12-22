@@ -1,4 +1,4 @@
-// Made by scripts/legacy-js.sh from app.js (sha256 cbb4804e12dbfdd9b6a7a46828257d077ca7553b6c9e78c8b241e130a1f3261e), for older TV browsers. Do not edit.
+// Made by scripts/legacy-js.sh from app.js (sha256 66c4228df9c1cbd10f1f5a80418c5a906d130caefece220ed82b06364a50cd18), for older TV browsers. Do not edit.
 "use strict";
 var __defProp = Object.defineProperty;
 var __defProps = Object.defineProperties;
@@ -19,6 +19,26 @@ var __spreadValues = (a, b) => {
   return a;
 };
 var __spreadProps = (a, b) => __defProps(a, __getOwnPropDescs(b));
+var __async = (__this, __arguments, generator) => {
+  return new Promise((resolve, reject) => {
+    var fulfilled = (value) => {
+      try {
+        step(generator.next(value));
+      } catch (e) {
+        reject(e);
+      }
+    };
+    var rejected = (value) => {
+      try {
+        step(generator.throw(value));
+      } catch (e) {
+        reject(e);
+      }
+    };
+    var step = (x) => x.done ? resolve(x.value) : Promise.resolve(x.value).then(fulfilled, rejected);
+    step((generator = generator.apply(__this, __arguments)).next());
+  });
+};
 var _a;
 const $ = (s, e = document) => e.querySelector(s), $$ = (s, e = document) => [...e.querySelectorAll(s)];
 const esc = (s) => String(s != null ? s : "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
@@ -132,29 +152,33 @@ function applyPrefs() {
   const c = cueStyle();
   st.textContent = `#video::cue{font-size:${c.size * 1.3 / 100}em;color:${c.color};background:${c.bg};text-shadow:${c.shadow}}`;
 }
-async function savePrefs(patch) {
-  Object.assign(prefs, patch);
-  applyPrefs();
-  try {
-    await api("/prefs", "PUT", prefs);
-    toast("Saved");
-  } catch (e) {
-    toast(e.message, { type: "error" });
-  }
-}
-async function api(path, method = "GET", body) {
-  const r = await fetch("/api" + path, { method, headers: body ? { "Content-Type": "application/json" } : {}, body: body ? JSON.stringify(body) : void 0 });
-  const j = await r.json().catch(() => ({}));
-  if (!r.ok) {
-    if (r.status === 401 && me) {
-      me = null;
-      boot();
+function savePrefs(patch) {
+  return __async(this, null, function* () {
+    Object.assign(prefs, patch);
+    applyPrefs();
+    try {
+      yield api("/prefs", "PUT", prefs);
+      toast("Saved");
+    } catch (e) {
+      toast(e.message, { type: "error" });
     }
-    const e = new Error(j.error || r.statusText);
-    e.status = r.status;
-    throw e;
-  }
-  return j;
+  });
+}
+function api(path, method = "GET", body) {
+  return __async(this, null, function* () {
+    const r = yield fetch("/api" + path, { method, headers: body ? { "Content-Type": "application/json" } : {}, body: body ? JSON.stringify(body) : void 0 });
+    const j = yield r.json().catch(() => ({}));
+    if (!r.ok) {
+      if (r.status === 401 && me) {
+        me = null;
+        boot();
+      }
+      const e = new Error(j.error || r.statusText);
+      e.status = r.status;
+      throw e;
+    }
+    return j;
+  });
 }
 function toast(msg, o = {}) {
   const t = document.createElement("div");
@@ -202,50 +226,52 @@ function hideSplash() {
   }, Math.max(0, 900 - performance.now()));
 }
 setTimeout(hideSplash, 6e3);
-async function boot() {
-  var _a2;
-  status = await (await fetch("/api/status")).json();
-  PC = egPath("PC", "computer");
-  try {
-    me = await api("/me");
-  } catch (e) {
-    me = null;
-  }
-  RQ.me = me && me.requests ? await api("/rq/me").catch(() => null) : null;
-  $("#bar").hidden = $("#side").hidden = !me;
-  if (!me) $("#bell").hidden = true;
-  document.body.classList.toggle("in", !!me);
-  if (!me) return renderLogin();
-  [libs, , prefs, liveInfo] = await Promise.all([api("/libraries"), loadMyList(), api("/prefs").catch(() => ({})), api("/live/groups").catch(() => ({ total: 0 }))]);
-  applyPrefs();
-  const initials = me.name.trim().split(/\s+/).map((w) => w[0]).join("").slice(0, 2).toUpperCase();
-  $("#usermenu").innerHTML = `<span class="av">${esc(initials)}</span><span class="un">${esc(me.name)}</span>${ic("down", 18)}`;
-  $("#usermenu").setAttribute("aria-label", "Account: " + me.name);
-  $("#srvver").textContent = "Running · v" + status.version;
-  const kindIcon = { movie: "film", show: "tv", music: "music" };
-  const link = (r, icon, label) => `<a href="#${r}" data-r="${r}">${ic(icon, 24)}<span>${esc(label)}</span></a>`;
-  const watchable = libs.some((l) => l.kind !== "music"), hasShows = libs.some((l) => l.kind === "show");
-  $("#nav").innerHTML = link("/", "home", "Home") + (watchable ? link("/foryou", "spark", "For You") : "") + libs.map((l) => link("/lib/" + l.id, kindIcon[l.kind] || "film", l.name)).join("") + (hasShows || liveInfo.total ? link("/calendar", "calendar", "Calendar") : "") + (liveInfo.total || passLocked() && me.admin ? link("/live", "livetv", "Live TV") : "") + link("/mylist", "bookmark", "My List") + (reqOn() ? link("/discover", "explore", "Discover") + link("/requests", "inbox", "Requests") : "") + `<a href="#/search" data-r="/search" id="navsearch">${ic("search", 24)}<span>Search</span></a>` + link("/admin", "gear", "Settings") + `<a href="#" id="navmore" role="button" aria-haspopup="menu" hidden>${ic("list", 24)}<span>More</span></a>`;
-  $("#navmore").onclick = (e) => {
-    e.preventDefault();
-    e.stopPropagation();
-    const more = $("#navmore"), r = more.getBoundingClientRect();
-    popup(more, $$("#nav a[hidden]:not(#navmore)").map((a) => ({ label: a.textContent.trim(), on: a.classList.contains("on"), fn: () => {
-      location.hash = a.getAttribute("href");
-    } })), document.body);
-    $(".popup").style.cssText = `position:fixed;top:${Math.round(r.bottom + 8)}px;left:${Math.round(Math.min(r.left, innerWidth - 240))}px;right:auto`;
-  };
-  fitNav();
-  (_a2 = document.fonts) == null ? void 0 : _a2.ready.then(fitNav);
-  $("#navsearch").onclick = (e) => {
-    e.preventDefault();
-    $("#bar").classList.add("searching");
-    $("#search").focus();
-  };
-  $("#bell").hidden = !reqOn();
-  initCast();
-  rqPoll();
-  route();
+function boot() {
+  return __async(this, null, function* () {
+    var _a2;
+    status = yield (yield fetch("/api/status")).json();
+    PC = egPath("PC", "computer");
+    try {
+      me = yield api("/me");
+    } catch (e) {
+      me = null;
+    }
+    RQ.me = me && me.requests ? yield api("/rq/me").catch(() => null) : null;
+    $("#bar").hidden = $("#side").hidden = !me;
+    if (!me) $("#bell").hidden = true;
+    document.body.classList.toggle("in", !!me);
+    if (!me) return renderLogin();
+    [libs, , prefs, liveInfo] = yield Promise.all([api("/libraries"), loadMyList(), api("/prefs").catch(() => ({})), api("/live/groups").catch(() => ({ total: 0 }))]);
+    applyPrefs();
+    const initials = me.name.trim().split(/\s+/).map((w) => w[0]).join("").slice(0, 2).toUpperCase();
+    $("#usermenu").innerHTML = `<span class="av">${esc(initials)}</span><span class="un">${esc(me.name)}</span>${ic("down", 18)}`;
+    $("#usermenu").setAttribute("aria-label", "Account: " + me.name);
+    $("#srvver").textContent = "Running · v" + status.version;
+    const kindIcon = { movie: "film", show: "tv", music: "music" };
+    const link = (r, icon, label) => `<a href="#${r}" data-r="${r}">${ic(icon, 24)}<span>${esc(label)}</span></a>`;
+    const watchable = libs.some((l) => l.kind !== "music"), hasShows = libs.some((l) => l.kind === "show");
+    $("#nav").innerHTML = link("/", "home", "Home") + (watchable ? link("/foryou", "spark", "For You") : "") + libs.map((l) => link("/lib/" + l.id, kindIcon[l.kind] || "film", l.name)).join("") + (hasShows || liveInfo.total ? link("/calendar", "calendar", "Calendar") : "") + (liveInfo.total || passLocked() && me.admin ? link("/live", "livetv", "Live TV") : "") + link("/mylist", "bookmark", "My List") + (reqOn() ? link("/discover", "explore", "Discover") + link("/requests", "inbox", "Requests") : "") + `<a href="#/search" data-r="/search" id="navsearch">${ic("search", 24)}<span>Search</span></a>` + link("/admin", "gear", "Settings") + `<a href="#" id="navmore" role="button" aria-haspopup="menu" hidden>${ic("list", 24)}<span>More</span></a>`;
+    $("#navmore").onclick = (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      const more = $("#navmore"), r = more.getBoundingClientRect();
+      popup(more, $$("#nav a[hidden]:not(#navmore)").map((a) => ({ label: a.textContent.trim(), on: a.classList.contains("on"), fn: () => {
+        location.hash = a.getAttribute("href");
+      } })), document.body);
+      $(".popup").style.cssText = `position:fixed;top:${Math.round(r.bottom + 8)}px;left:${Math.round(Math.min(r.left, innerWidth - 240))}px;right:auto`;
+    };
+    fitNav();
+    (_a2 = document.fonts) == null ? void 0 : _a2.ready.then(fitNav);
+    $("#navsearch").onclick = (e) => {
+      e.preventDefault();
+      $("#bar").classList.add("searching");
+      $("#search").focus();
+    };
+    $("#bell").hidden = !reqOn();
+    initCast();
+    rqPoll();
+    route();
+  });
 }
 function renderLogin() {
   document.title = "Aurora Media Server";
@@ -257,14 +283,14 @@ function renderLogin() {
     <div class="frow"><input id="p" type="password" placeholder="Password${setup ? " (min 6 characters)" : ""}" autocomplete="${setup ? "new" : "current"}-password" style="flex:1"></div>
     <div class="frow"><button id="go" style="flex:1">${setup ? "Create account" : "Sign in"}</button></div><div id="e" class="err"></div>
     <p class="mut" style="text-align:center;font-size:13px">Aurora Media Server v${esc(status.version)}</p></div>`;
-  const go = async () => {
+  const go = () => __async(this, null, function* () {
     try {
-      await api(setup ? "/setup" : "/login", "POST", { name: $("#u").value, password: $("#p").value });
+      yield api(setup ? "/setup" : "/login", "POST", { name: $("#u").value, password: $("#p").value });
       boot();
     } catch (e) {
       $("#e").textContent = e.message;
     }
-  };
+  });
   $("#go").onclick = go;
   $("#p").onkeydown = (e) => {
     if (e.key === "Enter") go();
@@ -294,12 +320,12 @@ $("#usermenu").onclick = (e) => {
     { label: "Change password", fn: () => location.hash = "/admin/profile" },
     ...installEvt ? [{ label: "Install Aurora as an app", fn: () => installEvt.prompt() }] : [],
     "-",
-    { label: "Sign out", fn: async () => {
-      await api("/logout", "POST");
+    { label: "Sign out", fn: () => __async(this, null, function* () {
+      yield api("/logout", "POST");
       stopAll();
       me = null;
       boot();
-    } }
+    }) }
   ], $("#usermenu").parentElement);
   $(".popup").style.cssText = "right:24px;top:60px;position:fixed";
 };
@@ -334,30 +360,34 @@ function cardItem(m, o = {}) {
 const showArt = (s) => s.backdrop || (s.thumbId ? `/api/media/${s.thumbId}/thumb` : "") || s.poster || "";
 const showSub = (s) => [s.year, s.seasons ? `${s.seasons} season${s.seasons === 1 ? "" : "s"}` : `${s.episodes} episode${s.episodes === 1 ? "" : "s"}`].filter(Boolean).join(" · ");
 const cardShow = (s, wide) => wide === true ? `<a class="card w" href="#/show/${enc(s.name)}" title="${esc(s.name)}"><div class="thumb">${phArt(s.name)}${imgTag(showArt(s))}</div><div class="t">${esc(s.name)}</div><div class="s">${showSub(s)}</div></a>` : `<a class="card" href="#/show/${enc(s.name)}"><div class="thumb">${phArt(s.name, true)}${imgTag(s.poster || (s.thumbId ? `/api/media/${s.thumbId}/thumb` : ""))}</div><div class="t" title="${esc(s.name)}">${esc(s.name)}</div><div class="s">${showSub(s)}</div></a>`;
-async function loadMyList() {
-  try {
-    myList = new Set((await api("/mylist")).map((e) => e.kind + ":" + e.ref));
-  } catch (e) {
-    myList = /* @__PURE__ */ new Set();
-  }
+function loadMyList() {
+  return __async(this, null, function* () {
+    try {
+      myList = new Set((yield api("/mylist")).map((e) => e.kind + ":" + e.ref));
+    } catch (e) {
+      myList = /* @__PURE__ */ new Set();
+    }
+  });
 }
 const listBtn = (key, cls = "round") => `<button class="${cls} ${myList.has(key) ? "on" : ""}" data-list="${esc(key)}" title="${myList.has(key) ? "Remove from My List" : "Add to My List"}" aria-label="${myList.has(key) ? "Remove from My List" : "Add to My List"}">${ic(myList.has(key) ? "check" : "plus", 22)}${cls.split(" ").includes("round") ? "" : `<span>&nbsp;${myList.has(key) ? "In My List" : "My List"}</span>`}</button>`;
-async function toggleList(key) {
-  const i = key.indexOf(":"), on = !myList.has(key);
-  await api("/mylist", on ? "PUT" : "DELETE", { kind: key.slice(0, i), ref: key.slice(i + 1) });
-  on ? myList.add(key) : myList.delete(key);
-  $$("[data-list]").forEach((b) => {
-    if (b.dataset.list !== key) return;
-    const n = document.createElement("div");
-    n.innerHTML = listBtn(key, [...b.classList].filter((c) => c !== "on").join(" ") || "round");
-    const nb = n.firstElementChild;
-    b.className = nb.className;
-    b.title = nb.title;
-    b.setAttribute("aria-label", nb.getAttribute("aria-label"));
-    b.innerHTML = nb.innerHTML;
+function toggleList(key) {
+  return __async(this, null, function* () {
+    const i = key.indexOf(":"), on = !myList.has(key);
+    yield api("/mylist", on ? "PUT" : "DELETE", { kind: key.slice(0, i), ref: key.slice(i + 1) });
+    on ? myList.add(key) : myList.delete(key);
+    $$("[data-list]").forEach((b) => {
+      if (b.dataset.list !== key) return;
+      const n = document.createElement("div");
+      n.innerHTML = listBtn(key, [...b.classList].filter((c) => c !== "on").join(" ") || "round");
+      const nb = n.firstElementChild;
+      b.className = nb.className;
+      b.title = nb.title;
+      b.setAttribute("aria-label", nb.getAttribute("aria-label"));
+      b.innerHTML = nb.innerHTML;
+    });
+    toast(on ? "Added to My List" : "Removed from My List");
+    if (location.hash === "#/mylist") route();
   });
-  toast(on ? "Added to My List" : "Removed from My List");
-  if (location.hash === "#/mylist") route();
 }
 function cardAlbum(a) {
   return `<a class="card album" href="#/album/${enc(a.artist)}/${enc(a.album)}"><div class="thumb" style="background:${gradient(a.album + a.artist)}">${esc((a.album || "?")[0].toUpperCase())}</div><div class="t">${esc(a.album || "Unknown album")}</div><div class="s">${esc(a.artist || "Unknown artist")} · ${a.tracks.length} tracks</div></a>`;
@@ -369,12 +399,14 @@ function techInfo(id) {
   if (!techCache.has(id)) techCache.set(id, api(`/media/${id}/streams`).catch(() => ({})));
   return techCache.get(id);
 }
-async function techChips(id) {
-  const st = await techInfo(id);
-  if (!st || !st.video) return "";
-  const v = st.video, h = v.height, w = v.width, res = w >= 3800 || h >= 2e3 ? "4K" : w >= 1900 || h >= 1e3 ? "HD" : "";
-  const a = (st.audio || []).find((x) => x.default) || (st.audio || [])[0], ch = a && { 6: "5.1", 8: "7.1" }[a.channels];
-  return [res, v.hdr, v.atmos ? "Dolby Atmos" : ch ? ch : ""].filter(Boolean).map((x) => `<span class="chip">${esc(x)}</span>`).join("");
+function techChips(id) {
+  return __async(this, null, function* () {
+    const st = yield techInfo(id);
+    if (!st || !st.video) return "";
+    const v = st.video, h = v.height, w = v.width, res = w >= 3800 || h >= 2e3 ? "4K" : w >= 1900 || h >= 1e3 ? "HD" : "";
+    const a = (st.audio || []).find((x) => x.default) || (st.audio || [])[0], ch = a && { 6: "5.1", 8: "7.1" }[a.channels];
+    return [res, v.hdr, v.atmos ? "Dolby Atmos" : ch ? ch : ""].filter(Boolean).map((x) => `<span class="chip">${esc(x)}</span>`).join("");
+  });
 }
 function row(title, html, href) {
   return `<div class="rowhead"><h2>${esc(title)}</h2><button class="ib" data-scroll="-1" aria-label="Scroll left">${ic("left")}</button><button class="ib" data-scroll="1" aria-label="Scroll right">${ic("right")}</button>${href ? `<a class="seeall" href="${href}">See All ${ic("right", 18)}</a>` : ""}</div><div class="rowscroll">${html}</div>`;
@@ -393,65 +425,67 @@ function focusKey(el) {
 const editing = () => $$("#app input, #app textarea, #app select").some((e) => e === document.activeElement || (e.tagName === "SELECT" ? [...e.options].some((o) => o.selected !== o.defaultSelected) : e.type === "checkbox" || e.type === "radio" ? e.checked !== e.defaultChecked : e.value !== e.defaultValue));
 let lastRoute = null;
 const spots = /* @__PURE__ */ new Map();
-async function route() {
-  var _a2, _b, _c;
-  const raw = location.hash.slice(1), id = ++navId, h = (undo(raw) || "/").replace(/(.)\/+$/, "$1"), app = $("#app");
-  const again = raw === lastRoute && !!me, y = scrollY, keep = again ? focusKey(document.activeElement) : null;
-  if (!again && lastRoute) spots.set(lastRoute, { y, key: focusKey(document.activeElement) || (lastStop.hash === "#" + lastRoute ? lastStop.key : null) });
-  lastRoute = raw;
-  clearInterval(featTimer);
-  document.body.classList.toggle("home", h === "/");
-  $$("#nav a").forEach((a) => a.classList.toggle("on", a.dataset.r === h || a.dataset.r !== "/" && (h.startsWith(a.dataset.r + "/") || h.startsWith(a.dataset.r + "?"))));
-  $("#setlink").classList.toggle("on", h.startsWith("/admin"));
-  (_a2 = $("#navmore")) == null ? void 0 : _a2.classList.toggle("on", $$("#nav a[hidden].on").length > 0);
-  if (innerWidth <= 900) (_b = $("#nav a.on")) == null ? void 0 : _b.scrollIntoView({ inline: "nearest", block: "nearest" });
-  if (!again) {
-    app.innerHTML = skeleton();
-    window.scrollTo(0, 0);
-  }
-  afterRender = () => {
-  };
-  try {
-    let m, html;
-    if (h === "/") html = await pageHome();
-    else if (m = h.match(/^\/lib\/(\d+)$/)) html = await pageLib(+m[1], id);
-    else if (m = h.match(/^\/item\/(\d+)$/)) html = await pageItem(+m[1]);
-    else if (m = h.match(/^\/show\/(.+)$/)) html = await pageShow(m[1]);
-    else if (m = raw.match(/^\/album\/([^/]*)\/(.*)$/)) html = await pageAlbum(undo(m[1]), undo(m[2]));
-    else if (h === "/mylist") html = await pageMyList();
-    else if (h === "/foryou") html = await pageForYou();
-    else if (h === "/calendar") html = await pageCalendar();
-    else if (h.startsWith("/live") && passLocked()) {
-      document.title = "Live TV · Aurora";
-      afterRender = () => {
-      };
-      html = passWall("Live TV and recording are");
-    } else if (h === "/live") html = await pageLive();
-    else if (h === "/live/guide") html = await pageGuide();
-    else if (h === "/live/recordings") html = await pageRecordings();
-    else if (m = h.match(/^\/search\/(.+)$/)) html = await pageSearch(m[1]);
-    else if (/^\/(discover|requests|issues)(\/|\?|$)|^\/(movie|tv|person|collection)\/\d+$/.test(h)) html = await rqRoute(h, id);
-    else if (m = h.match(/^\/admin(?:\/(\w+))?(?:\/\w+)?$/)) html = await pageAdmin(m[1], id);
-    else html = empty("search", "Page not found");
-    if (id !== navId) return;
-    if (html != null) app.innerHTML = html;
-    afterRender();
-    if (again) {
-      window.scrollTo(0, y);
-      if (keep) (_c = $(keep)) == null ? void 0 : _c.focus({ preventScroll: true });
-    } else if (spots.has(raw)) {
-      const sp = spots.get(raw), el = sp.key && $(sp.key);
-      window.scrollTo(0, sp.y);
-      if (el && dpad) {
-        dpadFocus(el);
-        el.scrollIntoView({ block: "nearest", inline: "nearest" });
-      }
+function route() {
+  return __async(this, null, function* () {
+    var _a2, _b, _c;
+    const raw = location.hash.slice(1), id = ++navId, h = (undo(raw) || "/").replace(/(.)\/+$/, "$1"), app = $("#app");
+    const again = raw === lastRoute && !!me, y = scrollY, keep = again ? focusKey(document.activeElement) : null;
+    if (!again && lastRoute) spots.set(lastRoute, { y, key: focusKey(document.activeElement) || (lastStop.hash === "#" + lastRoute ? lastStop.key : null) });
+    lastRoute = raw;
+    clearInterval(featTimer);
+    document.body.classList.toggle("home", h === "/");
+    $$("#nav a").forEach((a) => a.classList.toggle("on", a.dataset.r === h || a.dataset.r !== "/" && (h.startsWith(a.dataset.r + "/") || h.startsWith(a.dataset.r + "?"))));
+    $("#setlink").classList.toggle("on", h.startsWith("/admin"));
+    (_a2 = $("#navmore")) == null ? void 0 : _a2.classList.toggle("on", $$("#nav a[hidden].on").length > 0);
+    if (innerWidth <= 900) (_b = $("#nav a.on")) == null ? void 0 : _b.scrollIntoView({ inline: "nearest", block: "nearest" });
+    if (!again) {
+      app.innerHTML = skeleton();
+      window.scrollTo(0, 0);
     }
-    hideSplash();
-  } catch (e) {
-    if (id === navId) app.innerHTML = empty("info", esc(e.message), '<p><button onclick="route()">Retry</button></p>');
-    hideSplash();
-  }
+    afterRender = () => {
+    };
+    try {
+      let m, html;
+      if (h === "/") html = yield pageHome();
+      else if (m = h.match(/^\/lib\/(\d+)$/)) html = yield pageLib(+m[1], id);
+      else if (m = h.match(/^\/item\/(\d+)$/)) html = yield pageItem(+m[1]);
+      else if (m = h.match(/^\/show\/(.+)$/)) html = yield pageShow(m[1]);
+      else if (m = raw.match(/^\/album\/([^/]*)\/(.*)$/)) html = yield pageAlbum(undo(m[1]), undo(m[2]));
+      else if (h === "/mylist") html = yield pageMyList();
+      else if (h === "/foryou") html = yield pageForYou();
+      else if (h === "/calendar") html = yield pageCalendar();
+      else if (h.startsWith("/live") && passLocked()) {
+        document.title = "Live TV · Aurora";
+        afterRender = () => {
+        };
+        html = passWall("Live TV and recording are");
+      } else if (h === "/live") html = yield pageLive();
+      else if (h === "/live/guide") html = yield pageGuide();
+      else if (h === "/live/recordings") html = yield pageRecordings();
+      else if (m = h.match(/^\/search\/(.+)$/)) html = yield pageSearch(m[1]);
+      else if (/^\/(discover|requests|issues)(\/|\?|$)|^\/(movie|tv|person|collection)\/\d+$/.test(h)) html = yield rqRoute(h, id);
+      else if (m = h.match(/^\/admin(?:\/(\w+))?(?:\/\w+)?$/)) html = yield pageAdmin(m[1], id);
+      else html = empty("search", "Page not found");
+      if (id !== navId) return;
+      if (html != null) app.innerHTML = html;
+      afterRender();
+      if (again) {
+        window.scrollTo(0, y);
+        if (keep) (_c = $(keep)) == null ? void 0 : _c.focus({ preventScroll: true });
+      } else if (spots.has(raw)) {
+        const sp = spots.get(raw), el = sp.key && $(sp.key);
+        window.scrollTo(0, sp.y);
+        if (el && dpad) {
+          dpadFocus(el);
+          el.scrollIntoView({ block: "nearest", inline: "nearest" });
+        }
+      }
+      hideSplash();
+    } catch (e) {
+      if (id === navId) app.innerHTML = empty("info", esc(e.message), '<p><button onclick="route()">Retry</button></p>');
+      hideSplash();
+    }
+  });
 }
 let afterRender = () => {
 };
@@ -476,107 +510,115 @@ window.addEventListener("hashchange", () => {
   $$(".popup").forEach((p) => p.remove());
   if (me) route();
 });
-async function pageHome() {
-  document.title = "Home · Aurora";
-  afterRender = () => {
-  };
-  const [cont, next, movies, eps, shows] = await Promise.all([api("/continue"), api("/nextup"), api("/media?kind=movie&sort=recent&limit=20"), api("/media?kind=show&sort=recent&limit=20"), api("/shows")]);
-  const libOf = (kind) => libs.find((l) => l.kind === kind), href = (kind) => libOf(kind) ? "#/lib/" + libOf(kind).id : "";
-  const best = (list) => list.filter((f) => f.art).sort((a, b) => b.real - a.real);
-  const fm = best(movies.map((m) => ({ key: "media:" + m.id, title: m.title, art: m.backdrop || thumbOf(m), real: !!m.backdrop, overview: m.overview, href: "#/item/" + m.id, playId: m.id, rating: m.rating, tags: [m.year, m.genres, dur(m.duration)].filter(Boolean) })));
-  const fs = best(shows.map((s) => ({ key: "show:" + s.name, title: s.name, art: showArt(s), real: !!s.backdrop, overview: s.overview, href: "#/show/" + enc(s.name), show: s.name, rating: s.rating, tags: [s.year, s.genres, `${s.seasons} Season${s.seasons === 1 ? "" : "s"}`].filter(Boolean) })));
-  const feats = [];
-  for (let i = 0; feats.length < 5 && (i < fm.length || i < fs.length); i++) {
-    if (fm[i]) feats.push(fm[i]);
-    if (fs[i] && feats.length < 5) feats.push(fs[i]);
-  }
-  let out = "";
-  const hid = new Set(prefs.hideRows || []);
-  if (hid.has("featured")) feats.length = 0;
-  if (feats.length) out += `<section class="feat" id="feat"><div class="fart" id="fart"></div><div class="fbg"></div><div class="fbg"></div><div class="fshade"></div><div class="fin" id="fin"></div>
+function pageHome() {
+  return __async(this, null, function* () {
+    document.title = "Home · Aurora";
+    afterRender = () => {
+    };
+    const [cont, next, movies, eps, shows] = yield Promise.all([api("/continue"), api("/nextup"), api("/media?kind=movie&sort=recent&limit=20"), api("/media?kind=show&sort=recent&limit=20"), api("/shows")]);
+    const libOf = (kind) => libs.find((l) => l.kind === kind), href = (kind) => libOf(kind) ? "#/lib/" + libOf(kind).id : "";
+    const best = (list) => list.filter((f) => f.art).sort((a, b) => b.real - a.real);
+    const fm = best(movies.map((m) => ({ key: "media:" + m.id, title: m.title, art: m.backdrop || thumbOf(m), real: !!m.backdrop, overview: m.overview, href: "#/item/" + m.id, playId: m.id, rating: m.rating, tags: [m.year, m.genres, dur(m.duration)].filter(Boolean) })));
+    const fs = best(shows.map((s) => ({ key: "show:" + s.name, title: s.name, art: showArt(s), real: !!s.backdrop, overview: s.overview, href: "#/show/" + enc(s.name), show: s.name, rating: s.rating, tags: [s.year, s.genres, `${s.seasons} Season${s.seasons === 1 ? "" : "s"}`].filter(Boolean) })));
+    const feats = [];
+    for (let i = 0; feats.length < 5 && (i < fm.length || i < fs.length); i++) {
+      if (fm[i]) feats.push(fm[i]);
+      if (fs[i] && feats.length < 5) feats.push(fs[i]);
+    }
+    let out = "";
+    const hid = new Set(prefs.hideRows || []);
+    if (hid.has("featured")) feats.length = 0;
+    if (feats.length) out += `<section class="feat" id="feat"><div class="fart" id="fart"></div><div class="fbg"></div><div class="fbg"></div><div class="fshade"></div><div class="fin" id="fin"></div>
     <div class="fdots">${feats.map((_, i) => `<button data-feat="${i}" aria-label="Featured ${i + 1}"></button>`).join("")}</div></section>`;
-  if (cont.length && !hid.has("continue")) out += row("Continue Watching", cont.map((m) => cardItem(m, { ratio: "w", play: true })).join(""));
-  if (next.length && !hid.has("nextup")) out += row("Next Up", next.map((m) => cardItem(m, { ratio: "w" })).join(""));
-  if (movies.length && !hid.has("movies")) out += row("Recently Added Movies", movies.map((m) => cardItem(m, { ratio: ratioOf(movies) })).join(""), href("movie"));
-  if (shows.length && !hid.has("shows")) out += row("TV Shows", shows.map((s) => cardShow(s, !shows.some((x) => x.poster))).join(""), href("show"));
-  if (eps.length && !hid.has("episodes")) out += row("Recently Added Episodes", eps.map((m) => cardItem(m, { ratio: "w" })).join(""), href("show"));
-  if (libs.length && !hid.has("browse")) {
-    const kindIcon = { movie: "film", show: "tv", music: "music" };
-    out += `<div class="rowhead"><h2>Browse</h2></div><div class="tiles">${libs.map((l) => `<a class="tile" href="#/lib/${l.id}">${artFor(l.name)}<small>${esc({ movie: "Movies", show: "TV shows", music: "Music" }[l.kind] || "")}</small><span>${esc(l.name)}</span></a>`).join("")}<a class="tile" href="#/mylist">${artFor("My List")}<small>Saved</small><span>My List</span></a></div>`;
-  }
-  if (!out && hid.size) return empty("home", "Every home screen row is turned off.", '<p><a href="#/admin/home"><button>Choose rows</button></a></p>');
-  if (!out) return empty("film", "Your library is empty.", me.admin ? '<p><a href="#/admin/libraries"><button>Add your first library</button></a></p>' : "<p>Ask your admin to add a library.</p>");
-  afterRender = () => {
-    if (!feats.length) return;
-    let cur2 = -1;
-    const show = (i) => {
-      cur2 = (i + feats.length) % feats.length;
-      const f = feats[cur2], bgs = $$("#feat .fbg");
-      const back = bgs.find((b) => !b.classList.contains("on")) || bgs[0];
-      back.style.backgroundImage = `url("${f.art.replace(/"/g, "%22")}")`;
-      $("#fart").innerHTML = artFor(f.title);
-      back.classList.toggle("soft", !f.real);
-      bgs.forEach((b) => b.classList.toggle("on", b === back));
-      $("#fin").innerHTML = `<div class="ftag"><i></i>New on Aurora</div><h1 class="ftitle">${esc(f.title)}</h1>
+    if (cont.length && !hid.has("continue")) out += row("Continue Watching", cont.map((m) => cardItem(m, { ratio: "w", play: true })).join(""));
+    if (next.length && !hid.has("nextup")) out += row("Next Up", next.map((m) => cardItem(m, { ratio: "w" })).join(""));
+    if (movies.length && !hid.has("movies")) out += row("Recently Added Movies", movies.map((m) => cardItem(m, { ratio: ratioOf(movies) })).join(""), href("movie"));
+    if (shows.length && !hid.has("shows")) out += row("TV Shows", shows.map((s) => cardShow(s, !shows.some((x) => x.poster))).join(""), href("show"));
+    if (eps.length && !hid.has("episodes")) out += row("Recently Added Episodes", eps.map((m) => cardItem(m, { ratio: "w" })).join(""), href("show"));
+    if (libs.length && !hid.has("browse")) {
+      const kindIcon = { movie: "film", show: "tv", music: "music" };
+      out += `<div class="rowhead"><h2>Browse</h2></div><div class="tiles">${libs.map((l) => `<a class="tile" href="#/lib/${l.id}">${artFor(l.name)}<small>${esc({ movie: "Movies", show: "TV shows", music: "Music" }[l.kind] || "")}</small><span>${esc(l.name)}</span></a>`).join("")}<a class="tile" href="#/mylist">${artFor("My List")}<small>Saved</small><span>My List</span></a></div>`;
+    }
+    if (!out && hid.size) return empty("home", "Every home screen row is turned off.", '<p><a href="#/admin/home"><button>Choose rows</button></a></p>');
+    if (!out) return empty("film", "Your library is empty.", me.admin ? '<p><a href="#/admin/libraries"><button>Add your first library</button></a></p>' : "<p>Ask your admin to add a library.</p>");
+    afterRender = () => {
+      if (!feats.length) return;
+      let cur2 = -1;
+      const show = (i) => {
+        cur2 = (i + feats.length) % feats.length;
+        const f = feats[cur2], bgs = $$("#feat .fbg");
+        const back = bgs.find((b) => !b.classList.contains("on")) || bgs[0];
+        back.style.backgroundImage = `url("${f.art.replace(/"/g, "%22")}")`;
+        $("#fart").innerHTML = artFor(f.title);
+        back.classList.toggle("soft", !f.real);
+        bgs.forEach((b) => b.classList.toggle("on", b === back));
+        $("#fin").innerHTML = `<div class="ftag"><i></i>New on Aurora</div><h1 class="ftitle">${esc(f.title)}</h1>
         <div class="fmeta">${metaLine(f.tags, f.rating)}</div><div class="fchips" id="fchips"></div>
         ${f.overview ? `<p class="fov">${esc(f.overview)}</p>` : ""}
         <div class="actions"><button class="big" ${f.playId ? `data-play="${f.playId}"` : `data-playshow="${esc(f.show)}"`}>${ic("play", 22)}&nbsp;Play</button>
         ${listBtn(f.key, "ghost big glass")}<a class="round" href="${f.href}" aria-label="More about ${esc(f.title)}" data-tip="More info">${ic("info", 24)}</a></div>`;
-      if (f.playId) techChips(f.playId).then((c) => {
-        if ($("#fchips") && feats[cur2] === f) $("#fchips").innerHTML = c;
+        if (f.playId) techChips(f.playId).then((c) => {
+          if ($("#fchips") && feats[cur2] === f) $("#fchips").innerHTML = c;
+        });
+        $$("#feat .fdots button").forEach((d, n) => d.classList.toggle("on", n === cur2));
+      };
+      $$("#feat .fdots button").forEach((d) => d.onclick = () => {
+        show(+d.dataset.feat);
+        restart();
       });
-      $$("#feat .fdots button").forEach((d, n) => d.classList.toggle("on", n === cur2));
-    };
-    $$("#feat .fdots button").forEach((d) => d.onclick = () => {
-      show(+d.dataset.feat);
+      const restart = () => {
+        clearInterval(featTimer);
+        if (feats.length > 1) featTimer = setInterval(() => {
+          if (!document.hidden && !P.id && !$("#feat").contains(document.activeElement)) show(cur2 + 1);
+        }, 9e3);
+      };
+      show(0);
       restart();
-    });
-    const restart = () => {
-      clearInterval(featTimer);
-      if (feats.length > 1) featTimer = setInterval(() => {
-        if (!document.hidden && !P.id && !$("#feat").contains(document.activeElement)) show(cur2 + 1);
-      }, 9e3);
     };
-    show(0);
-    restart();
-  };
-  return out;
+    return out;
+  });
 }
-async function playShow(name) {
-  const eps = await api(`/media?show=${enc(name)}&sort=episode&limit=2000`);
-  if (eps.length) play((eps.find((e) => !e.watched) || eps[0]).id);
+function playShow(name) {
+  return __async(this, null, function* () {
+    const eps = yield api(`/media?show=${enc(name)}&sort=episode&limit=2000`);
+    if (eps.length) play((eps.find((e) => !e.watched) || eps[0]).id);
+  });
 }
-async function pageMyList() {
-  document.title = "My List · Aurora";
-  afterRender = () => {
-  };
-  await loadMyList();
-  const ids = [...myList].filter((k) => k.startsWith("media:")).map((k) => k.slice(6)), names = new Set([...myList].filter((k) => k.startsWith("show:")).map((k) => k.slice(5)));
-  const [items, shows] = await Promise.all([ids.length ? api("/media?ids=" + ids.join(",") + "&limit=500") : [], names.size ? api("/shows") : []]);
-  const mine = shows.filter((s) => names.has(s.name));
-  if (!items.length && !mine.length) return `<div class="toolbar"><h1>My List</h1></div>` + empty("bookmark", "Your list is empty.", `<p class="mut">Use the ${ic("plus", 16)} button on any movie or show to save it here.</p>`);
-  return `<div class="toolbar"><h1>My List</h1><span class="mut">${items.length + mine.length} saved</span></div>
+function pageMyList() {
+  return __async(this, null, function* () {
+    document.title = "My List · Aurora";
+    afterRender = () => {
+    };
+    yield loadMyList();
+    const ids = [...myList].filter((k) => k.startsWith("media:")).map((k) => k.slice(6)), names = new Set([...myList].filter((k) => k.startsWith("show:")).map((k) => k.slice(5)));
+    const [items, shows] = yield Promise.all([ids.length ? api("/media?ids=" + ids.join(",") + "&limit=500") : [], names.size ? api("/shows") : []]);
+    const mine = shows.filter((s) => names.has(s.name));
+    if (!items.length && !mine.length) return `<div class="toolbar"><h1>My List</h1></div>` + empty("bookmark", "Your list is empty.", `<p class="mut">Use the ${ic("plus", 16)} button on any movie or show to save it here.</p>`);
+    return `<div class="toolbar"><h1>My List</h1><span class="mut">${items.length + mine.length} saved</span></div>
     <div class="grid w" id="grid">${mine.map((s) => cardShow(s, true)).join("")}${items.map((m) => cardItem(m, { ratio: "w" })).join("")}</div>`;
+  });
 }
-async function pageForYou() {
-  document.title = "For You · Aurora";
-  afterRender = () => {
-  };
-  const { rows } = await api("/foryou");
-  if (!rows.length) return `<div class="toolbar"><h1>For You</h1></div>` + empty("spark", "Nothing to suggest yet.", `<p class="mut">When your libraries have movies or shows you have not watched, picks for you show up here.</p>`);
-  const card = (it) => it.show ? cardShow(it.show) : cardItem(it.media, { ratio: "p" });
-  const top = rows[0].items[0], m = top.media, sh = top.show;
-  const f = m ? { key: "media:" + m.id, title: m.title, art: m.backdrop || thumbOf(m), real: !!m.backdrop, overview: m.overview, href: "#/item/" + m.id, rating: m.rating, tags: [m.year, m.genres, dur(m.duration)] } : { key: "show:" + sh.name, title: sh.name, art: showArt(sh), real: !!sh.backdrop, overview: sh.overview, href: "#/show/" + enc(sh.name), rating: sh.rating, tags: [sh.year, sh.genres, showSub(sh).split(" · ").pop()] };
-  afterRender = () => {
-    if (m) techChips(m.id).then((c) => {
-      if ($("#fchips")) $("#fchips").innerHTML = c;
-    });
-  };
-  return `<div class="hero big spot"><div class="bd ${f.real ? "clear" : ""}" style="background-image:url('${esc(f.art)}')"></div><div class="in"><div class="info">
+function pageForYou() {
+  return __async(this, null, function* () {
+    document.title = "For You · Aurora";
+    afterRender = () => {
+    };
+    const { rows } = yield api("/foryou");
+    if (!rows.length) return `<div class="toolbar"><h1>For You</h1></div>` + empty("spark", "Nothing to suggest yet.", `<p class="mut">When your libraries have movies or shows you have not watched, picks for you show up here.</p>`);
+    const card = (it) => it.show ? cardShow(it.show) : cardItem(it.media, { ratio: "p" });
+    const top = rows[0].items[0], m = top.media, sh = top.show;
+    const f = m ? { key: "media:" + m.id, title: m.title, art: m.backdrop || thumbOf(m), real: !!m.backdrop, overview: m.overview, href: "#/item/" + m.id, rating: m.rating, tags: [m.year, m.genres, dur(m.duration)] } : { key: "show:" + sh.name, title: sh.name, art: showArt(sh), real: !!sh.backdrop, overview: sh.overview, href: "#/show/" + enc(sh.name), rating: sh.rating, tags: [sh.year, sh.genres, showSub(sh).split(" · ").pop()] };
+    afterRender = () => {
+      if (m) techChips(m.id).then((c) => {
+        if ($("#fchips")) $("#fchips").innerHTML = c;
+      });
+    };
+    return `<div class="hero big spot"><div class="bd ${f.real ? "clear" : ""}" style="background-image:url('${esc(f.art)}')"></div><div class="in"><div class="info">
     <div class="ftag"><i></i>${rows[0].title === "Picked for you" ? "Top pick for you" : "A good place to start"}</div><h1>${esc(f.title)}</h1>
     <div class="fmeta">${metaLine(f.tags.filter(Boolean), f.rating)}</div><div class="fchips" id="fchips"></div>
     ${f.overview ? `<p class="overview">${esc(f.overview)}</p>` : ""}
     <div class="actions"><button id="a-play" class="big" ${m ? `data-play="${m.id}"` : `data-playshow="${esc(sh.name)}"`}>${ic("play", 22)}&nbsp;Play</button>${listBtn(f.key, "ghost big glass")}<a class="round" href="${f.href}" aria-label="More about ${esc(f.title)}" data-tip="More info">${ic("info", 24)}</a></div></div></div></div>` + rows.map((r, i) => i ? r : __spreadProps(__spreadValues({}, r), { items: r.items.slice(1) })).filter((r) => r.items.length).map((r) => row(r.title, r.items.map(card).join(""))).join("");
+  });
 }
 const dayKey = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 const keyDay = (k) => {
@@ -588,119 +630,123 @@ function calDay(k) {
   const long = keyDay(k).toLocaleDateString(void 0, { weekday: "long", day: "numeric", month: "long" });
   return diff === 0 ? ["Today", long] : diff === 1 ? ["Tomorrow", long] : diff === -1 ? ["Yesterday", long] : [long, ""];
 }
-async function pageCalendar() {
-  document.title = "Calendar · Aurora";
-  afterRender = () => {
-  };
-  const c = await api("/calendar"), today = dayKey(/* @__PURE__ */ new Date()), days = /* @__PURE__ */ new Map();
-  const put = (k, html) => {
-    if (!days.has(k)) days.set(k, []);
-    days.get(k).push(html);
-  }, more = /* @__PURE__ */ new Map();
-  const hhmm2 = (t) => new Date(t * 1e3).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
-  for (const e of c.episodes) {
-    if (e.date < today && !e.have && e.date < dayKey(new Date(Date.now() - 7 * 864e5))) continue;
-    const art = e.still || e.backdrop || (e.thumbId ? `/api/media/${e.thumbId}/thumb` : "") || e.poster;
-    const note2 = e.date >= today && !e.have ? "New episode" : e.have ? e.watched ? "✓ Watched" : "In your library" : "Not in your library yet";
-    put(e.date, `<a class="card w cal ${e.date >= today && !e.have ? "soon" : ""}" href="${e.have ? "#/item/" + e.have : "#/show/" + enc(e.show)}" title="${esc(e.show)}">
+function pageCalendar() {
+  return __async(this, null, function* () {
+    document.title = "Calendar · Aurora";
+    afterRender = () => {
+    };
+    const c = yield api("/calendar"), today = dayKey(/* @__PURE__ */ new Date()), days = /* @__PURE__ */ new Map();
+    const put = (k, html) => {
+      if (!days.has(k)) days.set(k, []);
+      days.get(k).push(html);
+    }, more = /* @__PURE__ */ new Map();
+    const hhmm2 = (t) => new Date(t * 1e3).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+    for (const e of c.episodes) {
+      if (e.date < today && !e.have && e.date < dayKey(new Date(Date.now() - 7 * 864e5))) continue;
+      const art = e.still || e.backdrop || (e.thumbId ? `/api/media/${e.thumbId}/thumb` : "") || e.poster;
+      const note2 = e.date >= today && !e.have ? "New episode" : e.have ? e.watched ? "✓ Watched" : "In your library" : "Not in your library yet";
+      put(e.date, `<a class="card w cal ${e.date >= today && !e.have ? "soon" : ""}" href="${e.have ? "#/item/" + e.have : "#/show/" + enc(e.show)}" title="${esc(e.show)}">
       <div class="thumb">${phArt(e.show)}${imgTag(art)}<span class="epb">S${e.season} E${e.episode}</span></div>
       <div class="t">${esc(e.show)}</div><div class="s">${[esc(e.name || "Episode " + e.episode), note2].join(" · ")}</div></a>`);
-  }
-  for (const x of c.recordings) {
-    const k = dayKey(new Date(x.start * 1e3));
-    put(k, `<a class="card w cal rec" href="#/live/recordings" title="${esc(x.title)}"><div class="thumb">${phArt(x.title)}<span class="epb">${x.status === "recording" ? "● Recording now" : hhmm2(x.start)}</span></div>
+    }
+    for (const x of c.recordings) {
+      const k = dayKey(new Date(x.start * 1e3));
+      put(k, `<a class="card w cal rec" href="#/live/recordings" title="${esc(x.title)}"><div class="thumb">${phArt(x.title)}<span class="epb">${x.status === "recording" ? "● Recording now" : hhmm2(x.start)}</span></div>
       <div class="t">${esc(x.title)}</div><div class="s">Recording · ${esc(x.channel)}</div></a>`);
-  }
-  const added = /* @__PURE__ */ new Map();
-  for (const a of c.added) {
-    const k = dayKey(new Date(a.addedAt * 1e3)), g = k + "|" + (a.kind === "show" ? "show:" + a.show : "media:" + a.id);
-    if (!added.has(g)) added.set(g, { k, list: [] });
-    added.get(g).list.push(a);
-  }
-  for (const { k, list } of added.values()) {
-    const a = list[0], shown = (days.get(k) || []).filter((h) => h.includes("cal add")).length;
-    if (shown >= 12) {
-      more.set(k, (more.get(k) || 0) + list.length);
-      continue;
     }
-    if (list.length === 1) {
-      put(k, cardItem(a, { ratio: "w" }).replace('class="card w"', 'class="card w cal add"'));
-      continue;
+    const added = /* @__PURE__ */ new Map();
+    for (const a of c.added) {
+      const k = dayKey(new Date(a.addedAt * 1e3)), g = k + "|" + (a.kind === "show" ? "show:" + a.show : "media:" + a.id);
+      if (!added.has(g)) added.set(g, { k, list: [] });
+      added.get(g).list.push(a);
     }
-    put(k, `<a class="card w cal add" href="#/show/${enc(a.show)}" title="${esc(a.show)}"><div class="thumb">${phArt(a.show)}${imgTag(a.backdrop || thumbOf(a) || a.poster)}<span class="epb">${list.length} episodes</span></div>
+    for (const { k, list } of added.values()) {
+      const a = list[0], shown = (days.get(k) || []).filter((h) => h.includes("cal add")).length;
+      if (shown >= 12) {
+        more.set(k, (more.get(k) || 0) + list.length);
+        continue;
+      }
+      if (list.length === 1) {
+        put(k, cardItem(a, { ratio: "w" }).replace('class="card w"', 'class="card w cal add"'));
+        continue;
+      }
+      put(k, `<a class="card w cal add" href="#/show/${enc(a.show)}" title="${esc(a.show)}"><div class="thumb">${phArt(a.show)}${imgTag(a.backdrop || thumbOf(a) || a.poster)}<span class="epb">${list.length} episodes</span></div>
       <div class="t">${esc(a.show)}</div><div class="s">Added · ${list.length} new episodes</div></a>`);
-  }
-  const notes = [];
-  if (!c.tmdb && libs.some((l) => l.kind === "show")) notes.push(me.admin ? `To see when new episodes air, turn on posters and descriptions. <a href="#/admin/general">Open Settings</a>` : "New episode dates show here once the person who runs this server turns on posters and descriptions.");
-  if (c.partial) notes.push("Still looking up some shows. Open the calendar again in a minute to see them all.");
-  const note = notes.filter(Boolean).map((n) => `<p class="calnote">${ic("info", 18)}<span>${n}</span></p>`).join("");
-  const day = (k) => {
-    const [a, b] = calDay(k);
-    return `<section class="calday"><h2>${esc(a)}${b ? `<span>${esc(b)}</span>` : ""}</h2><div class="grid w">${days.get(k).join("")}</div>${more.get(k) ? `<p class="calmore">and ${more.get(k)} more added this day</p>` : ""}</section>`;
-  };
-  const keys = [...days.keys()], next = keys.filter((k) => k >= today).sort(), past = keys.filter((k) => k < today).sort().reverse();
-  const head = `<div class="toolbar"><h1>Calendar</h1><span class="mut">New episodes, recordings and what was added</span></div>${note}`;
-  if (!keys.length) return head + empty("calendar", "Nothing on the calendar this week.", `<p class="mut">New episodes of your shows, planned recordings and new additions show up here.</p>`);
-  return head + (next.length ? `<div class="calsec">Coming up</div>${next.map(day).join("")}` : `<div class="calsec">Coming up</div><p class="mut">No new episodes or recordings planned yet.</p>`) + (past.length ? `<div class="calsec">This past week</div>${past.map(day).join("")}` : "");
+    }
+    const notes = [];
+    if (!c.tmdb && libs.some((l) => l.kind === "show")) notes.push(me.admin ? `To see when new episodes air, turn on posters and descriptions. <a href="#/admin/general">Open Settings</a>` : "New episode dates show here once the person who runs this server turns on posters and descriptions.");
+    if (c.partial) notes.push("Still looking up some shows. Open the calendar again in a minute to see them all.");
+    const note = notes.filter(Boolean).map((n) => `<p class="calnote">${ic("info", 18)}<span>${n}</span></p>`).join("");
+    const day = (k) => {
+      const [a, b] = calDay(k);
+      return `<section class="calday"><h2>${esc(a)}${b ? `<span>${esc(b)}</span>` : ""}</h2><div class="grid w">${days.get(k).join("")}</div>${more.get(k) ? `<p class="calmore">and ${more.get(k)} more added this day</p>` : ""}</section>`;
+    };
+    const keys = [...days.keys()], next = keys.filter((k) => k >= today).sort(), past = keys.filter((k) => k < today).sort().reverse();
+    const head = `<div class="toolbar"><h1>Calendar</h1><span class="mut">New episodes, recordings and what was added</span></div>${note}`;
+    if (!keys.length) return head + empty("calendar", "Nothing on the calendar this week.", `<p class="mut">New episodes of your shows, planned recordings and new additions show up here.</p>`);
+    return head + (next.length ? `<div class="calsec">Coming up</div>${next.map(day).join("")}` : `<div class="calsec">Coming up</div><p class="mut">No new episodes or recordings planned yet.</p>`) + (past.length ? `<div class="calsec">This past week</div>${past.map(day).join("")}` : "");
+  });
 }
-async function pageLib(lid, nid) {
-  const lib = libs.find((l) => l.id === lid);
-  if (!lib) {
-    location.hash = "/";
-    return null;
-  }
-  document.title = lib.name + " · Aurora";
-  const st = store.get("lib" + lid, { sort: lib.kind === "show" ? "title" : "title", unwatched: false });
-  if (lib.kind === "music") {
-    const tracks = await api(`/media?library=${lid}&kind=music&sort=track&limit=2000`);
-    const albums = groupAlbums(tracks);
+function pageLib(lid, nid) {
+  return __async(this, null, function* () {
+    const lib = libs.find((l) => l.id === lid);
+    if (!lib) {
+      location.hash = "/";
+      return null;
+    }
+    document.title = lib.name + " · Aurora";
+    const st = store.get("lib" + lid, { sort: lib.kind === "show" ? "title" : "title", unwatched: false });
+    if (lib.kind === "music") {
+      const tracks = yield api(`/media?library=${lid}&kind=music&sort=track&limit=2000`);
+      const albums = groupAlbums(tracks);
+      afterRender = () => {
+        wireFilter();
+        $("#shuf").onclick = () => playQueue(shuffle([...tracks]), 0);
+      };
+      return `<div class="toolbar"><h1>${esc(lib.name)}</h1><span class="mut">${albums.length} albums · ${tracks.length} tracks</span><span class="sp"></span><input id="flt" type="search" placeholder="Filter…"><button id="shuf">${ic("shuffle", 18)}&nbsp;Shuffle all</button></div>
+      ${albums.length ? `<div class="grid p" id="grid">${albums.map(cardAlbum).join("")}</div>` : empty("music", "No music found in this library yet.", `<p class="mut">${esc(lib.path)}</p>`)}`;
+    }
+    const isShow = lib.kind === "show";
+    const data = isShow ? yield api("/shows") : yield api(`/media?library=${lid}&kind=movie&sort=${st.sort}&limit=2000${st.unwatched ? "&unwatched=1" : ""}`);
+    const byTitle = isShow || st.sort === "title";
     afterRender = () => {
       wireFilter();
-      $("#shuf").onclick = () => playQueue(shuffle([...tracks]), 0);
-    };
-    return `<div class="toolbar"><h1>${esc(lib.name)}</h1><span class="mut">${albums.length} albums · ${tracks.length} tracks</span><span class="sp"></span><input id="flt" type="search" placeholder="Filter…"><button id="shuf">${ic("shuffle", 18)}&nbsp;Shuffle all</button></div>
-      ${albums.length ? `<div class="grid p" id="grid">${albums.map(cardAlbum).join("")}</div>` : empty("music", "No music found in this library yet.", `<p class="mut">${esc(lib.path)}</p>`)}`;
-  }
-  const isShow = lib.kind === "show";
-  const data = isShow ? await api("/shows") : await api(`/media?library=${lid}&kind=movie&sort=${st.sort}&limit=2000${st.unwatched ? "&unwatched=1" : ""}`);
-  const byTitle = isShow || st.sort === "title";
-  afterRender = () => {
-    wireFilter();
-    if (!isShow) {
-      $("#srt").onchange = (e) => {
-        store.set("lib" + lid, __spreadProps(__spreadValues({}, st), { sort: e.target.value }));
-        route();
-      };
-      $("#unw").onchange = (e) => {
-        store.set("lib" + lid, __spreadProps(__spreadValues({}, st), { unwatched: e.target.checked }));
-        route();
-      };
-    }
-    if ($("#libshuf")) $("#libshuf").onclick = () => {
-      const pick = data[Math.floor(Math.random() * data.length)];
-      if (!pick) return;
-      isShow ? playShow(pick.name) : play(pick.id);
-    };
-    $$(".az [data-az]").forEach((b) => b.onclick = () => {
-      const card = $$("#grid .card").find((c) => {
-        var _a2;
-        return !c.hidden && azKey((_a2 = c.querySelector(".t")) == null ? void 0 : _a2.textContent) >= b.dataset.az;
-      });
-      if (card) {
-        card.scrollIntoView({ block: "center" });
-        dpad ? dpadFocus(card) : card.focus({ preventScroll: true });
+      if (!isShow) {
+        $("#srt").onchange = (e) => {
+          store.set("lib" + lid, __spreadProps(__spreadValues({}, st), { sort: e.target.value }));
+          route();
+        };
+        $("#unw").onchange = (e) => {
+          store.set("lib" + lid, __spreadProps(__spreadValues({}, st), { unwatched: e.target.checked }));
+          route();
+        };
       }
-    });
-  };
-  const cards = isShow ? data.map((s) => cardShow(s, !data.some((x) => x.poster))).join("") : data.map((m) => cardItem(m, { ratio: ratioOf(data) })).join("");
-  const letters = new Set(data.map((x) => azKey(isShow ? x.name : x.title)[0]));
-  const az = byTitle && data.length > 24 ? `<nav class="az" aria-label="Jump to a letter">${"#ABCDEFGHIJKLMNOPQRSTUVWXYZ".split("").map((c) => letters.has(c) ? `<button data-az="${c}" aria-label="Jump to ${c}">${c}</button>` : `<span>${c}</span>`).join("")}</nav>` : "";
-  return `<div class="toolbar libbar"><h1>${esc(lib.name)}</h1><span class="n">${data.length} ${isShow ? data.length === 1 ? "show" : "shows" : data.length === 1 ? "film" : "films"}</span><span class="sp"></span>
+      if ($("#libshuf")) $("#libshuf").onclick = () => {
+        const pick = data[Math.floor(Math.random() * data.length)];
+        if (!pick) return;
+        isShow ? playShow(pick.name) : play(pick.id);
+      };
+      $$(".az [data-az]").forEach((b) => b.onclick = () => {
+        const card = $$("#grid .card").find((c) => {
+          var _a2;
+          return !c.hidden && azKey((_a2 = c.querySelector(".t")) == null ? void 0 : _a2.textContent) >= b.dataset.az;
+        });
+        if (card) {
+          card.scrollIntoView({ block: "center" });
+          dpad ? dpadFocus(card) : card.focus({ preventScroll: true });
+        }
+      });
+    };
+    const cards = isShow ? data.map((s) => cardShow(s, !data.some((x) => x.poster))).join("") : data.map((m) => cardItem(m, { ratio: ratioOf(data) })).join("");
+    const letters = new Set(data.map((x) => azKey(isShow ? x.name : x.title)[0]));
+    const az = byTitle && data.length > 24 ? `<nav class="az" aria-label="Jump to a letter">${"#ABCDEFGHIJKLMNOPQRSTUVWXYZ".split("").map((c) => letters.has(c) ? `<button data-az="${c}" aria-label="Jump to ${c}">${c}</button>` : `<span>${c}</span>`).join("")}</nav>` : "";
+    return `<div class="toolbar libbar"><h1>${esc(lib.name)}</h1><span class="n">${data.length} ${isShow ? data.length === 1 ? "show" : "shows" : data.length === 1 ? "film" : "films"}</span><span class="sp"></span>
     <label class="lpill find">${ic("search", 18)}<input id="flt" type="search" placeholder="Filter" aria-label="Filter"></label>
     ${isShow ? "" : `<label class="lpill">${ic("sort", 18)}<select id="srt" aria-label="Order"><option value="title" ${st.sort === "title" ? "selected" : ""}>A–Z</option><option value="recent" ${st.sort === "recent" ? "selected" : ""}>Recently added</option><option value="year" ${st.sort === "year" ? "selected" : ""}>Year</option></select></label>
     <label class="lpill"><input type="checkbox" id="unw" ${st.unwatched ? "checked" : ""}> Unwatched</label>`}
     ${data.length ? `<button class="lpill" id="libshuf">${ic("shuffle", 18)}&nbsp;Shuffle</button>` : ""}</div>
     ${data.length ? `<div class="grid ${isShow ? data.some((x) => x.poster) ? "p" : "w" : ratioOf(data)}" id="grid">${cards}</div>${az}` : empty("film", lib.scanning ? "Scanning your library…" : "Nothing found.", `<p class="mut">${esc(lib.path)}</p>${me.admin ? '<p><a href="#/admin"><button class="ghost">Manage libraries</button></a></p>' : ""}`)}`;
+  });
 }
 const azKey = (t) => {
   const k = (t || "").trim().toUpperCase().replace(/^(THE|A|AN) /, "");
@@ -730,33 +776,34 @@ const shuffle = (a) => {
   }
   return a;
 };
-async function pageItem(id) {
-  const m = await api("/media/" + id);
-  if (m.kind === "music") {
-    playQueue([m], 0);
-    history.back();
-    return null;
-  }
-  const title = m.kind === "show" ? m.show : m.title, src = thumbOf(m);
-  document.title = title + " · Aurora";
-  const resumable = m.position > 10 && !m.watched;
-  afterRender = () => {
-    $("#a-play").onclick = () => play(id);
-    if ($("#a-start")) $("#a-start").onclick = () => play(id, { start: 0 });
-    $("#a-mark").onclick = async () => {
-      await api(`/media/${id}/progress`, "POST", { position: 0, watched: !m.watched });
-      route();
+function pageItem(id) {
+  return __async(this, null, function* () {
+    const m = yield api("/media/" + id);
+    if (m.kind === "music") {
+      playQueue([m], 0);
+      history.back();
+      return null;
+    }
+    const title = m.kind === "show" ? m.show : m.title, src = thumbOf(m);
+    document.title = title + " · Aurora";
+    const resumable = m.position > 10 && !m.watched;
+    afterRender = () => {
+      $("#a-play").onclick = () => play(id);
+      if ($("#a-start")) $("#a-start").onclick = () => play(id, { start: 0 });
+      $("#a-mark").onclick = () => __async(this, null, function* () {
+        yield api(`/media/${id}/progress`, "POST", { position: 0, watched: !m.watched });
+        route();
+      });
+      if ($("#a-fix")) $("#a-fix").onclick = () => fixMatch(id, "movie", m.title);
+      techLine(id);
+      techChips(id).then((c) => {
+        if ($("#tchips") && location.hash === "#/item/" + id) $("#tchips").innerHTML = c;
+      });
     };
-    if ($("#a-fix")) $("#a-fix").onclick = () => fixMatch(id, "movie", m.title);
-    techLine(id);
-    techChips(id).then((c) => {
-      if ($("#tchips") && location.hash === "#/item/" + id) $("#tchips").innerHTML = c;
-    });
-  };
-  const ep = m.kind === "show" ? `<p class="epline">Season ${m.season} · Episode ${m.episode}${m.title && m.title !== m.show ? " — " + esc(m.title) : ""}</p>` : "";
-  const tags = [m.year, m.genres, m.duration ? dur(m.duration) : ""].filter(Boolean);
-  const round = (id2, icon, tip, extra = "") => `<button class="round" ${id2 ? `id="${id2}"` : ""} aria-label="${tip}" data-tip="${tip}" ${extra}>${ic(icon, 24)}</button>`;
-  return `<div class="hero big"><div class="bd ${m.backdrop ? "clear" : ""}" style="background-image:url('${esc(m.backdrop || src)}')"></div><div class="in">
+    const ep = m.kind === "show" ? `<p class="epline">Season ${m.season} · Episode ${m.episode}${m.title && m.title !== m.show ? " — " + esc(m.title) : ""}</p>` : "";
+    const tags = [m.year, m.genres, m.duration ? dur(m.duration) : ""].filter(Boolean);
+    const round = (id2, icon, tip, extra = "") => `<button class="round" ${id2 ? `id="${id2}"` : ""} aria-label="${tip}" data-tip="${tip}" ${extra}>${ic(icon, 24)}</button>`;
+    return `<div class="hero big"><div class="bd ${m.backdrop ? "clear" : ""}" style="background-image:url('${esc(m.backdrop || src)}')"></div><div class="in">
     <div class="pic ${m.poster ? "" : "w"}">${phArt(title, !!m.poster)}${imgTag(m.poster || m.backdrop || src)}</div>
     <div class="info"><h1>${esc(title)}</h1>${ep}
     <div class="fmeta">${metaLine(tags, m.rating)}${m.watched ? '<i class="dot"></i><span>✓ Watched</span>' : ""}</div><div class="fchips" id="tchips"></div>
@@ -765,69 +812,78 @@ async function pageItem(id) {
     ${resumable ? round("a-start", "replay", "Start over") : ""}${round("a-mark", "check", m.watched ? "Mark unwatched" : "Mark watched")}${m.kind === "movie" ? listBtn("media:" + m.id, "round") : ""}
     ${me.admin && m.kind === "movie" ? round("a-fix", "edit", "Fix match") : ""}${can(PM.issues) ? round("", "flag", "Report a problem", `data-report="${m.id}"`) : ""}
     ${m.kind === "show" ? `<a class="round" href="#/show/${enc(m.show)}" aria-label="All episodes" data-tip="All episodes">${ic("list", 24)}</a>` : ""}</div></div></div></div>`;
+  });
 }
-async function techLine(id) {
-  const st = await techInfo(id), box = $("#tech");
-  if (!box || !st || !st.video) return;
-  const v = st.video, h = v.height, w = v.width, res = w >= 3800 || h >= 2e3 ? "4K" : w >= 1900 || h >= 1e3 ? "1080p" : w >= 1260 || h >= 700 ? "720p" : h ? h + "p" : "";
-  const a = (st.audio || []).find((x) => x.default) || (st.audio || [])[0], ch = a && { 1: "Mono", 2: "Stereo", 6: "5.1", 8: "7.1" }[a.channels];
-  const sub = (st.subs || []).find((x) => x.default) || (st.subs || [])[0];
-  const part = (label, value) => value ? `<div><small>${label}</small>${esc(value)}</div>` : "";
-  box.innerHTML = part("Version", [res, v.hdr, codecName(v.codec)].filter(Boolean).join(" · ")) + part("Audio", a ? [a.label && !/^(Audio|Track)\b/i.test(a.label) && a.label.split(" · ")[0], codecName(a.codec) + (ch ? " " + ch : ""), v.atmos ? "Dolby Atmos" : ""].filter(Boolean).join(" · ") : "") + part("Subtitles", sub ? (sub.label || "").replace(/ \(file\)$/, "") + ((st.subs || []).length > 1 ? ` +${st.subs.length - 1} more` : "") : "None");
+function techLine(id) {
+  return __async(this, null, function* () {
+    const st = yield techInfo(id), box = $("#tech");
+    if (!box || !st || !st.video) return;
+    const v = st.video, h = v.height, w = v.width, res = w >= 3800 || h >= 2e3 ? "4K" : w >= 1900 || h >= 1e3 ? "1080p" : w >= 1260 || h >= 700 ? "720p" : h ? h + "p" : "";
+    const a = (st.audio || []).find((x) => x.default) || (st.audio || [])[0], ch = a && { 1: "Mono", 2: "Stereo", 6: "5.1", 8: "7.1" }[a.channels];
+    const sub = (st.subs || []).find((x) => x.default) || (st.subs || [])[0];
+    const part = (label, value) => value ? `<div><small>${label}</small>${esc(value)}</div>` : "";
+    box.innerHTML = part("Version", [res, v.hdr, codecName(v.codec)].filter(Boolean).join(" · ")) + part("Audio", a ? [a.label && !/^(Audio|Track)\b/i.test(a.label) && a.label.split(" · ")[0], codecName(a.codec) + (ch ? " " + ch : ""), v.atmos ? "Dolby Atmos" : ""].filter(Boolean).join(" · ") : "") + part("Subtitles", sub ? (sub.label || "").replace(/ \(file\)$/, "") + ((st.subs || []).length > 1 ? ` +${st.subs.length - 1} more` : "") : "None");
+  });
 }
-async function pageShow(name) {
-  const eps = await api(`/media?show=${enc(name)}&sort=episode&limit=2000`);
-  if (!eps.length) return empty("tv", "No episodes found.");
-  document.title = name + " · Aurora";
-  const seasons = [...new Set(eps.map((e) => e.season))].sort((a, b) => a - b);
-  const next = eps.find((e) => !e.watched) || eps[0], first = eps[0];
-  const left = eps.filter((e) => !e.watched).length;
-  let sel = store.get("season:" + name, null);
-  if (!seasons.includes(sel)) sel = next.season;
-  const rows = (s) => eps.filter((e) => e.season === s).map((e) => {
-    const pct = e.duration && e.position ? Math.min(100, e.position / e.duration * 100) : 0;
-    return `<div data-play="${e.id}"><div class="et">${phArt(name)}${imgTag(thumbOf(e))}${pct ? `<div class="bar"><i style="width:${pct}%"></i></div>` : ""}${e.watched ? `<span class="badge">${ic("check", 14)}</span>` : ""}</div><span class="en">${e.episode}</span>
+function pageShow(name) {
+  return __async(this, null, function* () {
+    const eps = yield api(`/media?show=${enc(name)}&sort=episode&limit=2000`);
+    if (!eps.length) return empty("tv", "No episodes found.");
+    document.title = name + " · Aurora";
+    const seasons = [...new Set(eps.map((e) => e.season))].sort((a, b) => a - b);
+    const next = eps.find((e) => !e.watched) || eps[0], first = eps[0];
+    const left = eps.filter((e) => !e.watched).length;
+    let sel = store.get("season:" + name, null);
+    if (!seasons.includes(sel)) sel = next.season;
+    const rows = (s) => eps.filter((e) => e.season === s).map((e) => {
+      const pct = e.duration && e.position ? Math.min(100, e.position / e.duration * 100) : 0;
+      return `<div data-play="${e.id}"><div class="et">${phArt(name)}${imgTag(thumbOf(e))}${pct ? `<div class="bar"><i style="width:${pct}%"></i></div>` : ""}${e.watched ? `<span class="badge">${ic("check", 14)}</span>` : ""}</div><span class="en">${e.episode}</span>
     <div class="g"><b>${esc(e.title)}</b><span class="mut">${dur(e.duration)}${e.watched ? " · Watched" : pct ? " · " + minsLeft(e) : ""}</span></div>
     <button class="ghost sm" data-watch="${e.id}" data-w="${e.watched ? 1 : 0}" title="Toggle watched">${e.watched ? "Unwatch" : "Mark watched"}</button></div>`;
-  }).join("");
-  afterRender = () => {
-    $("#a-play").onclick = () => play(next.id);
-    if ($("#a-fix")) $("#a-fix").onclick = () => fixMatch(first.id, "show", name);
-    if ($("#a-report")) $("#a-report").onclick = () => openReport({ show: name, eps });
-    $$(".chips.tabs .chip").forEach((c) => c.onclick = () => {
-      store.set("season:" + name, +c.dataset.s);
-      $$(".chips.tabs .chip").forEach((x) => x.classList.toggle("sel", x === c));
-      $("#eps").innerHTML = rows(+c.dataset.s);
-    });
-  };
-  const years = eps.map((e) => e.year).filter(Boolean), y0 = years.length ? Math.min(...years) : 0;
-  const tags = [y0, first.genres, `${seasons.filter((x) => x > 0).length || seasons.length} Season${seasons.length > 1 ? "s" : ""}`, left === 0 ? "✓ All watched" : `${left} unwatched`];
-  return `<div class="hero big"><div class="bd ${first.backdrop ? "clear" : ""}" style="background-image:url('${esc(first.backdrop || first.poster || thumbOf(first))}')"></div><div class="in"><div class="pic">${phArt(name, true)}${imgTag(first.poster || thumbOf(first))}</div>
+    }).join("");
+    afterRender = () => {
+      $("#a-play").onclick = () => play(next.id);
+      if ($("#a-fix")) $("#a-fix").onclick = () => fixMatch(first.id, "show", name);
+      if ($("#a-report")) $("#a-report").onclick = () => openReport({ show: name, eps });
+      $$(".chips.tabs .chip").forEach((c) => c.onclick = () => {
+        store.set("season:" + name, +c.dataset.s);
+        $$(".chips.tabs .chip").forEach((x) => x.classList.toggle("sel", x === c));
+        $("#eps").innerHTML = rows(+c.dataset.s);
+      });
+    };
+    const years = eps.map((e) => e.year).filter(Boolean), y0 = years.length ? Math.min(...years) : 0;
+    const tags = [y0, first.genres, `${seasons.filter((x) => x > 0).length || seasons.length} Season${seasons.length > 1 ? "s" : ""}`, left === 0 ? "✓ All watched" : `${left} unwatched`];
+    return `<div class="hero big"><div class="bd ${first.backdrop ? "clear" : ""}" style="background-image:url('${esc(first.backdrop || first.poster || thumbOf(first))}')"></div><div class="in"><div class="pic">${phArt(name, true)}${imgTag(first.poster || thumbOf(first))}</div>
     <div class="info"><h1>${esc(name)}</h1><div class="fmeta">${metaLine(tags, first.rating)}</div>
     <p class="overview">${esc(first.overview || "")}</p>
     <div class="actions"><button id="a-play" class="big">${ic("play", 22)}&nbsp;${next.position > 10 ? "Resume" : left === eps.length ? "Play" : "Play next"} S${next.season} · E${next.episode}</button>${listBtn("show:" + name, "round")}${me.admin ? `<button class="round" id="a-fix" aria-label="Fix match" data-tip="Fix match">${ic("edit", 24)}</button>` : ""}${can(PM.issues) ? `<button class="round" id="a-report" aria-label="Report a problem" data-tip="Report a problem">${ic("flag", 24)}</button>` : ""}</div></div></div></div>
     <div class="chips tabs" style="margin-top:20px">${seasons.map((s) => `<span class="chip ${s === sel ? "sel" : ""}" data-s="${s}">${s === 0 ? "Specials" : "Season " + s}</span>`).join("")}</div><div class="eplist" id="eps">${rows(sel)}</div>`;
+  });
 }
-async function pageAlbum(artist, album) {
-  const all = await api(`/media?kind=music&q=${enc(album || artist)}&sort=track&limit=500`);
-  const tracks = all.filter((t) => t.album === album && t.artist === artist);
-  document.title = album + " · Aurora";
-  afterRender = () => {
-    $("#a-all").onclick = () => playQueue(tracks, 0);
-    $("#a-shuf").onclick = () => playQueue(shuffle([...tracks]), 0);
-    $$(".tracks [data-i]").forEach((r) => r.onclick = () => playQueue(tracks, +r.dataset.i));
-  };
-  return `<div class="hero"><div class="bd" style="background:${gradient(album + artist)}"></div><div class="in"><div class="pic" style="background:${gradient(album + artist)};aspect-ratio:1;display:flex;align-items:center;justify-content:center;font-size:72px;font-weight:800">${esc((album || "?")[0])}</div>
+function pageAlbum(artist, album) {
+  return __async(this, null, function* () {
+    const all = yield api(`/media?kind=music&q=${enc(album || artist)}&sort=track&limit=500`);
+    const tracks = all.filter((t) => t.album === album && t.artist === artist);
+    document.title = album + " · Aurora";
+    afterRender = () => {
+      $("#a-all").onclick = () => playQueue(tracks, 0);
+      $("#a-shuf").onclick = () => playQueue(shuffle([...tracks]), 0);
+      $$(".tracks [data-i]").forEach((r) => r.onclick = () => playQueue(tracks, +r.dataset.i));
+    };
+    return `<div class="hero"><div class="bd" style="background:${gradient(album + artist)}"></div><div class="in"><div class="pic" style="background:${gradient(album + artist)};aspect-ratio:1;display:flex;align-items:center;justify-content:center;font-size:72px;font-weight:800">${esc((album || "?")[0])}</div>
     <div class="info"><h1>${esc(album || "Unknown album")}</h1><div class="chips"><span class="chip">${esc(artist || "Unknown artist")}</span><span class="chip">${tracks.length} tracks</span><span class="chip">${dur(tracks.reduce((a, t) => a + t.duration, 0))}</span></div>
     <div class="actions"><button id="a-all">${ic("play", 18)}&nbsp;Play</button><button id="a-shuf" class="ghost">${ic("shuffle", 18)}&nbsp;Shuffle</button></div></div></div></div>
     <div class="tracks">${tracks.map((t, i) => `<div data-i="${i}"><span class="n">${i + 1}</span><div class="g"><div>${esc(t.title)}</div></div><span class="mut">${clock(t.duration)}</span></div>`).join("")}</div>`;
+  });
 }
-async function pageSearch(q) {
-  document.title = q + " · Aurora";
-  const items = await api(`/media?q=${enc(q)}&limit=200`);
-  const vid = items.filter((i) => i.kind !== "music"), mus = items.filter((i) => i.kind === "music");
-  afterRender = () => $$(".tracks [data-i]").forEach((r) => r.onclick = () => playQueue(mus, +r.dataset.i));
-  return `<div class="toolbar"><h1>Results for “${esc(q)}”</h1><span class="mut">${items.length} found</span></div>` + (vid.length ? `<div class="grid w">${vid.map((m) => cardItem(m, { ratio: "w" })).join("")}</div>` : "") + (mus.length ? `<h2>Tracks</h2><div class="tracks">${mus.map((t, i) => `<div data-i="${i}"><span class="n">♪</span><div class="g"><div>${esc(t.title)}</div><span class="mut">${esc(t.artist)} · ${esc(t.album)}</span></div><span class="mut">${clock(t.duration)}</span></div>`).join("")}</div>` : "") + (items.length ? "" : reqOn() ? "" : empty("search", `Nothing matches “${esc(q)}”.`)) + (reqOn() ? rqSearchRow(q, items.length) : "");
+function pageSearch(q) {
+  return __async(this, null, function* () {
+    document.title = q + " · Aurora";
+    const items = yield api(`/media?q=${enc(q)}&limit=200`);
+    const vid = items.filter((i) => i.kind !== "music"), mus = items.filter((i) => i.kind === "music");
+    afterRender = () => $$(".tracks [data-i]").forEach((r) => r.onclick = () => playQueue(mus, +r.dataset.i));
+    return `<div class="toolbar"><h1>Results for “${esc(q)}”</h1><span class="mut">${items.length} found</span></div>` + (vid.length ? `<div class="grid w">${vid.map((m) => cardItem(m, { ratio: "w" })).join("")}</div>` : "") + (mus.length ? `<h2>Tracks</h2><div class="tracks">${mus.map((t, i) => `<div data-i="${i}"><span class="n">♪</span><div class="g"><div>${esc(t.title)}</div><span class="mut">${esc(t.artist)} · ${esc(t.album)}</span></div><span class="mut">${clock(t.duration)}</span></div>`).join("")}</div>` : "") + (items.length ? "" : reqOn() ? "" : empty("search", `Nothing matches “${esc(q)}”.`)) + (reqOn() ? rqSearchRow(q, items.length) : "");
+  });
 }
 document.addEventListener("click", (e) => {
   const sc = e.target.closest("[data-scroll]");
@@ -862,9 +918,11 @@ document.addEventListener("click", (e) => {
   }
   if (!e.target.closest(".searchbox")) $("#sres").hidden = true;
 });
-async function playById(id) {
-  const m = await api("/media/" + id);
-  m.kind === "music" ? playQueue([m], 0) : play(id);
+function playById(id) {
+  return __async(this, null, function* () {
+    const m = yield api("/media/" + id);
+    m.kind === "music" ? playQueue([m], 0) : play(id);
+  });
 }
 (_a = $("#logout")) == null ? void 0 : _a.addEventListener("click", () => {
 });
@@ -873,12 +931,12 @@ $("#search").addEventListener("input", (e) => {
   clearTimeout(sTimer);
   const q = e.target.value.trim(), box = $("#sres");
   if (q.length < 2) return box.hidden = true;
-  sTimer = setTimeout(async () => {
-    const seq = ++sSeq, items = await api(`/media?q=${enc(q)}&limit=8`).catch(() => []);
+  sTimer = setTimeout(() => __async(this, null, function* () {
+    const seq = ++sSeq, items = yield api(`/media?q=${enc(q)}&limit=8`).catch(() => []);
     if (seq !== sSeq) return;
     box.hidden = false;
     box.innerHTML = items.map((m) => `<a data-sid="${m.id}" href="${m.kind === "music" ? "#" : "#/item/" + m.id}"><img src="${thumbOf(m)}" alt="" onerror="this.style.visibility='hidden'"><div class="x"><div><b>${esc(m.kind === "show" ? m.show : m.title)}</b></div><div class="mut" style="font-size:13px">${m.kind === "show" ? `S${m.season}E${m.episode}` : m.kind === "music" ? esc(m.artist) : m.year || "Movie"}</div></div></a>`).join("") + `<div class="more" data-all="${esc(q)}">${items.length ? "See all results" : "No matches"} for “${esc(q)}”</div>`;
-  }, 180);
+  }), 180);
 });
 $("#sres").addEventListener("click", (e) => {
   const a = e.target.closest("[data-sid]"), all = e.target.closest("[data-all]");
@@ -950,53 +1008,55 @@ const castDevice = () => {
   var _a2;
   return ((_a2 = castSession()) == null ? void 0 : _a2.getCastDevice().friendlyName) || "Chromecast";
 };
-async function castLoad(id, start) {
-  var _a2, _b;
-  const info = await api(`/media/${id}/cast${P.qs ? "?" + P.qs : ""}`);
-  if (!info.lan) toast("This " + PC + " has no LAN address; the TV may not reach the server.", { type: "error", ms: 8e3 });
-  const sess = castSession();
-  if (!sess) throw new Error("No cast session");
-  const mi = new chrome.cast.media.MediaInfo(info.url, info.contentType);
-  mi.metadata = new chrome.cast.media.GenericMediaMetadata();
-  mi.metadata.title = info.title;
-  if (info.image) mi.metadata.images = [new chrome.cast.Image(info.image)];
-  if ((_a2 = P.m) == null ? void 0 : _a2.duration) mi.duration = P.m.duration;
-  mi.streamType = chrome.cast.media.StreamType.BUFFERED;
-  if (!info.direct && chrome.cast.media.HlsSegmentFormat) {
-    mi.hlsSegmentFormat = chrome.cast.media.HlsSegmentFormat.TS;
-    mi.hlsVideoSegmentFormat = (_b = chrome.cast.media.HlsVideoSegmentFormat) == null ? void 0 : _b.MPEG2_TS;
-  }
-  mi.tracks = info.subtitles.map((s, i) => {
-    const t = new chrome.cast.media.Track(i + 1, chrome.cast.media.TrackType.TEXT);
-    t.trackContentId = s.url;
-    t.trackContentType = "text/vtt";
-    t.subtype = chrome.cast.media.TextTrackType.SUBTITLES;
-    t.name = s.label;
-    t.language = "en";
-    return t;
+function castLoad(id, start) {
+  return __async(this, null, function* () {
+    var _a2, _b;
+    const info = yield api(`/media/${id}/cast${P.qs ? "?" + P.qs : ""}`);
+    if (!info.lan) toast("This " + PC + " has no LAN address; the TV may not reach the server.", { type: "error", ms: 8e3 });
+    const sess = castSession();
+    if (!sess) throw new Error("No cast session");
+    const mi = new chrome.cast.media.MediaInfo(info.url, info.contentType);
+    mi.metadata = new chrome.cast.media.GenericMediaMetadata();
+    mi.metadata.title = info.title;
+    if (info.image) mi.metadata.images = [new chrome.cast.Image(info.image)];
+    if ((_a2 = P.m) == null ? void 0 : _a2.duration) mi.duration = P.m.duration;
+    mi.streamType = chrome.cast.media.StreamType.BUFFERED;
+    if (!info.direct && chrome.cast.media.HlsSegmentFormat) {
+      mi.hlsSegmentFormat = chrome.cast.media.HlsSegmentFormat.TS;
+      mi.hlsVideoSegmentFormat = (_b = chrome.cast.media.HlsVideoSegmentFormat) == null ? void 0 : _b.MPEG2_TS;
+    }
+    mi.tracks = info.subtitles.map((s, i) => {
+      const t = new chrome.cast.media.Track(i + 1, chrome.cast.media.TrackType.TEXT);
+      t.trackContentId = s.url;
+      t.trackContentType = "text/vtt";
+      t.subtype = chrome.cast.media.TextTrackType.SUBTITLES;
+      t.name = s.label;
+      t.language = "en";
+      return t;
+    });
+    const req = new chrome.cast.media.LoadRequest(mi);
+    req.currentTime = start || 0;
+    req.autoplay = true;
+    if (store.get("subsOn", false) && mi.tracks.length) req.activeTrackIds = [1];
+    const v = $("#video");
+    v.pause();
+    v.removeAttribute("src");
+    v.load();
+    if (P.hls) {
+      P.hls.destroy();
+      P.hls = null;
+    }
+    const err = yield sess.loadMedia(req);
+    if (err) throw new Error("The Chromecast could not load this file (" + err + "). Try “Playback mode → Always convert (compatibility)”.");
+    P.casting = true;
+    P.ready = true;
+    $("#video").hidden = true;
+    $("#castpanel").hidden = false;
+    $("#castdev").textContent = castDevice();
+    $("#casttitle").textContent = info.title;
+    $("#castart").src = info.image || "";
+    $("#castart").hidden = !info.image;
   });
-  const req = new chrome.cast.media.LoadRequest(mi);
-  req.currentTime = start || 0;
-  req.autoplay = true;
-  if (store.get("subsOn", false) && mi.tracks.length) req.activeTrackIds = [1];
-  const v = $("#video");
-  v.pause();
-  v.removeAttribute("src");
-  v.load();
-  if (P.hls) {
-    P.hls.destroy();
-    P.hls = null;
-  }
-  const err = await sess.loadMedia(req);
-  if (err) throw new Error("The Chromecast could not load this file (" + err + "). Try “Playback mode → Always convert (compatibility)”.");
-  P.casting = true;
-  P.ready = true;
-  $("#video").hidden = true;
-  $("#castpanel").hidden = false;
-  $("#castdev").textContent = castDevice();
-  $("#casttitle").textContent = info.title;
-  $("#castart").src = info.image || "";
-  $("#castart").hidden = !info.image;
 }
 function castStateChanged() {
   var _a2, _b;
@@ -1072,65 +1132,67 @@ function tick() {
   $("#ptime").textContent = `${clock(c.t)} / ${clock(c.d)}`;
 }
 setInterval(tick, 250);
-async function play(id, o = {}) {
-  var _a2, _b, _c;
-  {
-    const fk = focusKey(document.activeElement);
-    if (fk) P.from = fk;
-  }
-  stopAudio();
-  closeLive();
-  if (inApp() && !castSession()) return AuroraApp.play(String(id), (_a2 = o.start) != null ? _a2 : -1);
-  if (P.id && P.id !== id) saveNow();
-  let m, st, nx;
-  try {
-    [m, st, nx] = await Promise.all([api("/media/" + id), api(`/media/${id}/streams`), api(`/media/${id}/next`)]);
-  } catch (e) {
-    return toast(e.message, { type: "error" });
-  }
-  let a = o.a;
-  if (a === void 0) {
-    const pl = store.get("alang", "");
-    let i = st.audio.findIndex((t) => pl && t.lang === pl);
-    if (i < 0) i = st.audio.findIndex((t) => langIs(t.lang, prefs.audioLang));
-    a = i > 0 ? i : 0;
-  }
-  const qs = new URLSearchParams(CAPS);
-  if (o.tc) qs.set("transcode", "1");
-  if (a > 0) qs.set("a", a);
-  if (o.s !== void 0 && o.s >= 0) qs.set("s", o.s);
-  let info;
-  try {
-    info = await api(`/media/${id}/play?${qs}`);
-  } catch (e) {
-    return toast(e.message, { type: "error" });
-  }
-  if (info.warning) toast(info.warning, { type: "error", ms: 12e3 });
-  const text = st.subs.filter((x) => x.url);
-  P.ready = false;
-  Object.assign(P, { id, m, info, audio: st.audio, subs: st.subs, textSubs: text, nextId: nx.id, tc: !!o.tc, a, burn: (_b = o.s) != null ? _b : -1, qs: qs.toString(), ended: false, sub: -1 });
-  const start = (_c = o.start) != null ? _c : !m.watched && m.position > 10 ? m.position : 0;
-  $("#player").hidden = false;
-  document.body.classList.add("noscroll");
-  $("#upnext").hidden = true;
-  clearInterval(P.unTimer);
-  $("#ptitle").textContent = m.kind === "show" ? `${m.show} — S${m.season}E${m.episode}${m.title.replace(/^.* S\d+E\d+$/, "") ? " · " + m.title : ""}` : m.title + (m.year ? ` (${m.year})` : "");
-  $("#pnext").hidden = !P.nextId;
-  $("#psub").hidden = !P.subs.length;
-  $("#paud").hidden = P.audio.length < 2;
-  $("#pset").textContent = info.direct ? "Direct play" : info.mode === "remux" ? "Converting sound" : "Converting";
-  document.title = "▶ " + m.title;
-  wake();
-  if (castSession()) {
-    try {
-      await castLoad(id, start);
-      return;
-    } catch (e) {
-      toast(e.message, { type: "error", ms: 7e3 });
-      P.casting = false;
+function play(_0) {
+  return __async(this, arguments, function* (id, o = {}) {
+    var _a2, _b, _c;
+    {
+      const fk = focusKey(document.activeElement);
+      if (fk) P.from = fk;
     }
-  }
-  localLoad(start);
+    stopAudio();
+    closeLive();
+    if (inApp() && !castSession()) return AuroraApp.play(String(id), (_a2 = o.start) != null ? _a2 : -1);
+    if (P.id && P.id !== id) saveNow();
+    let m, st, nx;
+    try {
+      [m, st, nx] = yield Promise.all([api("/media/" + id), api(`/media/${id}/streams`), api(`/media/${id}/next`)]);
+    } catch (e) {
+      return toast(e.message, { type: "error" });
+    }
+    let a = o.a;
+    if (a === void 0) {
+      const pl = store.get("alang", "");
+      let i = st.audio.findIndex((t) => pl && t.lang === pl);
+      if (i < 0) i = st.audio.findIndex((t) => langIs(t.lang, prefs.audioLang));
+      a = i > 0 ? i : 0;
+    }
+    const qs = new URLSearchParams(CAPS);
+    if (o.tc) qs.set("transcode", "1");
+    if (a > 0) qs.set("a", a);
+    if (o.s !== void 0 && o.s >= 0) qs.set("s", o.s);
+    let info;
+    try {
+      info = yield api(`/media/${id}/play?${qs}`);
+    } catch (e) {
+      return toast(e.message, { type: "error" });
+    }
+    if (info.warning) toast(info.warning, { type: "error", ms: 12e3 });
+    const text = st.subs.filter((x) => x.url);
+    P.ready = false;
+    Object.assign(P, { id, m, info, audio: st.audio, subs: st.subs, textSubs: text, nextId: nx.id, tc: !!o.tc, a, burn: (_b = o.s) != null ? _b : -1, qs: qs.toString(), ended: false, sub: -1 });
+    const start = (_c = o.start) != null ? _c : !m.watched && m.position > 10 ? m.position : 0;
+    $("#player").hidden = false;
+    document.body.classList.add("noscroll");
+    $("#upnext").hidden = true;
+    clearInterval(P.unTimer);
+    $("#ptitle").textContent = m.kind === "show" ? `${m.show} — S${m.season}E${m.episode}${m.title.replace(/^.* S\d+E\d+$/, "") ? " · " + m.title : ""}` : m.title + (m.year ? ` (${m.year})` : "");
+    $("#pnext").hidden = !P.nextId;
+    $("#psub").hidden = !P.subs.length;
+    $("#paud").hidden = P.audio.length < 2;
+    $("#pset").textContent = info.direct ? "Direct play" : info.mode === "remux" ? "Converting sound" : "Converting";
+    document.title = "▶ " + m.title;
+    wake();
+    if (castSession()) {
+      try {
+        yield castLoad(id, start);
+        return;
+      } catch (e) {
+        toast(e.message, { type: "error", ms: 7e3 });
+        P.casting = false;
+      }
+    }
+    localLoad(start);
+  });
 }
 function localLoad(start) {
   video.pause();
@@ -1303,8 +1365,18 @@ $("#pback").onclick = () => skip(-10);
 $("#pfwd").onclick = () => skip(10);
 $("#pnext").onclick = () => P.nextId && play(P.nextId);
 $("#pclose").onclick = closePlayer;
-video.onclick = toggle;
 video.ondblclick = () => fullscreen();
+let tapBy = "mouse", tapIdle = false;
+video.addEventListener("pointerdown", (e) => {
+  tapBy = e.pointerType;
+  tapIdle = $("#player").classList.contains("idle");
+});
+video.onclick = () => {
+  if (tapBy !== "touch") return toggle();
+  if (tapIdle) return wake();
+  clearTimeout(idleT);
+  $("#player").classList.add("idle");
+};
 $("#pvol").oninput = (e) => setVol(+e.target.value);
 $("#pmute").onclick = () => {
   if (P.casting) {
@@ -1314,10 +1386,25 @@ $("#pmute").onclick = () => {
     $("#pmute").innerHTML = ic(video.muted ? "mute" : "vol");
   }
 };
-const fullscreen = () => {
-  var _a2, _b;
-  return document.fullscreenElement ? document.exitFullscreen() : (_b = (_a2 = $("#player")).requestFullscreen) == null ? void 0 : _b.call(_a2);
-};
+function toggleFull(box, vid) {
+  const d = document;
+  if (d.fullscreenElement || d.webkitFullscreenElement) return (d.exitFullscreen || d.webkitExitFullscreen).call(d);
+  const go = box.requestFullscreen || box.webkitRequestFullscreen;
+  if (go) {
+    const r = go.call(box);
+    if (r && r.then && window.screen && screen.orientation && screen.orientation.lock && matchMedia("(pointer:coarse)").matches) r.then(() => screen.orientation.lock("landscape")).catch(() => {
+    });
+    return;
+  }
+  if (vid && vid.webkitEnterFullscreen) vid.webkitEnterFullscreen();
+}
+document.addEventListener("fullscreenchange", () => {
+  if (!document.fullscreenElement) try {
+    screen.orientation.unlock();
+  } catch (e) {
+  }
+});
+const fullscreen = () => toggleFull($("#player"), video);
 $("#pfs").onclick = fullscreen;
 $("#seek").addEventListener("pointerdown", () => seeking = true);
 ["pointerup", "pointercancel"].forEach((ev) => addEventListener(ev, () => {
@@ -1616,14 +1703,16 @@ function chanCard(c) {
     ${c.next ? `<span class="cnext">${hhmm(c.next.start)} · ${esc(c.next.title)}</span>` : ""}</div>
     <button class="ib cfav ${c.fav ? "on" : ""}" data-fav="${c.id}" title="${c.fav ? "Remove from favourites" : "Add to favourites"}" aria-label="${c.fav ? "Remove from favourites" : "Add to favourites"}">${ic("star", 22)}</button></div>`;
 }
-async function loadChannels(more) {
-  const p = new URLSearchParams({ limit: 60, offset: more ? LV.list.length : 0 });
-  if (LV.fav) p.set("fav", "1");
-  else if (LV.group !== null) p.set("group", LV.group);
-  if (LV.q) p.set("q", LV.q);
-  const r = await api("/live/channels?" + p);
-  LV.list = more ? LV.list.concat(r.channels) : r.channels;
-  LV.total = r.total;
+function loadChannels(more) {
+  return __async(this, null, function* () {
+    const p = new URLSearchParams({ limit: 60, offset: more ? LV.list.length : 0 });
+    if (LV.fav) p.set("fav", "1");
+    else if (LV.group !== null) p.set("group", LV.group);
+    if (LV.q) p.set("q", LV.q);
+    const r = yield api("/live/channels?" + p);
+    LV.list = more ? LV.list.concat(r.channels) : r.channels;
+    LV.total = r.total;
+  });
 }
 function paintChannels() {
   const g = $("#lgrid");
@@ -1632,84 +1721,86 @@ function paintChannels() {
   $("#lmore").hidden = LV.list.length >= LV.total;
   $("#lcount").textContent = LV.total.toLocaleString() + (LV.total === 1 ? " channel" : " channels");
 }
-async function pageLive() {
-  document.title = "Live TV · Aurora";
-  const info = await api("/live/groups");
-  liveInfo = info;
-  if (!info.total) {
+function pageLive() {
+  return __async(this, null, function* () {
+    document.title = "Live TV · Aurora";
+    const info = yield api("/live/groups");
+    liveInfo = info;
+    if (!info.total) {
+      afterRender = () => {
+      };
+      return noLive();
+    }
+    if (LV.group !== null && !info.groups.some((g) => g.name === LV.group)) LV.group = null;
+    yield loadChannels();
     afterRender = () => {
-    };
-    return noLive();
-  }
-  if (LV.group !== null && !info.groups.some((g) => g.name === LV.group)) LV.group = null;
-  await loadChannels();
-  afterRender = () => {
-    paintChannels();
-    let t;
-    $("#lgroup").onchange = async (e) => {
-      pickGroup(e.target.value);
-      await loadChannels();
       paintChannels();
-    };
-    $("#lq").oninput = (e) => {
-      clearTimeout(t);
-      t = setTimeout(async () => {
-        LV.q = e.target.value.trim();
-        await loadChannels();
+      let t;
+      $("#lgroup").onchange = (e) => __async(this, null, function* () {
+        pickGroup(e.target.value);
+        yield loadChannels();
         paintChannels();
-      }, 250);
-    };
-    $("#lmore").onclick = async () => {
-      await loadChannels(true);
-      paintChannels();
-    };
-    const favMode = (on) => {
-      LV.favEdit = on;
-      $("#lgrid").classList.toggle("favedit", on);
-      $("#lfavedit").innerHTML = on ? `${ic("check", 18)}&nbsp;Done` : `${ic("star", 18)}&nbsp;Choose favourites`;
-    };
-    $("#lfavedit").onclick = () => favMode(!LV.favEdit);
-    favMode(false);
-    $("#lgrid").onclick = async (e) => {
-      const f = e.target.closest("[data-fav]"), card = e.target.closest("[data-ch]");
-      if (f || card && LV.favEdit) {
-        e.stopPropagation();
-        const c = LV.list.find((x) => x.id === +(f ? f.dataset.fav : card.dataset.ch));
-        if (!c) return;
-        c.fav = !c.fav;
-        await api(`/live/channels/${c.id}/fav`, c.fav ? "PUT" : "DELETE");
-        if (LV.fav && !c.fav) {
-          await loadChannels();
-        }
-        paintChannels();
-        toast(c.fav ? `${c.name} added to favourites` : `${c.name} removed from favourites`);
-        return;
-      }
-      if (card) playLive(+card.dataset.ch);
-    };
-    clearInterval(LV.timer);
-    LV.timer = setInterval(async () => {
-      if (!$("#lgrid")) return clearInterval(LV.timer);
-      if (document.hidden || LV.ch) return;
-      const n = LV.list.length;
-      try {
-        const p = new URLSearchParams({ limit: Math.min(200, Math.max(60, n)), offset: 0 });
-        if (LV.fav) p.set("fav", "1");
-        else if (LV.group !== null) p.set("group", LV.group);
-        if (LV.q) p.set("q", LV.q);
-        const r = await api("/live/channels?" + p);
-        if (n <= 200) {
-          LV.list = r.channels;
-          LV.total = r.total;
+      });
+      $("#lq").oninput = (e) => {
+        clearTimeout(t);
+        t = setTimeout(() => __async(this, null, function* () {
+          LV.q = e.target.value.trim();
+          yield loadChannels();
           paintChannels();
+        }), 250);
+      };
+      $("#lmore").onclick = () => __async(this, null, function* () {
+        yield loadChannels(true);
+        paintChannels();
+      });
+      const favMode = (on) => {
+        LV.favEdit = on;
+        $("#lgrid").classList.toggle("favedit", on);
+        $("#lfavedit").innerHTML = on ? `${ic("check", 18)}&nbsp;Done` : `${ic("star", 18)}&nbsp;Choose favourites`;
+      };
+      $("#lfavedit").onclick = () => favMode(!LV.favEdit);
+      favMode(false);
+      $("#lgrid").onclick = (e) => __async(this, null, function* () {
+        const f = e.target.closest("[data-fav]"), card = e.target.closest("[data-ch]");
+        if (f || card && LV.favEdit) {
+          e.stopPropagation();
+          const c = LV.list.find((x) => x.id === +(f ? f.dataset.fav : card.dataset.ch));
+          if (!c) return;
+          c.fav = !c.fav;
+          yield api(`/live/channels/${c.id}/fav`, c.fav ? "PUT" : "DELETE");
+          if (LV.fav && !c.fav) {
+            yield loadChannels();
+          }
+          paintChannels();
+          toast(c.fav ? `${c.name} added to favourites` : `${c.name} removed from favourites`);
+          return;
         }
-      } catch (e) {
-      }
-    }, 6e4);
-  };
-  return liveTabs("") + `<div class="frow livebar">${groupSelect(info)}
+        if (card) playLive(+card.dataset.ch);
+      });
+      clearInterval(LV.timer);
+      LV.timer = setInterval(() => __async(this, null, function* () {
+        if (!$("#lgrid")) return clearInterval(LV.timer);
+        if (document.hidden || LV.ch) return;
+        const n = LV.list.length;
+        try {
+          const p = new URLSearchParams({ limit: Math.min(200, Math.max(60, n)), offset: 0 });
+          if (LV.fav) p.set("fav", "1");
+          else if (LV.group !== null) p.set("group", LV.group);
+          if (LV.q) p.set("q", LV.q);
+          const r = yield api("/live/channels?" + p);
+          if (n <= 200) {
+            LV.list = r.channels;
+            LV.total = r.total;
+            paintChannels();
+          }
+        } catch (e) {
+        }
+      }), 6e4);
+    };
+    return liveTabs("") + `<div class="frow livebar">${groupSelect(info)}
     <input id="lq" type="text" placeholder="Find a channel" value="${esc(LV.q)}" aria-label="Find a channel"><button class="ghost" id="lfavedit"></button></div>
     <div class="changrid" id="lgrid"></div><p style="text-align:center"><button class="ghost" id="lmore" hidden>Show more channels</button></p>`;
+  });
 }
 function liveEl() {
   let el = $("#livep");
@@ -1739,10 +1830,7 @@ function liveEl() {
   $("#lclose").onclick = closeLive;
   $("#lprev").onclick = () => stepLive(-1);
   $("#lnext").onclick = () => stepLive(1);
-  $("#lfs").onclick = () => {
-    var _a2;
-    return document.fullscreenElement ? document.exitFullscreen() : (_a2 = el.requestFullscreen) == null ? void 0 : _a2.call(el);
-  };
+  $("#lfs").onclick = () => toggleFull(el, v);
   const vol = (x) => {
     v.volume = x;
     v.muted = x === 0;
@@ -1772,70 +1860,72 @@ function liveFail(msg) {
   $("#lback").onclick = closeLive;
   $("#livep").classList.remove("idle");
 }
-async function playLive(id) {
-  var _a2;
-  if (P.id) closePlayer();
-  stopAudio(true);
-  if (window.AuroraApp && AuroraApp.live) return AuroraApp.live(String(id), liveFilter(new URLSearchParams()).toString());
-  let c = LV.list.find((x) => x.id === id);
-  if (!c) {
-    try {
-      c = (await api("/live/channels?id=" + id)).channels[0];
-    } catch (e) {
-    }
-  }
-  if (!c) return toast("Channel not found", { type: "error" });
-  const el = liveEl(), v = $("#lvideo");
-  if (LV.ch && LV.ch.id !== id) leaveLive();
-  if (LV.hls) {
-    LV.hls.destroy();
-    LV.hls = null;
-  }
-  if (!LV.ch) LV.from = focusKey(document.activeElement);
-  LV.ch = c;
-  el.hidden = false;
-  document.body.classList.add("noscroll");
-  $("#lmsg").hidden = true;
-  $("#lspin").hidden = false;
-  if (!el.contains(document.activeElement)) {
-    el.tabIndex = -1;
-    el.focus({ preventScroll: true });
-  }
-  (_a2 = LV.wake) == null ? void 0 : _a2.call(LV);
-  $("#lname").textContent = (c.number ? c.number + "  " : "") + c.name;
-  $("#lnow").textContent = c.now ? `${c.now.title} · until ${hhmm(c.now.stop)}` : c.group || "";
-  $("#llogo").innerHTML = chanLogo(c);
-  $("#llogo").style.background = gradient(c.name);
-  document.title = "▶ " + c.name;
-  LV.vol(store.get("vol", 1));
-  LV.rec = null;
-  $("#lrec").hidden = true;
-  $("#lrecmenu").hidden = true;
-  liveRecState();
-  const url = `/api/live/channels/${id}/hls/index.m3u8`;
-  if (window.Hls && Hls.isSupported()) {
-    const h = LV.hls = new Hls({ manifestLoadingTimeOut: 5e4, manifestLoadingMaxRetry: 0, levelLoadingTimeOut: 2e4, liveSyncDurationCount: 3, maxBufferLength: 20 });
-    let recovered = 0;
-    h.on(Hls.Events.ERROR, (_, d) => {
-      var _a3;
-      if (!d.fatal || LV.hls !== h) return;
-      if (d.type === Hls.ErrorTypes.MEDIA_ERROR && recovered++ < 2) return h.recoverMediaError();
-      let msg = "";
+function playLive(id) {
+  return __async(this, null, function* () {
+    var _a2;
+    if (P.id) closePlayer();
+    stopAudio(true);
+    if (window.AuroraApp && AuroraApp.live) return AuroraApp.live(String(id), liveFilter(new URLSearchParams()).toString());
+    let c = LV.list.find((x) => x.id === id);
+    if (!c) {
       try {
-        msg = JSON.parse(((_a3 = d.networkDetails) == null ? void 0 : _a3.responseText) || "{}").error || "";
+        c = (yield api("/live/channels?id=" + id)).channels[0];
       } catch (e) {
       }
-      h.destroy();
+    }
+    if (!c) return toast("Channel not found", { type: "error" });
+    const el = liveEl(), v = $("#lvideo");
+    if (LV.ch && LV.ch.id !== id) leaveLive();
+    if (LV.hls) {
+      LV.hls.destroy();
       LV.hls = null;
-      liveFail(msg || "The channel stopped sending video. It may be off the air, or your provider may be busy.");
+    }
+    if (!LV.ch) LV.from = focusKey(document.activeElement);
+    LV.ch = c;
+    el.hidden = false;
+    document.body.classList.add("noscroll");
+    $("#lmsg").hidden = true;
+    $("#lspin").hidden = false;
+    if (!el.contains(document.activeElement)) {
+      el.tabIndex = -1;
+      el.focus({ preventScroll: true });
+    }
+    (_a2 = LV.wake) == null ? void 0 : _a2.call(LV);
+    $("#lname").textContent = (c.number ? c.number + "  " : "") + c.name;
+    $("#lnow").textContent = c.now ? `${c.now.title} · until ${hhmm(c.now.stop)}` : c.group || "";
+    $("#llogo").innerHTML = chanLogo(c);
+    $("#llogo").style.background = gradient(c.name);
+    document.title = "▶ " + c.name;
+    LV.vol(store.get("vol", 1));
+    LV.rec = null;
+    $("#lrec").hidden = true;
+    $("#lrecmenu").hidden = true;
+    liveRecState();
+    const url = `/api/live/channels/${id}/hls/index.m3u8`;
+    if (window.Hls && Hls.isSupported()) {
+      const h = LV.hls = new Hls({ manifestLoadingTimeOut: 5e4, manifestLoadingMaxRetry: 0, levelLoadingTimeOut: 2e4, liveSyncDurationCount: 3, maxBufferLength: 20 });
+      let recovered = 0;
+      h.on(Hls.Events.ERROR, (_, d) => {
+        var _a3;
+        if (!d.fatal || LV.hls !== h) return;
+        if (d.type === Hls.ErrorTypes.MEDIA_ERROR && recovered++ < 2) return h.recoverMediaError();
+        let msg = "";
+        try {
+          msg = JSON.parse(((_a3 = d.networkDetails) == null ? void 0 : _a3.responseText) || "{}").error || "";
+        } catch (e) {
+        }
+        h.destroy();
+        LV.hls = null;
+        liveFail(msg || "The channel stopped sending video. It may be off the air, or your provider may be busy.");
+      });
+      h.loadSource(url);
+      h.attachMedia(v);
+    } else {
+      v.src = url;
+      v.onerror = () => liveFail("The channel could not be played on this device.");
+    }
+    v.play().catch(() => {
     });
-    h.loadSource(url);
-    h.attachMedia(v);
-  } else {
-    v.src = url;
-    v.onerror = () => liveFail("The channel could not be played on this device.");
-  }
-  v.play().catch(() => {
   });
 }
 function leaveLive() {
@@ -1913,12 +2003,14 @@ const pickGroup = (v) => {
   LV.group = v === "all" || LV.fav ? null : v;
 };
 const noLive = () => empty("livetv", "No live TV channels yet.", me.admin ? '<p class="mut">Add an M3U playlist, an Xtream account or an HDHomeRun tuner.</p><p><a href="#/admin/livetv"><button>Add a live TV source</button></a></p>' : "<p>Ask your admin to add a live TV source.</p>");
-async function loadGuide(more, keep) {
-  const p = liveFilter(new URLSearchParams({ limit: keep ? Math.min(200, Math.max(40, GD.rows.length)) : 40, offset: more ? GD.rows.length : 0, hours: GD.hours }));
-  if (GD.from) p.set("from", GD.from);
-  const r = await api("/live/guide?" + p);
-  GD.rows = more ? GD.rows.concat(r.channels) : r.channels;
-  Object.assign(GD, { total: r.total, start: r.from, end: r.to, can: r.canRecord, lo: r.guideFrom, hi: r.guideTo });
+function loadGuide(more, keep) {
+  return __async(this, null, function* () {
+    const p = liveFilter(new URLSearchParams({ limit: keep ? Math.min(200, Math.max(40, GD.rows.length)) : 40, offset: more ? GD.rows.length : 0, hours: GD.hours }));
+    if (GD.from) p.set("from", GD.from);
+    const r = yield api("/live/guide?" + p);
+    GD.rows = more ? GD.rows.concat(r.channels) : r.channels;
+    Object.assign(GD, { total: r.total, start: r.from, end: r.to, can: r.canRecord, lo: r.guideFrom, hi: r.guideTo });
+  });
 }
 function paintGuide() {
   const box = $("#ggrid");
@@ -1944,10 +2036,12 @@ function paintGuide() {
   $("#gprev").disabled = !GD.lo || GD.start <= GD.lo;
   $("#gnext").disabled = !GD.hi || GD.end >= GD.hi;
 }
-async function recordProg(c, p, series) {
-  const r = await api("/live/recordings", "POST", { channelId: c.id, start: p.start, stop: p.stop, title: p.title, desc: p.desc || "", series: !!series });
-  toast(series ? `Every episode of “${p.title}” on ${c.name} will be recorded` : p.start <= Date.now() / 1e3 ? "Recording started" : "Recording scheduled");
-  return r;
+function recordProg(c, p, series) {
+  return __async(this, null, function* () {
+    const r = yield api("/live/recordings", "POST", { channelId: c.id, start: p.start, stop: p.stop, title: p.title, desc: p.desc || "", series: !!series });
+    toast(series ? `Every episode of “${p.title}” on ${c.name} will be recorded` : p.start <= Date.now() / 1e3 ? "Recording started" : "Recording scheduled");
+    return r;
+  });
 }
 function progModal(c, p) {
   const now = Date.now() / 1e3, live = p.start <= now && p.stop > now, over = p.stop <= now;
@@ -1959,166 +2053,172 @@ function progModal(c, p) {
   modal(`<h2>${esc(p.title)}</h2><p class="mut">${esc(c.name)} · ${dayName(p.start)}, ${hhmm(p.start)} – ${hhmm(p.stop)}${live ? " · on now" : over ? " · finished" : ""}</p>
     ${p.rec ? `<p>${pill(p.rec === "done" ? "ok" : "bad", p.rec === "recording" ? "Recording now" : p.rec === "scheduled" ? "Will be recorded" : "Recorded")}</p>` : ""}${p.desc ? `<p>${esc(p.desc)}</p>` : ""}
     <div class="frow">${acts}<button class="ghost" data-close>Close</button></div><p id="gmsg"></p>`);
-  const after = async () => {
+  const after = () => __async(this, null, function* () {
     closeModal();
-    await loadGuide(false, true);
+    yield loadGuide(false, true);
     paintGuide();
-  }, run = (fn) => async () => {
+  }), run = (fn) => () => __async(this, null, function* () {
     try {
-      await fn();
-      await after();
+      yield fn();
+      yield after();
     } catch (e) {
       const el = $("#gmsg");
       el.className = "err";
       el.textContent = e.message;
     }
-  };
+  });
   if ($("#gwatch")) $("#gwatch").onclick = () => {
     closeModal();
     playLive(c.id);
   };
   if ($("#grec")) $("#grec").onclick = run(() => recordProg(c, p));
   if ($("#gser")) $("#gser").onclick = run(() => recordProg(c, p, true));
-  if ($("#gstop")) $("#gstop").onclick = run(async () => {
-    await api("/live/recordings/" + p.recId, "DELETE");
+  if ($("#gstop")) $("#gstop").onclick = run(() => __async(this, null, function* () {
+    yield api("/live/recordings/" + p.recId, "DELETE");
     toast(p.rec === "recording" ? "Recording stopped. What was recorded so far is kept." : "Recording cancelled");
-  });
+  }));
 }
-async function pageGuide() {
-  document.title = "TV Guide · Aurora";
-  const info = await api("/live/groups");
-  liveInfo = info;
-  if (!info.total) {
+function pageGuide() {
+  return __async(this, null, function* () {
+    document.title = "TV Guide · Aurora";
+    const info = yield api("/live/groups");
+    liveInfo = info;
+    if (!info.total) {
+      afterRender = () => {
+      };
+      return noLive();
+    }
+    if (LV.group !== null && !info.groups.some((g) => g.name === LV.group)) LV.group = null;
+    yield loadGuide();
     afterRender = () => {
-    };
-    return noLive();
-  }
-  if (LV.group !== null && !info.groups.some((g) => g.name === LV.group)) LV.group = null;
-  await loadGuide();
-  afterRender = () => {
-    paintGuide();
-    let t;
-    const again = async () => {
-      await loadGuide();
       paintGuide();
-      $("#gwrap").scrollLeft = 0;
-    };
-    $("#lgroup").onchange = (e) => {
-      pickGroup(e.target.value);
-      again();
-    };
-    $("#lq").oninput = (e) => {
-      clearTimeout(t);
-      t = setTimeout(() => {
-        LV.q = e.target.value.trim();
-        again();
-      }, 250);
-    };
-    $("#gmore").onclick = async () => {
-      await loadGuide(true);
-      paintGuide();
-    };
-    const half = GD.hours * 1800;
-    $("#gprev").onclick = () => {
-      GD.from = Math.max(GD.start - half, Math.floor(GD.lo / 1800) * 1800);
-      again();
-    };
-    $("#gnext").onclick = () => {
-      GD.from = GD.start + half;
-      again();
-    };
-    $("#gnowb").onclick = () => {
-      GD.from = 0;
-      again();
-    };
-    $("#ggrid").onclick = (e) => {
-      const g = e.target.closest("[data-gp]");
-      if (g) {
-        const [i, j] = g.dataset.gp.split(",").map(Number), c = GD.rows[i];
-        return progModal(c, c.programs[j]);
-      }
-      const ch = e.target.closest("[data-gch]");
-      if (ch) playLive(+ch.dataset.gch);
-    };
-    clearInterval(GD.timer);
-    GD.timer = setInterval(async () => {
-      if (!$("#ggrid")) return clearInterval(GD.timer);
-      if (document.hidden || LV.ch || !$("#modal").hidden) return;
-      try {
-        const w = $("#gwrap"), l = w.scrollLeft, tp = w.scrollTop;
-        await loadGuide(false, true);
+      let t;
+      const again = () => __async(this, null, function* () {
+        yield loadGuide();
         paintGuide();
-        w.scrollLeft = l;
-        w.scrollTop = tp;
-      } catch (e) {
-      }
-    }, 6e4);
-  };
-  return liveTabs("/guide") + `<div class="frow livebar">${groupSelect(info)}<input id="lq" type="text" placeholder="Find a channel" value="${esc(LV.q)}" aria-label="Find a channel">
+        $("#gwrap").scrollLeft = 0;
+      });
+      $("#lgroup").onchange = (e) => {
+        pickGroup(e.target.value);
+        again();
+      };
+      $("#lq").oninput = (e) => {
+        clearTimeout(t);
+        t = setTimeout(() => {
+          LV.q = e.target.value.trim();
+          again();
+        }, 250);
+      };
+      $("#gmore").onclick = () => __async(this, null, function* () {
+        yield loadGuide(true);
+        paintGuide();
+      });
+      const half = GD.hours * 1800;
+      $("#gprev").onclick = () => {
+        GD.from = Math.max(GD.start - half, Math.floor(GD.lo / 1800) * 1800);
+        again();
+      };
+      $("#gnext").onclick = () => {
+        GD.from = GD.start + half;
+        again();
+      };
+      $("#gnowb").onclick = () => {
+        GD.from = 0;
+        again();
+      };
+      $("#ggrid").onclick = (e) => {
+        const g = e.target.closest("[data-gp]");
+        if (g) {
+          const [i, j] = g.dataset.gp.split(",").map(Number), c = GD.rows[i];
+          return progModal(c, c.programs[j]);
+        }
+        const ch = e.target.closest("[data-gch]");
+        if (ch) playLive(+ch.dataset.gch);
+      };
+      clearInterval(GD.timer);
+      GD.timer = setInterval(() => __async(this, null, function* () {
+        if (!$("#ggrid")) return clearInterval(GD.timer);
+        if (document.hidden || LV.ch || !$("#modal").hidden) return;
+        try {
+          const w = $("#gwrap"), l = w.scrollLeft, tp = w.scrollTop;
+          yield loadGuide(false, true);
+          paintGuide();
+          w.scrollLeft = l;
+          w.scrollTop = tp;
+        } catch (e) {
+        }
+      }), 6e4);
+    };
+    return liveTabs("/guide") + `<div class="frow livebar">${groupSelect(info)}<input id="lq" type="text" placeholder="Find a channel" value="${esc(LV.q)}" aria-label="Find a channel">
     <span class="sp"></span><button class="ghost sm" id="gprev">◀ Earlier</button><button class="ghost sm" id="gnowb">Now</button><button class="ghost sm" id="gnext">Later ▶</button></div>
     <div class="gwrap" id="gwrap"><div class="ggrid" id="ggrid"></div></div><p style="text-align:center"><button class="ghost" id="gmore" hidden>Show more channels</button></p>
     <p class="mut">Press a programme to watch or record it. <i class="recdot scheduled"></i> will be recorded &nbsp; <i class="recdot recording"></i> recording now &nbsp; <i class="recdot done"></i> recorded</p>`;
+  });
 }
-async function pageRecordings() {
-  document.title = "Recordings · Aurora";
-  const nid = navId, r = await api("/live/recordings"), can2 = r.canRecord;
-  const of = (...s) => r.recordings.filter((x) => s.includes(x.status));
-  const live = of("recording"), soon = of("scheduled").sort((a, b) => a.start - b.start), done = of("done", "failed").sort((a, b) => b.start - a.start);
-  const row2 = (x) => {
-    const st = { recording: pill("bad", "Recording now"), scheduled: "", done: x.watched ? pill("", "Watched") : "", failed: pill("warn", "Did not record") }[x.status];
-    let acts = "";
-    if (x.status === "done" && x.mediaId) acts += `<button class="sm" data-rplay="${x.mediaId}">${x.position > 30 && !x.watched ? "Resume" : "Play"}</button>`;
-    if (can2) acts += `<button class="${x.status === "recording" ? "danger" : "ghost"} sm" data-rdel="${x.id}" data-st="${x.status}">${x.status === "recording" ? "Stop" : x.status === "scheduled" ? "Cancel" : "Delete"}</button>`;
-    return `<div class="hrow"><div class="libic">${ic(x.status === "scheduled" ? "clock" : "livetv", 24)}</div><div class="g"><b>${esc(x.title)} ${st}</b>
+function pageRecordings() {
+  return __async(this, null, function* () {
+    document.title = "Recordings · Aurora";
+    const nid = navId, r = yield api("/live/recordings"), can2 = r.canRecord;
+    const of = (...s) => r.recordings.filter((x) => s.includes(x.status));
+    const live = of("recording"), soon = of("scheduled").sort((a, b) => a.start - b.start), done = of("done", "failed").sort((a, b) => b.start - a.start);
+    const row2 = (x) => {
+      const st = { recording: pill("bad", "Recording now"), scheduled: "", done: x.watched ? pill("", "Watched") : "", failed: pill("warn", "Did not record") }[x.status];
+      let acts = "";
+      if (x.status === "done" && x.mediaId) acts += `<button class="sm" data-rplay="${x.mediaId}">${x.position > 30 && !x.watched ? "Resume" : "Play"}</button>`;
+      if (can2) acts += `<button class="${x.status === "recording" ? "danger" : "ghost"} sm" data-rdel="${x.id}" data-st="${x.status}">${x.status === "recording" ? "Stop" : x.status === "scheduled" ? "Cancel" : "Delete"}</button>`;
+      return `<div class="hrow"><div class="libic">${ic(x.status === "scheduled" ? "clock" : "livetv", 24)}</div><div class="g"><b>${esc(x.title)} ${st}</b>
       <span>${esc(x.channel)} · ${dayName(x.start)}, ${hhmm(x.start)} – ${hhmm(x.stop)}${x.size ? " · " + fsize(x.size) : ""}${x.series ? " · part of a series" : ""}</span>
       ${x.error ? `<span class="err">${esc(x.error)}</span>` : ""}</div><div class="libact">${acts}</div></div>`;
-  };
-  const sect = (title, list, none) => list.length || none ? `<h2 class="rech">${title}${list.length ? ` <span class="count">${list.length}</span>` : ""}</h2><div class="panel flush">${list.map(row2).join("") || `<div class="quiet" style="padding:22px">${none}</div>`}</div>` : "";
-  afterRender = () => {
-    $$("[data-rplay]").forEach((b) => b.onclick = () => play(+b.dataset.rplay));
-    $$("[data-rdel]").forEach((b) => b.onclick = async () => {
-      const st = b.dataset.st;
-      if (st !== "scheduled" && !confirm({ done: "Delete this recording? The video file is removed from the disk.", recording: "Stop this recording? What was recorded so far is kept." }[st] || "Remove this entry?")) return;
-      try {
-        await api("/live/recordings/" + b.dataset.rdel, "DELETE");
-        toast(st === "recording" ? "Recording stopped. What was recorded so far is kept." : st === "scheduled" ? "Recording cancelled" : "Deleted");
-      } catch (e) {
-        toast(e.message, { type: "error" });
-      }
-      route();
-    });
-    $$("[data-ruledel]").forEach((b) => b.onclick = async () => {
-      if (!confirm("Stop recording this series? Episodes already recorded are kept.")) return;
-      try {
-        await api("/live/rules/" + b.dataset.ruledel, "DELETE");
-        toast("Series removed");
-      } catch (e) {
-        toast(e.message, { type: "error" });
-      }
-      route();
-    });
-    if (live.length || soon.some((x) => x.start - Date.now() / 1e3 < 120)) setTimeout(() => {
-      if (nid === navId && location.hash === "#/live/recordings" && !P.id && !LV.ch && $("#modal").hidden) route();
-    }, 1e4);
-  };
-  const rules = r.rules.length ? `<h2 class="rech">Series</h2><div class="panel flush">${r.rules.map((x) => `<div class="hrow"><div class="libic">${ic("tv", 24)}</div><div class="g"><b>${esc(x.title)}</b><span>Every episode on ${esc(x.channel)}</span></div>${can2 ? `<div class="libact"><button class="ghost sm" data-ruledel="${x.id}">Stop recording this series</button></div>` : ""}</div>`).join("")}</div>` : "";
-  const nothing = !r.recordings.length && !r.rules.length;
-  return liveTabs("/recordings") + (nothing ? empty("⏺", "No recordings yet.", can2 ? '<p class="mut">Open the guide, choose a programme and press Record. You can also press the record button while watching a channel.</p><p><a href="#/live/guide"><button>Open the guide</button></a></p>' : '<p class="mut">Only an administrator can record on this server.</p>') : sect("Recording now", live) + sect("Scheduled", soon) + rules + sect("Recorded", done, "Nothing recorded yet."));
+    };
+    const sect = (title, list, none) => list.length || none ? `<h2 class="rech">${title}${list.length ? ` <span class="count">${list.length}</span>` : ""}</h2><div class="panel flush">${list.map(row2).join("") || `<div class="quiet" style="padding:22px">${none}</div>`}</div>` : "";
+    afterRender = () => {
+      $$("[data-rplay]").forEach((b) => b.onclick = () => play(+b.dataset.rplay));
+      $$("[data-rdel]").forEach((b) => b.onclick = () => __async(this, null, function* () {
+        const st = b.dataset.st;
+        if (st !== "scheduled" && !confirm({ done: "Delete this recording? The video file is removed from the disk.", recording: "Stop this recording? What was recorded so far is kept." }[st] || "Remove this entry?")) return;
+        try {
+          yield api("/live/recordings/" + b.dataset.rdel, "DELETE");
+          toast(st === "recording" ? "Recording stopped. What was recorded so far is kept." : st === "scheduled" ? "Recording cancelled" : "Deleted");
+        } catch (e) {
+          toast(e.message, { type: "error" });
+        }
+        route();
+      }));
+      $$("[data-ruledel]").forEach((b) => b.onclick = () => __async(this, null, function* () {
+        if (!confirm("Stop recording this series? Episodes already recorded are kept.")) return;
+        try {
+          yield api("/live/rules/" + b.dataset.ruledel, "DELETE");
+          toast("Series removed");
+        } catch (e) {
+          toast(e.message, { type: "error" });
+        }
+        route();
+      }));
+      if (live.length || soon.some((x) => x.start - Date.now() / 1e3 < 120)) setTimeout(() => {
+        if (nid === navId && location.hash === "#/live/recordings" && !P.id && !LV.ch && $("#modal").hidden) route();
+      }, 1e4);
+    };
+    const rules = r.rules.length ? `<h2 class="rech">Series</h2><div class="panel flush">${r.rules.map((x) => `<div class="hrow"><div class="libic">${ic("tv", 24)}</div><div class="g"><b>${esc(x.title)}</b><span>Every episode on ${esc(x.channel)}</span></div>${can2 ? `<div class="libact"><button class="ghost sm" data-ruledel="${x.id}">Stop recording this series</button></div>` : ""}</div>`).join("")}</div>` : "";
+    const nothing = !r.recordings.length && !r.rules.length;
+    return liveTabs("/recordings") + (nothing ? empty("⏺", "No recordings yet.", can2 ? '<p class="mut">Open the guide, choose a programme and press Record. You can also press the record button while watching a channel.</p><p><a href="#/live/guide"><button>Open the guide</button></a></p>' : '<p class="mut">Only an administrator can record on this server.</p>') : sect("Recording now", live) + sect("Scheduled", soon) + rules + sect("Recorded", done, "Nothing recorded yet."));
+  });
 }
-async function liveRecState() {
-  const b = $("#lrec");
-  if (!b || !LV.ch) return;
-  const id = LV.ch.id;
-  try {
-    const r = await api("/live/recordings"), now = Date.now() / 1e3;
-    if (!LV.ch || LV.ch.id !== id) return;
-    LV.rec = r.recordings.find((x) => x.channelId === id && x.id !== LV.stopped && (x.status === "recording" || x.status === "scheduled" && x.start <= now + 30)) || null;
-    b.hidden = !r.canRecord;
-    b.classList.toggle("on", !!LV.rec);
-    b.title = LV.rec ? "Recording. Press to stop." : "Record";
-  } catch (e) {
-    b.hidden = true;
-  }
+function liveRecState() {
+  return __async(this, null, function* () {
+    const b = $("#lrec");
+    if (!b || !LV.ch) return;
+    const id = LV.ch.id;
+    try {
+      const r = yield api("/live/recordings"), now = Date.now() / 1e3;
+      if (!LV.ch || LV.ch.id !== id) return;
+      LV.rec = r.recordings.find((x) => x.channelId === id && x.id !== LV.stopped && (x.status === "recording" || x.status === "scheduled" && x.start <= now + 30)) || null;
+      b.hidden = !r.canRecord;
+      b.classList.toggle("on", !!LV.rec);
+      b.title = LV.rec ? "Recording. Press to stop." : "Record";
+    } catch (e) {
+      b.hidden = true;
+    }
+  });
 }
 function liveRecMenu() {
   const m = $("#lrecmenu"), c = LV.ch, now = Date.now() / 1e3;
@@ -2128,23 +2228,25 @@ function liveRecMenu() {
   m.hidden = false;
   m.querySelector("button").focus({ preventScroll: true });
 }
-async function liveRecPick(k) {
-  const c = LV.ch;
-  $("#lrecmenu").hidden = true;
-  if (!c) return;
-  try {
-    if (k === "stop") {
-      await api("/live/recordings/" + LV.rec.id, "DELETE");
-      LV.stopped = LV.rec.id;
-      toast("Recording stopped. Find it under Recordings.");
-    } else {
-      await api("/live/recordings", "POST", k === "prog" ? { channelId: c.id, start: c.now.start, stop: c.now.stop, title: c.now.title, desc: c.now.desc || "" } : { channelId: c.id, minutes: +k, title: c.name });
-      toast("Recording started");
+function liveRecPick(k) {
+  return __async(this, null, function* () {
+    const c = LV.ch;
+    $("#lrecmenu").hidden = true;
+    if (!c) return;
+    try {
+      if (k === "stop") {
+        yield api("/live/recordings/" + LV.rec.id, "DELETE");
+        LV.stopped = LV.rec.id;
+        toast("Recording stopped. Find it under Recordings.");
+      } else {
+        yield api("/live/recordings", "POST", k === "prog" ? { channelId: c.id, start: c.now.start, stop: c.now.stop, title: c.now.title, desc: c.now.desc || "" } : { channelId: c.id, minutes: +k, title: c.name });
+        toast("Recording started");
+      }
+    } catch (e) {
+      toast(e.message, { type: "error" });
     }
-  } catch (e) {
-    toast(e.message, { type: "error" });
-  }
-  await liveRecState();
+    yield liveRecState();
+  });
 }
 const GROUP_HUE = { "Your server": 255, Watching: 205, "Looking after it": 150, "Account & more": 35, "My preferences": 170 };
 const ADMIN_BLURB = { overview: "How your server is doing right now: what needs you, who is watching and what happened lately." };
@@ -2245,27 +2347,31 @@ function setNav(groups, tab) {
     </div>`;
 }
 let navCache = { at: 0, v: null }, updCache = { at: 0, r: null };
-async function updateInfo(fresh) {
-  if (fresh || !updCache.r || Date.now() - updCache.at > 10 * 6e4) updCache = { at: Date.now(), r: await api("/update/check").catch(() => null) };
-  return updCache.r;
+function updateInfo(fresh) {
+  return __async(this, null, function* () {
+    if (fresh || !updCache.r || Date.now() - updCache.at > 10 * 6e4) updCache = { at: Date.now(), r: yield api("/update/check").catch(() => null) };
+    return updCache.r;
+  });
 }
-async function navBadges() {
-  if (!me.admin || !$(".setnav")) return;
-  if (!navCache.v || Date.now() - navCache.at > 6e4) {
-    const [u, tasks, srcs] = await Promise.all([updateInfo(), api("/tasks").catch(() => []), api("/live/sources").catch(() => [])]);
-    navCache = { at: Date.now(), v: { updates: u && u.available ? 1 : 0, tasks: tasks.filter((t) => t.lastAt && !t.ok && !t.running).length, livetv: (srcs || []).filter((x) => x.lastError).length } };
-  }
-  const v = navCache.v, set = (k, text, cls, title) => {
-    const el = $(`.setnav [data-nb="${k}"]`);
-    if (el) {
-      el.textContent = text;
-      el.className = "nb " + cls;
-      el.title = title || "";
+function navBadges() {
+  return __async(this, null, function* () {
+    if (!me.admin || !$(".setnav")) return;
+    if (!navCache.v || Date.now() - navCache.at > 6e4) {
+      const [u, tasks, srcs] = yield Promise.all([updateInfo(), api("/tasks").catch(() => []), api("/live/sources").catch(() => [])]);
+      navCache = { at: Date.now(), v: { updates: u && u.available ? 1 : 0, tasks: tasks.filter((t) => t.lastAt && !t.ok && !t.running).length, livetv: (srcs || []).filter((x) => x.lastError).length } };
     }
-  };
-  if (v.updates) set("updates", "1", "warn", "A new version is ready");
-  if (v.tasks) set("tasks", String(v.tasks), "bad", v.tasks === 1 ? "A job did not work" : v.tasks + " jobs did not work");
-  if (v.livetv) set("livetv", "", "dot", "A source could not refresh");
+    const v = navCache.v, set = (k, text, cls, title) => {
+      const el = $(`.setnav [data-nb="${k}"]`);
+      if (el) {
+        el.textContent = text;
+        el.className = "nb " + cls;
+        el.title = title || "";
+      }
+    };
+    if (v.updates) set("updates", "1", "warn", "A new version is ready");
+    if (v.tasks) set("tasks", String(v.tasks), "bad", v.tasks === 1 ? "A job did not work" : v.tasks + " jobs did not work");
+    if (v.livetv) set("livetv", "", "dot", "A source could not refresh");
+  });
 }
 const fitSetNav = () => {
   const nav = $(".setnav");
@@ -2516,84 +2622,87 @@ function wireEventRows() {
   });
 }
 const encTested = {};
-async function pageAdmin(tab, nid) {
-  const html = await adminPage(tab, nid);
-  const inner = afterRender;
-  afterRender = () => {
-    inner();
-    wireSetNav();
-    SaveBar.attach();
-  };
-  return html;
-}
-async function adminPage(tab, nid) {
-  if (tab === "casting") tab = "remote";
-  if (tab === "settings") tab = "general";
-  const groups = adminGroups();
-  const tabs = groups.flatMap((g) => g[1]);
-  if (!tab || !tabs.some((t) => t[0] === tab)) {
-    location.replace("#/admin/" + (me.admin ? "overview" : "home"));
-    return null;
-  }
-  const cur2 = tabs.find((t) => t[0] === tab);
-  document.title = cur2[1] + " · Settings · Aurora";
-  const grp = groups.find((g) => g[1].includes(cur2));
-  const head = `<div class="setwrap">${setNav(groups, tab)}<div class="admbody"><div class="admhead"><span class="hubic" style="--h:${GROUP_HUE[grp[0]] || 170}">${ic(cur2[2], 26)}</span><div><h1>${cur2[1]}</h1><p class="mut">${cur2[3] || ADMIN_BLURB[cur2[0]] || ""}</p></div></div>`, foot = "</div></div>";
-  const ago = (t) => {
-    if (!t) return "never";
-    const d = Date.now() / 1e3 - t;
-    return d < 90 ? "just now" : d < 5400 ? Math.round(d / 60) + " minutes ago" : d < 86400 * 2 ? Math.round(d / 3600) + " hours ago" : Math.round(d / 86400) + " days ago";
-  };
-  const bytes = (b) => b >= 2 ** 30 ? (b / 2 ** 30).toFixed(1) + " GB" : b >= 2 ** 20 ? (b / 2 ** 20).toFixed(1) + " MB" : Math.max(b ? 1 : 0, Math.round(b / 1024)) + " KB";
-  const ini = (n) => n.trim().split(/\s+/).map((w) => w[0]).join("").slice(0, 2).toUpperCase();
-  const val = (id) => $(id).value, flash = (el, msg, cls = "ok") => {
-    el.className = cls;
-    el.textContent = msg;
-  };
-  const sw = (id, on, label) => `<label class="swrow"><input type="checkbox" class="sw" id="${id}" ${on ? "checked" : ""}><span>${label}</span></label>`;
-  const kindName = { movie: "Movies", show: "TV shows", music: "Music" }, kindIcon = { movie: "film", show: "tv", music: "music" };
-  if (tab === "requestserver") return requestServerPage(head, foot, { sw, val, flash });
-  if (tab === "pass") {
-    const ps = await api("/pass");
-    const day = (ms) => new Date(ms).toLocaleDateString(void 0, { year: "numeric", month: "long", day: "numeric" });
-    const planName = { monthly: "Monthly", yearly: "Yearly", lifetime: "Lifetime" }[ps.plan] || "";
-    const after = async () => {
-      status = await (await fetch("/api/status")).json();
-      await boot();
-    };
+function pageAdmin(tab, nid) {
+  return __async(this, null, function* () {
+    const html = yield adminPage(tab, nid);
+    const inner = afterRender;
     afterRender = () => {
-      const msg = $("#pkm"), go = async (body, busy) => {
-        flash(msg, busy, "mut");
-        $("#pkmove").hidden = true;
-        try {
-          await api("/pass", "POST", body);
-          toast("Aurora Pass is active");
-          await after();
-        } catch (e) {
-          flash(msg, e.message, "err");
-          if (/already in use/.test(e.message)) $("#pkmove").hidden = false;
-          else if (body.key === void 0) after();
-        }
-      };
-      if ($("#pkgo")) {
-        $("#pkgo").onclick = () => go({ key: val("#pk") }, "Checking your key…");
-        $("#pk").onkeydown = (e) => {
-          if (e.key === "Enter") $("#pkgo").click();
-        };
-      }
-      $("#pkmove").onclick = () => {
-        if (confirm("Move this key to this server? The other server loses its Aurora Pass.")) go({ key: $("#pk") ? val("#pk") : "", move: true }, "Moving your key…");
-      };
-      if ($("#pkagain")) $("#pkagain").onclick = () => go({}, "Checking…");
-      if ($("#pkdel")) $("#pkdel").onclick = async () => {
-        if (!confirm("Remove the key from this server? You can then use it on another one.")) return;
-        await api("/pass", "DELETE");
-        toast("Key removed");
-        await after();
-      };
+      inner();
+      wireSetNav();
+      SaveBar.attach();
     };
-    const top = ps.active ? `<div class="note ok"><b>Aurora Pass is active.</b> Live TV and recording, watching away from home and graphics card conversion are switched on.</div>` : ps.problem ? `<div class="note bad"><b>Aurora Pass is not working.</b> ${esc(ps.problem)}</div>` : ps.required ? `<div class="note warn"><b>No Aurora Pass on this server.</b> Live TV and recording, watching away from home and graphics card conversion are switched off. Everything else works as before.</div>` : `<div class="note ok"><b>Nothing is locked yet.</b> Aurora Pass is not on sale yet, so every feature works without a key for now.</div>`;
-    const details = ps.hasKey ? `<div class="panel"><h2>Your pass</h2>
+    return html;
+  });
+}
+function adminPage(tab, nid) {
+  return __async(this, null, function* () {
+    if (tab === "casting") tab = "remote";
+    if (tab === "settings") tab = "general";
+    const groups = adminGroups();
+    const tabs = groups.flatMap((g) => g[1]);
+    if (!tab || !tabs.some((t) => t[0] === tab)) {
+      location.replace("#/admin/" + (me.admin ? "overview" : "home"));
+      return null;
+    }
+    const cur2 = tabs.find((t) => t[0] === tab);
+    document.title = cur2[1] + " · Settings · Aurora";
+    const grp = groups.find((g) => g[1].includes(cur2));
+    const head = `<div class="setwrap">${setNav(groups, tab)}<div class="admbody"><div class="admhead"><span class="hubic" style="--h:${GROUP_HUE[grp[0]] || 170}">${ic(cur2[2], 26)}</span><div><h1>${cur2[1]}</h1><p class="mut">${cur2[3] || ADMIN_BLURB[cur2[0]] || ""}</p></div></div>`, foot = "</div></div>";
+    const ago = (t) => {
+      if (!t) return "never";
+      const d = Date.now() / 1e3 - t;
+      return d < 90 ? "just now" : d < 5400 ? Math.round(d / 60) + " minutes ago" : d < 86400 * 2 ? Math.round(d / 3600) + " hours ago" : Math.round(d / 86400) + " days ago";
+    };
+    const bytes = (b) => b >= 2 ** 30 ? (b / 2 ** 30).toFixed(1) + " GB" : b >= 2 ** 20 ? (b / 2 ** 20).toFixed(1) + " MB" : Math.max(b ? 1 : 0, Math.round(b / 1024)) + " KB";
+    const ini = (n) => n.trim().split(/\s+/).map((w) => w[0]).join("").slice(0, 2).toUpperCase();
+    const val = (id) => $(id).value, flash = (el, msg, cls = "ok") => {
+      el.className = cls;
+      el.textContent = msg;
+    };
+    const sw = (id, on, label) => `<label class="swrow"><input type="checkbox" class="sw" id="${id}" ${on ? "checked" : ""}><span>${label}</span></label>`;
+    const kindName = { movie: "Movies", show: "TV shows", music: "Music" }, kindIcon = { movie: "film", show: "tv", music: "music" };
+    if (tab === "requestserver") return requestServerPage(head, foot, { sw, val, flash });
+    if (tab === "pass") {
+      const ps = yield api("/pass");
+      const day = (ms) => new Date(ms).toLocaleDateString(void 0, { year: "numeric", month: "long", day: "numeric" });
+      const planName = { monthly: "Monthly", yearly: "Yearly", lifetime: "Lifetime" }[ps.plan] || "";
+      const after = () => __async(this, null, function* () {
+        status = yield (yield fetch("/api/status")).json();
+        yield boot();
+      });
+      afterRender = () => {
+        const msg = $("#pkm"), go = (body, busy) => __async(this, null, function* () {
+          flash(msg, busy, "mut");
+          $("#pkmove").hidden = true;
+          try {
+            yield api("/pass", "POST", body);
+            toast("Aurora Pass is active");
+            yield after();
+          } catch (e) {
+            flash(msg, e.message, "err");
+            if (/already in use/.test(e.message)) $("#pkmove").hidden = false;
+            else if (body.key === void 0) after();
+          }
+        });
+        if ($("#pkgo")) {
+          $("#pkgo").onclick = () => go({ key: val("#pk") }, "Checking your key…");
+          $("#pk").onkeydown = (e) => {
+            if (e.key === "Enter") $("#pkgo").click();
+          };
+        }
+        $("#pkmove").onclick = () => {
+          if (confirm("Move this key to this server? The other server loses its Aurora Pass.")) go({ key: $("#pk") ? val("#pk") : "", move: true }, "Moving your key…");
+        };
+        if ($("#pkagain")) $("#pkagain").onclick = () => go({}, "Checking…");
+        if ($("#pkdel")) $("#pkdel").onclick = () => __async(this, null, function* () {
+          if (!confirm("Remove the key from this server? You can then use it on another one.")) return;
+          yield api("/pass", "DELETE");
+          toast("Key removed");
+          yield after();
+        });
+      };
+      const top = ps.active ? `<div class="note ok"><b>Aurora Pass is active.</b> Live TV and recording, watching away from home and graphics card conversion are switched on.</div>` : ps.problem ? `<div class="note bad"><b>Aurora Pass is not working.</b> ${esc(ps.problem)}</div>` : ps.required ? `<div class="note warn"><b>No Aurora Pass on this server.</b> Live TV and recording, watching away from home and graphics card conversion are switched off. Everything else works as before.</div>` : `<div class="note ok"><b>Nothing is locked yet.</b> Aurora Pass is not on sale yet, so every feature works without a key for now.</div>`;
+      const details = ps.hasKey ? `<div class="panel"><h2>Your pass</h2>
       <div class="frow"><label>Status</label>${ps.active ? pill("ok", "Active") : pill("bad", "Not working")}</div>
       <div class="frow"><label>Key</label><code>${esc(ps.key)}</code></div>
       ${planName ? `<div class="frow"><label>Plan</label><b>${planName}</b><span class="mut">${ps.plan === "lifetime" ? "Yours for good." : (ps.renews ? "Renews on " : "Runs until ") + day(ps.expires) + "."}</span></div>` : ""}
@@ -2603,186 +2712,186 @@ async function adminPage(tab, nid) {
       <div class="frow"><label>Aurora Pass key</label><input id="pk" type="text" placeholder="AURA-XXXXX-XXXXX-XXXXX-XXXXX" autocomplete="off" spellcheck="false" style="font-family:ui-monospace,Consolas,monospace;text-transform:uppercase"><button id="pkgo">Activate</button></div>
       <div class="frow"><button class="ghost" id="pkmove" hidden>Move the key to this server</button><span id="pkm"></span></div></div>
       <div class="panel"><h2>Don't have one?</h2><p class="mut">Aurora Pass adds live TV with the full guide, recording, watching away from home and faster conversion with your graphics card.</p><p><a href="${SITE}/pricing.html" target="_blank" rel="noopener"><button class="ghost">See plans and prices</button></a></p></div>`;
-    return head + top + details + foot;
-  }
-  if (tab === "overview") {
-    const [d, ls, s, ulist, tasks, srcs, bk, devs] = await Promise.all([
-      api("/dashboard"),
-      api("/libraries"),
-      api("/settings"),
-      api("/users").catch(() => []),
-      api("/tasks").catch(() => []),
-      api("/live/sources").catch(() => []),
-      api("/backups").catch(() => ({ backups: [] })),
-      api("/devices").catch(() => [])
-    ]);
-    libs = ls;
-    const hidden = store.get("fixhide", {}), hide = (k) => {
-      hidden[k] = Date.now();
-      for (const [x, t] of Object.entries(hidden)) if (Date.now() - t > 60 * 864e5) delete hidden[x];
-      store.set("fixhide", hidden);
-    };
-    const items = [];
-    const add = (key, tone, icon, title, text, acts, keep) => {
-      if (!hidden[key]) items.push({ key, tone, icon, title, text, acts, keep });
-    };
-    const dl = (s.ffmpegState || "").startsWith("downloading");
-    if (!s.ffmpegFound) add("ffmpeg", dl ? "warn" : "bad", "tune", dl ? "The sound and video converter is downloading" : "The sound and video converter is missing", dl ? "Until it finishes, some films play without sound." : "Some films play without sound until it is installed. Aurora retries the download by itself.", [["See details", "#/admin/transcoding"]], true);
-    if (d.remote.enabled && d.remote.state === "error") add("remote:" + d.remote.message, "bad", "net", "Watching away from home is not working", d.remote.message || "", [["Try again", "remote-retry", 1], ["See details", "#/admin/remote"]]);
-    for (const x of srcs || []) if (x.lastError) add(`src:${x.id}:${x.lastAt}`, "bad", "livetv", `Live TV could not refresh “${x.name}”`, x.lastError.charAt(0).toUpperCase() + x.lastError.slice(1) + (x.channels ? ". Its channels still play, but the guide may be out of date." : "."), [["Try again", "src:" + x.id, 1], ["Check the source", "#/admin/livetv"]]);
-    for (const t of tasks) if (t.lastAt && !t.ok && !t.running && !(t.id === "livetv" && (srcs || []).some((x) => x.lastError))) add(`task:${t.id}:${t.lastAt}`, "bad", "clock", `“${t.name}” did not work`, (t.result || "") + " · " + ago(t.lastAt), [["Try again", "task:" + t.id, 1], ["Details", "#/admin/tasks"]]);
-    const groups2 = groupEvents(d.alerts.filter((e) => !(e.kind === "server" && /^The task /.test(e.text))));
-    for (const g of groups2) {
-      const e = g.items[0], top = Math.max(...g.items.map((x) => x.id)), key = "ev:" + g.key + ":" + top;
-      const act = e.kind === "signin_failed" ? [["See them", "#/admin/activity/alert"]] : e.kind === "issue" ? [[reqOn() ? "Look at it" : "See history", reqOn() ? "#/issues" : "#/admin/activity/alert", 1]] : e.kind === "library" ? [["Look again", "scan", 1], ["Libraries", "#/admin/libraries"]] : e.kind === "request" ? [["Open requests", "#/requests", 1]] : /Aurora Pass/.test(e.text) ? [["Check your key", "#/admin/pass", 1]] : /^Recording/.test(e.text) ? [["Recordings", "#/live/recordings", 1]] : [["See history", "#/admin/activity/alert"]];
-      add(key, e.kind === "issue" ? "warn" : "bad", EV_ICON[e.kind] || "info", groupTitle(g), (e.detail ? e.detail + " · " : "") + ago(e.at), act);
+      return head + top + details + foot;
     }
-    const draw = () => items.map((x, i) => x.gone ? "" : `<div class="fx ${x.tone}" data-fx="${i}"><span class="fi">${ic(x.icon, 20)}</span><div class="fg"><b>${esc(x.title)}</b><span>${esc(x.text)}</span></div>
+    if (tab === "overview") {
+      const [d, ls, s, ulist, tasks, srcs, bk, devs] = yield Promise.all([
+        api("/dashboard"),
+        api("/libraries"),
+        api("/settings"),
+        api("/users").catch(() => []),
+        api("/tasks").catch(() => []),
+        api("/live/sources").catch(() => []),
+        api("/backups").catch(() => ({ backups: [] })),
+        api("/devices").catch(() => [])
+      ]);
+      libs = ls;
+      const hidden = store.get("fixhide", {}), hide = (k) => {
+        hidden[k] = Date.now();
+        for (const [x, t] of Object.entries(hidden)) if (Date.now() - t > 60 * 864e5) delete hidden[x];
+        store.set("fixhide", hidden);
+      };
+      const items = [];
+      const add = (key, tone, icon, title, text, acts, keep) => {
+        if (!hidden[key]) items.push({ key, tone, icon, title, text, acts, keep });
+      };
+      const dl = (s.ffmpegState || "").startsWith("downloading");
+      if (!s.ffmpegFound) add("ffmpeg", dl ? "warn" : "bad", "tune", dl ? "The sound and video converter is downloading" : "The sound and video converter is missing", dl ? "Until it finishes, some films play without sound." : "Some films play without sound until it is installed. Aurora retries the download by itself.", [["See details", "#/admin/transcoding"]], true);
+      if (d.remote.enabled && d.remote.state === "error") add("remote:" + d.remote.message, "bad", "net", "Watching away from home is not working", d.remote.message || "", [["Try again", "remote-retry", 1], ["See details", "#/admin/remote"]]);
+      for (const x of srcs || []) if (x.lastError) add(`src:${x.id}:${x.lastAt}`, "bad", "livetv", `Live TV could not refresh “${x.name}”`, x.lastError.charAt(0).toUpperCase() + x.lastError.slice(1) + (x.channels ? ". Its channels still play, but the guide may be out of date." : "."), [["Try again", "src:" + x.id, 1], ["Check the source", "#/admin/livetv"]]);
+      for (const t of tasks) if (t.lastAt && !t.ok && !t.running && !(t.id === "livetv" && (srcs || []).some((x) => x.lastError))) add(`task:${t.id}:${t.lastAt}`, "bad", "clock", `“${t.name}” did not work`, (t.result || "") + " · " + ago(t.lastAt), [["Try again", "task:" + t.id, 1], ["Details", "#/admin/tasks"]]);
+      const groups2 = groupEvents(d.alerts.filter((e) => !(e.kind === "server" && /^The task /.test(e.text))));
+      for (const g of groups2) {
+        const e = g.items[0], top = Math.max(...g.items.map((x) => x.id)), key = "ev:" + g.key + ":" + top;
+        const act = e.kind === "signin_failed" ? [["See them", "#/admin/activity/alert"]] : e.kind === "issue" ? [[reqOn() ? "Look at it" : "See history", reqOn() ? "#/issues" : "#/admin/activity/alert", 1]] : e.kind === "library" ? [["Look again", "scan", 1], ["Libraries", "#/admin/libraries"]] : e.kind === "request" ? [["Open requests", "#/requests", 1]] : /Aurora Pass/.test(e.text) ? [["Check your key", "#/admin/pass", 1]] : /^Recording/.test(e.text) ? [["Recordings", "#/live/recordings", 1]] : [["See history", "#/admin/activity/alert"]];
+        add(key, e.kind === "issue" ? "warn" : "bad", EV_ICON[e.kind] || "info", groupTitle(g), (e.detail ? e.detail + " · " : "") + ago(e.at), act);
+      }
+      const draw = () => items.map((x, i) => x.gone ? "" : `<div class="fx ${x.tone}" data-fx="${i}"><span class="fi">${ic(x.icon, 20)}</span><div class="fg"><b>${esc(x.title)}</b><span>${esc(x.text)}</span></div>
       <div class="fa">${x.acts.map(([l, a, pri]) => a.startsWith("#") ? `<a href="${esc(a)}"><button class="${pri ? "" : "ghost "}sm">${esc(l)}</button></a>` : `<button class="${pri ? "" : "ghost "}sm" data-do="${esc(a)}">${esc(l)}</button>`).join("")}${x.keep ? "" : `<button class="fxx" data-hide="${i}" title="Hide this" aria-label="Hide this">${ic("close", 18)}</button>`}</div></div>`).join("");
-    const phones = devs.some((x) => !/PC|Mac|Chromebook|^$/.test(x.device || ""));
-    const backupTask = tasks.find((t) => t.id === "backup");
-    const steps = [
-      [ls.length > 0, "Add your movies and shows", "#/admin/libraries", "Add a library"],
-      [ulist.length > 1 || hidden["step:people"], "Add the people who watch", "#/admin/users", "Add people", "people"],
-      [!!(s.tmdbKey || s.tmdbBuiltin), "Posters and descriptions", "#/admin/general", "Turn on"],
-      [!backupTask || backupTask.schedule && backupTask.schedule.mode !== "off", "Daily backups", "#/admin/tasks", "Turn on"],
-      [phones || hidden["step:phones"], "Phones and TVs", "#/admin/remote", "Show me", "phones"],
-      [d.remote.enabled && d.remote.state === "ok" || hidden["step:away"], "Watch away from home", "#/admin/remote", "Set up", "away"]
-    ];
-    const done = steps.filter((x) => x[0]).length, showSetup = done < steps.length && !hidden.setup;
-    const kinds = {};
-    ls.forEach((l) => kinds[l.kind] = (kinds[l.kind] || 0) + (l.items || 0));
-    const what = [["movie", "movie", "movies"], ["show", "episode", "episodes"], ["music", "song", "songs"]].filter(([k]) => kinds[k]).map(([k, a, b]) => `${kinds[k].toLocaleString()} ${kinds[k] === 1 ? a : b}`).join(" · ");
-    const newest = (bk.backups || []).reduce((a, b) => !a || b.at > a.at ? b : a, null);
-    const names = ulist.map((u) => u.name), people = names.slice(0, 3).join(", ") + (names.length > 3 ? ` and ${names.length - 3} more` : "");
-    const watchers = [...new Set(d.nowPlaying.map((n) => n.user))];
-    const glance = (to, big, label, sub) => `<a class="gl" href="#/admin/${to}"><span class="ga">${ic("chev", 18)}</span><b>${big}</b><span>${label}</span><em>${sub}</em></a>`;
-    const how = (h) => `<span class="how ${/^Convert/.test(h) ? "conv" : ""}">→ ${esc(h)}</span>`;
-    const live = (x) => (x.nowPlaying.length ? `<div class="sech"><h2>Watching now <span class="count">${x.nowPlaying.length}</span></h2></div><div class="nplist">${x.nowPlaying.map((n) => `<div class="np">
+      const phones = devs.some((x) => !/PC|Mac|Chromebook|^$/.test(x.device || ""));
+      const backupTask = tasks.find((t) => t.id === "backup");
+      const steps = [
+        [ls.length > 0, "Add your movies and shows", "#/admin/libraries", "Add a library"],
+        [ulist.length > 1 || hidden["step:people"], "Add the people who watch", "#/admin/users", "Add people", "people"],
+        [!!(s.tmdbKey || s.tmdbBuiltin), "Posters and descriptions", "#/admin/general", "Turn on"],
+        [!backupTask || backupTask.schedule && backupTask.schedule.mode !== "off", "Daily backups", "#/admin/tasks", "Turn on"],
+        [phones || hidden["step:phones"], "Phones and TVs", "#/admin/remote", "Show me", "phones"],
+        [d.remote.enabled && d.remote.state === "ok" || hidden["step:away"], "Watch away from home", "#/admin/remote", "Set up", "away"]
+      ];
+      const done = steps.filter((x) => x[0]).length, showSetup = done < steps.length && !hidden.setup;
+      const kinds = {};
+      ls.forEach((l) => kinds[l.kind] = (kinds[l.kind] || 0) + (l.items || 0));
+      const what = [["movie", "movie", "movies"], ["show", "episode", "episodes"], ["music", "song", "songs"]].filter(([k]) => kinds[k]).map(([k, a, b]) => `${kinds[k].toLocaleString()} ${kinds[k] === 1 ? a : b}`).join(" · ");
+      const newest = (bk.backups || []).reduce((a, b) => !a || b.at > a.at ? b : a, null);
+      const names = ulist.map((u) => u.name), people = names.slice(0, 3).join(", ") + (names.length > 3 ? ` and ${names.length - 3} more` : "");
+      const watchers = [...new Set(d.nowPlaying.map((n) => n.user))];
+      const glance = (to, big, label, sub) => `<a class="gl" href="#/admin/${to}"><span class="ga">${ic("chev", 18)}</span><b>${big}</b><span>${label}</span><em>${sub}</em></a>`;
+      const how = (h) => `<span class="how ${/^Convert/.test(h) ? "conv" : ""}">→ ${esc(h)}</span>`;
+      const live = (x) => (x.nowPlaying.length ? `<div class="sech"><h2>Watching now <span class="count">${x.nowPlaying.length}</span></h2></div><div class="nplist">${x.nowPlaying.map((n) => `<div class="np">
         <div class="nptop"><img src="${esc(n.poster || `/api/media/${n.mediaId}/thumb`)}" alt="" onerror="this.style.visibility='hidden'"><div class="g"><b>${esc(n.title)}</b>${n.sub ? `<span>${esc(n.sub)}</span>` : ""}<span>${clock(n.position)} / ${clock(n.duration)}${n.paused ? " · Paused" : ""}</span></div></div>
         <div class="npbar"><i style="width:${n.duration ? Math.min(100, n.position / n.duration * 100) : 0}%"></i></div>
         <div class="npdev">${ic("tv", 26)}<div><b>${esc(n.app)}</b><span>${esc(n.device)}</span><span>${esc(n.ip)}</span></div></div>
         ${[["Stream", n.stream, n.streamHow], ["Video", n.video, n.videoHow], ["Audio", n.audio, n.audioHow]].filter((r) => r[1] || r[2]).map((r) => `<div class="nprow"><label>${r[0]}</label><div><span>${esc(r[1] || "")}</span>${r[2] ? how(r[2]) : ""}</div></div>`).join("")}
         <div class="npuser">${esc(n.user)}</div></div>`).join("")}</div>` : "") + `<div class="sech"><h2>Lately</h2><a href="#/admin/activity">All history ${ic("chev", 16)}</a></div>` + (x.activity.length ? `<div class="fxlist feed">${eventRows(groupEvents(x.activity).slice(0, 6), { dated: true })}</div>` : '<div class="panel quiet">Nothing has happened yet.</div>');
-    const copyAddr = (t) => `<button class="crchip" data-copy="${esc(t)}" title="Copy this address">${esc(t.replace(/^https?:\/\//, ""))}${ic("copy", 14)}</button>`;
-    const ra = d.remote, n0 = items.length;
-    const heroLine = (n) => n ? `${n} ${n === 1 ? "thing needs" : "things need"} you` : "Everything is running smoothly";
-    const recount = () => {
-      const n = items.filter((x) => !x.gone).length, tone = n ? items.some((x) => !x.gone && x.tone === "bad") ? "bad" : "warn" : "ok";
-      $("#herot").textContent = heroLine(n);
-      $("#hero").className = "ovhero " + tone;
-      $("#heroic").innerHTML = ic(n ? "warn" : "check", 30);
-      $("#herop").textContent = n ? "Everything else is running normally. Each one has a button that sorts it out." : "Nothing needs you right now.";
-    };
-    const wire = () => {
-      $$("[data-hide]").forEach((b) => b.onclick = () => {
-        const x = items[+b.dataset.hide];
-        hide(x.key);
-        x.gone = true;
-        b.closest(".fx").remove();
-        recount();
-      });
-      $$("[data-do]").forEach((b) => b.onclick = async () => {
-        const a = b.dataset.do;
-        b.disabled = true;
-        try {
-          if (a === "install") {
-            if (!confirm("Install the update now? Aurora restarts, and anyone watching is paused for a moment.")) {
-              b.disabled = false;
+      const copyAddr = (t) => `<button class="crchip" data-copy="${esc(t)}" title="Copy this address">${esc(t.replace(/^https?:\/\//, ""))}${ic("copy", 14)}</button>`;
+      const ra = d.remote, n0 = items.length;
+      const heroLine = (n) => n ? `${n} ${n === 1 ? "thing needs" : "things need"} you` : "Everything is running smoothly";
+      const recount = () => {
+        const n = items.filter((x) => !x.gone).length, tone = n ? items.some((x) => !x.gone && x.tone === "bad") ? "bad" : "warn" : "ok";
+        $("#herot").textContent = heroLine(n);
+        $("#hero").className = "ovhero " + tone;
+        $("#heroic").innerHTML = ic(n ? "warn" : "check", 30);
+        $("#herop").textContent = n ? "Everything else is running normally. Each one has a button that sorts it out." : "Nothing needs you right now.";
+      };
+      const wire = () => {
+        $$("[data-hide]").forEach((b) => b.onclick = () => {
+          const x = items[+b.dataset.hide];
+          hide(x.key);
+          x.gone = true;
+          b.closest(".fx").remove();
+          recount();
+        });
+        $$("[data-do]").forEach((b) => b.onclick = () => __async(this, null, function* () {
+          const a = b.dataset.do;
+          b.disabled = true;
+          try {
+            if (a === "install") {
+              if (!confirm("Install the update now? Aurora restarts, and anyone watching is paused for a moment.")) {
+                b.disabled = false;
+                return;
+              }
+              toast("Downloading and checking the update…", { ms: 9e3 });
+              yield api("/update/apply", "POST");
+              updCache.r = null;
+              toast("Updated. Restarting…");
+              setTimeout(() => location.reload(), 6e3);
               return;
             }
-            toast("Downloading and checking the update…", { ms: 9e3 });
-            await api("/update/apply", "POST");
-            updCache.r = null;
-            toast("Updated. Restarting…");
-            setTimeout(() => location.reload(), 6e3);
-            return;
+            if (a === "scan") {
+              yield Promise.all(ls.map((l) => api(`/libraries/${l.id}/scan`, "POST")));
+              toast("Looking for new files…");
+            } else if (a === "remote-retry") {
+              yield api("/remote", "POST", { enabled: true });
+              toast("Trying again…");
+            } else if (a.startsWith("src:")) {
+              yield api(`/live/sources/${a.slice(4)}/refresh`, "POST");
+              toast("Refreshing the source…");
+            } else if (a.startsWith("task:")) {
+              yield api(`/tasks/${a.slice(5)}/run`, "POST");
+              toast("Started. It shows here again if it does not work.");
+            }
+            navCache.v = null;
+            const it = b.closest(".fx");
+            if (it && it.dataset.fx) {
+              items[+it.dataset.fx].gone = true;
+              it.remove();
+              recount();
+            }
+          } catch (e) {
+            toast(e.message, { type: "error" });
+            b.disabled = false;
           }
-          if (a === "scan") {
-            await Promise.all(ls.map((l) => api(`/libraries/${l.id}/scan`, "POST")));
-            toast("Looking for new files…");
-          } else if (a === "remote-retry") {
-            await api("/remote", "POST", { enabled: true });
-            toast("Trying again…");
-          } else if (a.startsWith("src:")) {
-            await api(`/live/sources/${a.slice(4)}/refresh`, "POST");
-            toast("Refreshing the source…");
-          } else if (a.startsWith("task:")) {
-            await api(`/tasks/${a.slice(5)}/run`, "POST");
-            toast("Started. It shows here again if it does not work.");
+        }));
+      };
+      afterRender = () => {
+        const t = setInterval(() => __async(this, null, function* () {
+          if (nid !== navId || !$("#dashlive")) return clearInterval(t);
+          if (document.hidden) return;
+          try {
+            $("#dashlive").innerHTML = live(yield api("/dashboard"));
+          } catch (e) {
           }
-          navCache.v = null;
-          const it = b.closest(".fx");
-          if (it && it.dataset.fx) {
-            items[+it.dataset.fx].gone = true;
-            it.remove();
-            recount();
-          }
-        } catch (e) {
-          toast(e.message, { type: "error" });
-          b.disabled = false;
-        }
-      });
-    };
-    afterRender = () => {
-      const t = setInterval(async () => {
-        if (nid !== navId || !$("#dashlive")) return clearInterval(t);
-        if (document.hidden) return;
-        try {
-          $("#dashlive").innerHTML = live(await api("/dashboard"));
-        } catch (e) {
-        }
-      }, 5e3);
-      wire();
-      $$("[data-step]").forEach((b) => b.onclick = (e) => {
-        e.preventDefault();
-        hide("step:" + b.dataset.step);
-        route();
-      });
-      if ($("#setuphide")) $("#setuphide").onclick = () => {
-        hide("setup");
-        $("#setup").remove();
-      };
-      $$("[data-copy]").forEach((b) => b.onclick = async () => {
-        try {
-          await navigator.clipboard.writeText(b.dataset.copy);
-          toast("Address copied");
-        } catch (e) {
-          toast(b.dataset.copy);
-        }
-      });
-      const rb = $("#dashrestart");
-      if (rb) rb.onclick = async () => {
-        if (!confirm("Restart the Aurora server now? Anything playing stops for a few seconds.")) return;
-        try {
-          await api("/restart", "POST");
-          toast("Restarting…");
-          setTimeout(() => location.reload(), 6e3);
-        } catch (e) {
-          toast(e.message, { type: "error" });
-        }
-      };
-      const sb = $("#dashscan");
-      if (sb) sb.onclick = async () => {
-        try {
-          await Promise.all(ls.map((l) => api(`/libraries/${l.id}/scan`, "POST")));
-          toast(ls.length ? "Looking for new files…" : "Add a library first");
-        } catch (e) {
-          toast(e.message, { type: "error" });
-        }
-      };
-      updateInfo().then((r) => {
-        if (!r || !$("#fixes0") || nid !== navId) return;
-        $("#upline").innerHTML = r.available ? `version <b>${esc(r.tag.replace(/^v/, ""))}</b> is ready` : "up to date";
-        if (!r.available || hidden["update:" + r.tag]) return;
-        items.unshift({ key: "update:" + r.tag, tone: "up", icon: "update", title: `Aurora ${r.tag.replace(/^v/, "")} is ready to install${r.required ? " (required)" : ""}`, text: r.manual || "It takes about a minute. Anyone watching is paused for a moment and carries on.", acts: r.manual ? [["How to update", "#/admin/updates", 1]] : [["Install now", "install", 1], ["What is new", "#/admin/updates"]] });
-        $("#fixes0").innerHTML = draw();
+        }), 5e3);
         wire();
-        recount();
-      }).catch(() => {
-      });
-    };
-    const page = head.replace(new RegExp('<div class="admhead">.*$', "s"), "") + `<div class="ovhero ${n0 ? items.some((x) => x.tone === "bad") ? "bad" : "warn" : "ok"}" id="hero">
+        $$("[data-step]").forEach((b) => b.onclick = (e) => {
+          e.preventDefault();
+          hide("step:" + b.dataset.step);
+          route();
+        });
+        if ($("#setuphide")) $("#setuphide").onclick = () => {
+          hide("setup");
+          $("#setup").remove();
+        };
+        $$("[data-copy]").forEach((b) => b.onclick = () => __async(this, null, function* () {
+          try {
+            yield navigator.clipboard.writeText(b.dataset.copy);
+            toast("Address copied");
+          } catch (e) {
+            toast(b.dataset.copy);
+          }
+        }));
+        const rb = $("#dashrestart");
+        if (rb) rb.onclick = () => __async(this, null, function* () {
+          if (!confirm("Restart the Aurora server now? Anything playing stops for a few seconds.")) return;
+          try {
+            yield api("/restart", "POST");
+            toast("Restarting…");
+            setTimeout(() => location.reload(), 6e3);
+          } catch (e) {
+            toast(e.message, { type: "error" });
+          }
+        });
+        const sb = $("#dashscan");
+        if (sb) sb.onclick = () => __async(this, null, function* () {
+          try {
+            yield Promise.all(ls.map((l) => api(`/libraries/${l.id}/scan`, "POST")));
+            toast(ls.length ? "Looking for new files…" : "Add a library first");
+          } catch (e) {
+            toast(e.message, { type: "error" });
+          }
+        });
+        updateInfo().then((r) => {
+          if (!r || !$("#fixes0") || nid !== navId) return;
+          $("#upline").innerHTML = r.available ? `version <b>${esc(r.tag.replace(/^v/, ""))}</b> is ready` : "up to date";
+          if (!r.available || hidden["update:" + r.tag]) return;
+          items.unshift({ key: "update:" + r.tag, tone: "up", icon: "update", title: `Aurora ${r.tag.replace(/^v/, "")} is ready to install${r.required ? " (required)" : ""}`, text: r.manual || "It takes about a minute. Anyone watching is paused for a moment and carries on.", acts: r.manual ? [["How to update", "#/admin/updates", 1]] : [["Install now", "install", 1], ["What is new", "#/admin/updates"]] });
+          $("#fixes0").innerHTML = draw();
+          wire();
+          recount();
+        }).catch(() => {
+        });
+      };
+      const page = head.replace(/<div class="admhead">[\s\S]*$/, "") + `<div class="ovhero ${n0 ? items.some((x) => x.tone === "bad") ? "bad" : "warn" : "ok"}" id="hero">
         <span class="ovic" id="heroic">${ic(n0 ? "warn" : "check", 30)}</span>
         <div class="ovt"><h1 id="herot">${heroLine(n0)}</h1><p id="herop">${n0 ? "Everything else is running normally. Each one has a button that sorts it out." : "Nothing needs you right now."}</p></div>
         <div class="ovmeta"><b>${esc(d.name)}</b><span>Version ${esc(d.version)} · <span id="upline">checking for updates…</span></span>
@@ -2799,170 +2908,170 @@ async function adminPage(tab, nid) {
           <div class="crway"><label>Away from home</label>${!ra.enabled ? '<span class="mut">Switched off</span>' : ra.state === "ok" ? copyAddr(ra.url) : ra.state === "error" ? '<span class="err">Not working</span>' : '<span class="mut">Setting up…</span>'}</div>
           <div class="crway"><label>Ports</label><span>Web ${d.httpPort}${d.httpsPort ? " · Secure " + d.httpsPort : ""}</span></div>
           <a href="#/admin/remote"><button class="ghost sm">${ic("devices", 15)}&nbsp; Set up phones and TVs</button></a></div></aside></div>` + foot;
-    return page;
-  }
-  if (tab === "activity") {
-    const f = (location.hash.match(/\/activity\/(\w+)/) || [])[1] || "all";
-    const FILTERS = [["all", "Everything"], ["alert", "Needs attention"], ["signins", "Sign-ins"], ["watching", "Watching"], ["changes", "Changes"], ["problems", "Problems reported"]];
-    const kindsOf = { signins: ["signin", "signin_failed"], watching: ["play", "stop", "finish"], changes: ["library", "update", "server", "setup", "key", "user", "request"], problems: ["issue"] };
-    const all = await api("/activity?limit=500" + (f === "alert" ? "&level=alert" : ""));
-    const list = kindsOf[f] ? all.filter((e) => kindsOf[f].includes(e.kind)) : all;
-    const alerts = f === "alert" ? all.length : (await api("/activity?limit=500&level=alert").catch(() => [])).filter((e) => Date.now() / 1e3 - e.at < 14 * 86400).length;
-    const days = [];
-    for (const g of groupEvents(list)) {
-      const d = dayOf(g.items[0].at);
-      if (!days.length || days[days.length - 1][0] !== d) days.push([d, []]);
-      days[days.length - 1][1].push(g);
+      return page;
     }
-    afterRender = () => wireEventRows();
-    return head + `<div class="chips">${FILTERS.map(([k, n]) => `<a href="#/admin/activity${k === "all" ? "" : "/" + k}" class="${k === f ? "on" : ""}">${n}${k === "alert" && alerts ? `<em>${alerts}</em>` : ""}</a>`).join("")}</div>
+    if (tab === "activity") {
+      const f = (location.hash.match(/\/activity\/(\w+)/) || [])[1] || "all";
+      const FILTERS = [["all", "Everything"], ["alert", "Needs attention"], ["signins", "Sign-ins"], ["watching", "Watching"], ["changes", "Changes"], ["problems", "Problems reported"]];
+      const kindsOf = { signins: ["signin", "signin_failed"], watching: ["play", "stop", "finish"], changes: ["library", "update", "server", "setup", "key", "user", "request"], problems: ["issue"] };
+      const all = yield api("/activity?limit=500" + (f === "alert" ? "&level=alert" : ""));
+      const list = kindsOf[f] ? all.filter((e) => kindsOf[f].includes(e.kind)) : all;
+      const alerts = f === "alert" ? all.length : (yield api("/activity?limit=500&level=alert").catch(() => [])).filter((e) => Date.now() / 1e3 - e.at < 14 * 86400).length;
+      const days = [];
+      for (const g of groupEvents(list)) {
+        const d = dayOf(g.items[0].at);
+        if (!days.length || days[days.length - 1][0] !== d) days.push([d, []]);
+        days[days.length - 1][1].push(g);
+      }
+      afterRender = () => wireEventRows();
+      return head + `<div class="chips">${FILTERS.map(([k, n]) => `<a href="#/admin/activity${k === "all" ? "" : "/" + k}" class="${k === f ? "on" : ""}">${n}${k === "alert" && alerts ? `<em>${alerts}</em>` : ""}</a>`).join("")}</div>
     ${days.length ? days.map(([d, gs]) => `<div class="sech"><h2>${esc(d)}</h2></div><div class="fxlist feed">${eventRows(gs, { expand: true })}</div>`).join("") : `<div class="panel quiet">${f === "all" ? "Nothing has happened yet." : "Nothing like that has happened."}</div>`}` + foot;
-  }
-  if (tab === "libraries") {
-    const ls = await api("/libraries");
-    libs = ls;
-    if (ls.some((l) => l.scanning)) setTimeout(function again() {
-      if (nid !== navId) return;
-      if (editing()) return setTimeout(again, 2500);
-      route();
-    }, 2500);
-    afterRender = () => {
-      $("#browse").onclick = () => browse(val("#lp"));
-      $("#addlib").onclick = async () => {
-        try {
-          await api("/libraries", "POST", { name: val("#ln"), kind: val("#lk"), path: val("#lp") });
-          toast("Library added. Scanning…");
-          await boot();
-          location.hash = "/admin/libraries";
-        } catch (e) {
-          flash($("#le"), e.message, "err");
-        }
-      };
-      $$("[data-scan]").forEach((b) => b.onclick = async () => {
-        await api(`/libraries/${b.dataset.scan}/scan`, "POST");
-        toast("Scan started");
-        setTimeout(route, 800);
-      });
-      $$("[data-rematch]").forEach((b) => b.onclick = async () => {
-        await api(`/libraries/${b.dataset.rematch}/scan?rematch=1`, "POST");
-        toast("Looking up posters and descriptions again…");
-        setTimeout(route, 800);
-      });
-      $$("[data-addpath]").forEach((b) => b.onclick = () => {
-        modal(`<h2 style="margin-top:0">Add a folder to ${esc(b.dataset.name)}</h2><p class="mut">A library can hold several folders, for example one on each drive. Everything in them shows up together.</p>
+    }
+    if (tab === "libraries") {
+      const ls = yield api("/libraries");
+      libs = ls;
+      if (ls.some((l) => l.scanning)) setTimeout(function again() {
+        if (nid !== navId) return;
+        if (editing()) return setTimeout(again, 2500);
+        route();
+      }, 2500);
+      afterRender = () => {
+        $("#browse").onclick = () => browse(val("#lp"));
+        $("#addlib").onclick = () => __async(this, null, function* () {
+          try {
+            yield api("/libraries", "POST", { name: val("#ln"), kind: val("#lk"), path: val("#lp") });
+            toast("Library added. Scanning…");
+            yield boot();
+            location.hash = "/admin/libraries";
+          } catch (e) {
+            flash($("#le"), e.message, "err");
+          }
+        });
+        $$("[data-scan]").forEach((b) => b.onclick = () => __async(this, null, function* () {
+          yield api(`/libraries/${b.dataset.scan}/scan`, "POST");
+          toast("Scan started");
+          setTimeout(route, 800);
+        }));
+        $$("[data-rematch]").forEach((b) => b.onclick = () => __async(this, null, function* () {
+          yield api(`/libraries/${b.dataset.rematch}/scan?rematch=1`, "POST");
+          toast("Looking up posters and descriptions again…");
+          setTimeout(route, 800);
+        }));
+        $$("[data-addpath]").forEach((b) => b.onclick = () => {
+          modal(`<h2 style="margin-top:0">Add a folder to ${esc(b.dataset.name)}</h2><p class="mut">A library can hold several folders, for example one on each drive. Everything in them shows up together.</p>
           <div class="frow"><input id="ap" type="text" placeholder="E:&#92;More Movies" style="flex:1"><button class="ghost" id="apbrowse">Browse…</button></div><div id="apbox"></div>
           <div class="frow"><button id="apgo">Add folder</button><button class="ghost" data-close>Cancel</button><span id="apm" class="err"></span></div>`);
-        $("#apbrowse").onclick = () => browse(val("#ap"), "#ap", "#apbox");
-        focusBox($("#ap"));
-        $("#apgo").onclick = async () => {
+          $("#apbrowse").onclick = () => browse(val("#ap"), "#ap", "#apbox");
+          focusBox($("#ap"));
+          $("#apgo").onclick = () => __async(this, null, function* () {
+            try {
+              yield api(`/libraries/${b.dataset.addpath}/paths`, "POST", { path: val("#ap") });
+              closeModal();
+              toast("Folder added. Scanning…");
+              route();
+            } catch (e) {
+              $("#apm").textContent = e.message;
+            }
+          });
+        });
+        $$("[data-delpath]").forEach((b) => b.onclick = () => __async(this, null, function* () {
+          if (!confirm("Take this folder out of the library?  " + b.dataset.path + "  Its titles leave Aurora, along with their watch history. The files stay on the disk.")) return;
           try {
-            await api(`/libraries/${b.dataset.addpath}/paths`, "POST", { path: val("#ap") });
-            closeModal();
-            toast("Folder added. Scanning…");
+            yield api(`/libraries/${b.dataset.delpath}/paths?path=${enc(b.dataset.path)}`, "DELETE");
+            toast("Folder taken out");
             route();
           } catch (e) {
-            $("#apm").textContent = e.message;
+            toast(e.message, { type: "error" });
           }
-        };
-      });
-      $$("[data-delpath]").forEach((b) => b.onclick = async () => {
-        if (!confirm("Take this folder out of the library?  " + b.dataset.path + "  Its titles leave Aurora, along with their watch history. The files stay on the disk.")) return;
-        try {
-          await api(`/libraries/${b.dataset.delpath}/paths?path=${enc(b.dataset.path)}`, "DELETE");
-          toast("Folder taken out");
-          route();
-        } catch (e) {
-          toast(e.message, { type: "error" });
-        }
-      });
-      $$("[data-dellib]").forEach((b) => b.onclick = async () => {
-        if (confirm("Remove this library from Aurora? Your files stay on the disk.")) {
-          await api("/libraries/" + b.dataset.dellib, "DELETE");
-          boot();
-        }
-      });
-    };
-    return head + `<div class="libs">${ls.map((l) => {
-      var _a2, _b;
-      return `<div class="panel lib"><div class="libic">${ic(kindIcon[l.kind] || "folder", 26)}</div><div class="g"><b>${esc(l.name)}</b> ${l.scanning ? pill("warn", "Scanning…") : pill("ok", "Up to date")}<div class="mut">${kindName[l.kind] || esc(l.kind)} · ${(_a2 = l.items) != null ? _a2 : 0} ${l.kind === "music" ? "songs" : l.kind === "show" ? "episodes" : "films"}</div><div class="lpaths">${(((_b = l.paths) == null ? void 0 : _b.length) ? l.paths : [l.path]).map((f) => `<span class="lpath"><code>${esc(f)}</code>${(l.paths || []).length > 1 ? `<button class="ib" data-delpath="${l.id}" data-path="${esc(f)}" title="Take this folder out of the library" aria-label="Take folder ${esc(f)} out of the library">${ic("close", 16)}</button>` : ""}</span>`).join("")}</div></div>
+        }));
+        $$("[data-dellib]").forEach((b) => b.onclick = () => __async(this, null, function* () {
+          if (confirm("Remove this library from Aurora? Your files stay on the disk.")) {
+            yield api("/libraries/" + b.dataset.dellib, "DELETE");
+            boot();
+          }
+        }));
+      };
+      return head + `<div class="libs">${ls.map((l) => {
+        var _a2, _b;
+        return `<div class="panel lib"><div class="libic">${ic(kindIcon[l.kind] || "folder", 26)}</div><div class="g"><b>${esc(l.name)}</b> ${l.scanning ? pill("warn", "Scanning…") : pill("ok", "Up to date")}<div class="mut">${kindName[l.kind] || esc(l.kind)} · ${(_a2 = l.items) != null ? _a2 : 0} ${l.kind === "music" ? "songs" : l.kind === "show" ? "episodes" : "films"}</div><div class="lpaths">${(((_b = l.paths) == null ? void 0 : _b.length) ? l.paths : [l.path]).map((f) => `<span class="lpath"><code>${esc(f)}</code>${(l.paths || []).length > 1 ? `<button class="ib" data-delpath="${l.id}" data-path="${esc(f)}" title="Take this folder out of the library" aria-label="Take folder ${esc(f)} out of the library">${ic("close", 16)}</button>` : ""}</span>`).join("")}</div></div>
       <div class="libact"><button class="ghost sm" data-addpath="${l.id}" data-name="${esc(l.name)}" title="Add another folder to this library, for example on a second drive">Add folder</button><button class="ghost sm" data-scan="${l.id}" title="Look for new, changed and deleted files now">Scan for new files</button>${l.kind === "music" ? "" : `<button class="ghost sm" data-rematch="${l.id}" title="Look up every poster and description again. Matches you fixed by hand are kept.">Refresh posters</button>`}<button class="danger sm" data-dellib="${l.id}">Remove</button></div></div>`;
-    }).join("") || '<div class="panel"><p class="mut">No libraries yet. Add your first one below.</p></div>'}</div>
+      }).join("") || '<div class="panel"><p class="mut">No libraries yet. Add your first one below.</p></div>'}</div>
     <div class="panel"><h2>Add a library</h2><p class="mut">Pick a folder on this ${PC}. Aurora scans it now, and again by itself: every hour unless you choose another schedule under <a class="acc" href="#/admin/tasks">Automations</a>. You can add more folders to the library afterwards.</p>
     <div class="frow"><label>What is in it?</label><select id="lk"><option value="movie">Movies</option><option value="show">TV shows</option><option value="music">Music</option></select></div>
     <div class="frow"><label>Folder</label><input id="lp" type="text" placeholder="${egPath("D:\\Media\\Movies", "/srv/media/Movies")}"><button class="ghost" id="browse">Browse…</button></div><div id="fsbox"></div>
     <div class="frow"><label>Name</label><input id="ln" type="text" placeholder="Movies"><span class="mut">Shown in the menu</span></div>
     <div class="frow"><label></label><button id="addlib">Add library</button><span id="le"></span></div></div>` + foot;
-  }
-  if (tab === "users") {
-    const users = await api("/users");
-    afterRender = () => {
-      $("#adduser").onclick = async () => {
-        try {
-          await api("/users", "POST", { name: val("#nu"), password: val("#np"), admin: $("#na").checked });
-          toast("User added");
-          route();
-        } catch (e) {
-          flash($("#ue"), e.message, "err");
-        }
-      };
-      $$("[data-resetpw]").forEach((b) => b.onclick = () => {
-        modal(`<h2 style="margin-top:0">New password for ${esc(b.dataset.name)}</h2><p class="mut">Their devices are signed out and must sign in with the new password.</p><div class="frow"><input id="rp" type="password" placeholder="At least 6 characters" autocomplete="new-password" style="flex:1"></div><div class="frow"><button id="rpgo">Set password</button><button class="ghost" data-close>Cancel</button><span id="rpm" class="err"></span></div>`);
-        focusBox($("#rp"));
-        $("#rpgo").onclick = async () => {
+    }
+    if (tab === "users") {
+      const users = yield api("/users");
+      afterRender = () => {
+        $("#adduser").onclick = () => __async(this, null, function* () {
           try {
-            await api(`/users/${b.dataset.resetpw}/password`, "POST", { password: val("#rp") });
-            closeModal();
-            toast("Password changed");
+            yield api("/users", "POST", { name: val("#nu"), password: val("#np"), admin: $("#na").checked });
+            toast("User added");
+            route();
           } catch (e) {
-            $("#rpm").textContent = e.message;
+            flash($("#ue"), e.message, "err");
           }
-        };
-      });
-      $$("[data-deluser]").forEach((b) => b.onclick = async () => {
-        if (confirm("Delete this user and their watch history?")) {
-          await api("/users/" + b.dataset.deluser, "DELETE");
-          route();
-        }
-      });
-    };
-    return head + `<div class="panel flush"><div class="health">${users.map((u) => `<div class="hrow"><span class="av">${esc(ini(u.name))}</span><div class="g"><b>${esc(u.name)}</b><span>${u.admin ? "Administrator: can change settings and manage users" : "Viewer: can watch and listen"}</span></div>${u.id === me.id ? pill("off", "You") + '<a href="#/admin/profile"><button class="ghost sm">Change password</button></a>' : `<div class="libact"><button class="ghost sm" data-resetpw="${u.id}" data-name="${esc(u.name)}">Reset password</button><button class="danger sm" data-deluser="${u.id}">Delete</button></div>`}</div>`).join("")}</div></div>
+        });
+        $$("[data-resetpw]").forEach((b) => b.onclick = () => {
+          modal(`<h2 style="margin-top:0">New password for ${esc(b.dataset.name)}</h2><p class="mut">Their devices are signed out and must sign in with the new password.</p><div class="frow"><input id="rp" type="password" placeholder="At least 6 characters" autocomplete="new-password" style="flex:1"></div><div class="frow"><button id="rpgo">Set password</button><button class="ghost" data-close>Cancel</button><span id="rpm" class="err"></span></div>`);
+          focusBox($("#rp"));
+          $("#rpgo").onclick = () => __async(this, null, function* () {
+            try {
+              yield api(`/users/${b.dataset.resetpw}/password`, "POST", { password: val("#rp") });
+              closeModal();
+              toast("Password changed");
+            } catch (e) {
+              $("#rpm").textContent = e.message;
+            }
+          });
+        });
+        $$("[data-deluser]").forEach((b) => b.onclick = () => __async(this, null, function* () {
+          if (confirm("Delete this user and their watch history?")) {
+            yield api("/users/" + b.dataset.deluser, "DELETE");
+            route();
+          }
+        }));
+      };
+      return head + `<div class="panel flush"><div class="health">${users.map((u) => `<div class="hrow"><span class="av">${esc(ini(u.name))}</span><div class="g"><b>${esc(u.name)}</b><span>${u.admin ? "Administrator: can change settings and manage users" : "Viewer: can watch and listen"}</span></div>${u.id === me.id ? pill("off", "You") + '<a href="#/admin/profile"><button class="ghost sm">Change password</button></a>' : `<div class="libact"><button class="ghost sm" data-resetpw="${u.id}" data-name="${esc(u.name)}">Reset password</button><button class="danger sm" data-deluser="${u.id}">Delete</button></div>`}</div>`).join("")}</div></div>
     <div class="panel"><h2>Add a user</h2>
     <div class="frow"><label>Username</label><input id="nu" type="text" placeholder="For example: Sam" autocomplete="off"></div>
     <div class="frow"><label>Password</label><input id="np" type="password" placeholder="At least 6 characters" autocomplete="new-password"></div>
     <div class="frow"><label></label>${sw("na", false, "Administrator (can change settings and manage users)")}</div>
     <div class="frow"><label></label><button id="adduser">Add user</button><span id="ue"></span></div></div>` + foot;
-  }
-  if (tab === "home") {
-    const rows = [
-      ["featured", "Featured banner", "The large rotating picture at the top."],
-      ["continue", "Continue Watching", "Things you started and did not finish."],
-      ["nextup", "Next Up", "The next episode of shows you are watching."],
-      ["movies", "Recently Added Movies", ""],
-      ["shows", "TV Shows", ""],
-      ["episodes", "Recently Added Episodes", ""],
-      ["browse", "Browse", "Shortcuts to each library and My List."]
-    ];
-    const hid = new Set(prefs.hideRows || []);
-    afterRender = () => $$("[data-row]").forEach((c) => c.onchange = () => {
-      c.checked ? hid.delete(c.dataset.row) : hid.add(c.dataset.row);
-      savePrefs({ hideRows: [...hid] });
-    });
-    return head + `<div class="panel flush">${rows.map(([k, n, d]) => `<label class="hrow pick"><div class="g"><b>${n}</b>${d ? `<span>${d}</span>` : ""}</div><input type="checkbox" class="sw" data-row="${k}" ${hid.has(k) ? "" : "checked"} aria-label="${n}"></label>`).join("")}</div>
+    }
+    if (tab === "home") {
+      const rows = [
+        ["featured", "Featured banner", "The large rotating picture at the top."],
+        ["continue", "Continue Watching", "Things you started and did not finish."],
+        ["nextup", "Next Up", "The next episode of shows you are watching."],
+        ["movies", "Recently Added Movies", ""],
+        ["shows", "TV Shows", ""],
+        ["episodes", "Recently Added Episodes", ""],
+        ["browse", "Browse", "Shortcuts to each library and My List."]
+      ];
+      const hid = new Set(prefs.hideRows || []);
+      afterRender = () => $$("[data-row]").forEach((c) => c.onchange = () => {
+        c.checked ? hid.delete(c.dataset.row) : hid.add(c.dataset.row);
+        savePrefs({ hideRows: [...hid] });
+      });
+      return head + `<div class="panel flush">${rows.map(([k, n, d]) => `<label class="hrow pick"><div class="g"><b>${n}</b>${d ? `<span>${d}</span>` : ""}</div><input type="checkbox" class="sw" data-row="${k}" ${hid.has(k) ? "" : "checked"} aria-label="${n}"></label>`).join("")}</div>
     <p class="mut">A row only appears when it has something in it.</p>` + foot;
-  }
-  if (tab === "playback") {
-    const langs = (sel) => LANGS.map((l) => `<option value="${l[0]}" ${sel === l[0] ? "selected" : ""}>${l[1]}</option>`).join("");
-    const mode = prefs.subMode || "remember";
-    afterRender = () => {
-      $("#pa").onchange = () => {
-        store.set("alang", "");
-        savePrefs({ audioLang: val("#pa") });
+    }
+    if (tab === "playback") {
+      const langs = (sel) => LANGS.map((l) => `<option value="${l[0]}" ${sel === l[0] ? "selected" : ""}>${l[1]}</option>`).join("");
+      const mode = prefs.subMode || "remember";
+      afterRender = () => {
+        $("#pa").onchange = () => {
+          store.set("alang", "");
+          savePrefs({ audioLang: val("#pa") });
+        };
+        $("#pm").onchange = () => savePrefs({ subMode: val("#pm") });
+        $("#pl").onchange = () => savePrefs({ subLang: val("#pl") });
+        $("#pn").onchange = () => savePrefs({ autoNext: $("#pn").checked });
       };
-      $("#pm").onchange = () => savePrefs({ subMode: val("#pm") });
-      $("#pl").onchange = () => savePrefs({ subLang: val("#pl") });
-      $("#pn").onchange = () => savePrefs({ autoNext: $("#pn").checked });
-    };
-    return head + `<div class="panel"><h2>Sound</h2>
+      return head + `<div class="panel"><h2>Sound</h2>
     <div class="frow"><label>Preferred language</label><select id="pa"><option value="">The file's own default</option>${langs(prefs.audioLang || "")}</select></div>
     <p class="mut">When a film has more than one soundtrack, Aurora starts with this language if the film has it.</p></div>
     <div class="panel"><h2>Subtitles</h2>
@@ -2970,57 +3079,57 @@ async function adminPage(tab, nid) {
     <div class="frow"><label>Preferred language</label><select id="pl">${langs(prefs.subLang || "eng")}</select></div></div>
     <div class="panel"><h2>TV shows</h2>${sw("pn", prefs.autoNext !== false, "Play the next episode automatically")}
     <p class="mut">When an episode ends, the next one starts after a short countdown.</p></div>` + foot;
-  }
-  if (tab === "subtitles") {
-    const opt = (v, n, c) => `<option value="${v}" ${c === v ? "selected" : ""}>${n}</option>`;
-    const show = () => {
-      const b = $("#subdemo span");
-      if (!b) return;
-      const c = cueStyle();
-      b.style.cssText = `font-size:${c.size * 0.22}px;color:${c.color};background:${c.bg};text-shadow:${c.shadow};padding:2px 8px;border-radius:4px`;
-    };
-    afterRender = () => {
-      show();
-      ["ss", "sc", "sb"].forEach((id) => $("#" + id).onchange = async () => {
-        await savePrefs({ subSize: val("#ss"), subColor: val("#sc"), subBack: val("#sb") });
+    }
+    if (tab === "subtitles") {
+      const opt = (v, n, c) => `<option value="${v}" ${c === v ? "selected" : ""}>${n}</option>`;
+      const show = () => {
+        const b = $("#subdemo span");
+        if (!b) return;
+        const c = cueStyle();
+        b.style.cssText = `font-size:${c.size * 0.22}px;color:${c.color};background:${c.bg};text-shadow:${c.shadow};padding:2px 8px;border-radius:4px`;
+      };
+      afterRender = () => {
         show();
-      });
-    };
-    return head + `<div class="panel"><div id="subdemo"><span>This is how subtitles will look.</span></div>
+        ["ss", "sc", "sb"].forEach((id) => $("#" + id).onchange = () => __async(this, null, function* () {
+          yield savePrefs({ subSize: val("#ss"), subColor: val("#sc"), subBack: val("#sb") });
+          show();
+        }));
+      };
+      return head + `<div class="panel"><div id="subdemo"><span>This is how subtitles will look.</span></div>
     <div class="frow"><label>Text size</label><select id="ss">${opt("small", "Small", prefs.subSize)}${opt("normal", "Normal", prefs.subSize || "normal")}${opt("large", "Large", prefs.subSize)}${opt("huge", "Extra large", prefs.subSize)}</select></div>
     <div class="frow"><label>Text colour</label><select id="sc">${opt("white", "White", prefs.subColor || "white")}${opt("yellow", "Yellow", prefs.subColor)}</select></div>
     <div class="frow"><label>Behind the text</label><select id="sb">${opt("box", "A dark box", prefs.subBack || "box")}${opt("shadow", "A soft shadow only", prefs.subBack)}</select></div>
     <p class="mut">These choices apply in web browsers. The Android app uses the phone's or TV's own caption style. Subtitles that are pictures (from discs) cannot be restyled.</p></div>` + foot;
-  }
-  if (tab === "profile") {
-    afterRender = () => {
-      $("#pwgo").onclick = async () => {
-        if (val("#pw2") !== val("#pw3")) return flash($("#pwm"), "The two new passwords do not match.", "err");
-        try {
-          await api("/me/password", "POST", { old: val("#pw1"), new: val("#pw2") });
-          flash($("#pwm"), "Password changed.");
-          ["pw1", "pw2", "pw3"].forEach((i) => $("#" + i).value = "");
-        } catch (e) {
-          flash($("#pwm"), e.message, "err");
-        }
+    }
+    if (tab === "profile") {
+      afterRender = () => {
+        $("#pwgo").onclick = () => __async(this, null, function* () {
+          if (val("#pw2") !== val("#pw3")) return flash($("#pwm"), "The two new passwords do not match.", "err");
+          try {
+            yield api("/me/password", "POST", { old: val("#pw1"), new: val("#pw2") });
+            flash($("#pwm"), "Password changed.");
+            ["pw1", "pw2", "pw3"].forEach((i) => $("#" + i).value = "");
+          } catch (e) {
+            flash($("#pwm"), e.message, "err");
+          }
+        });
+        $("#out").onclick = () => __async(this, null, function* () {
+          yield api("/logout", "POST");
+          stopAll();
+          me = null;
+          boot();
+        });
+        if ($("#pemgo")) $("#pemgo").onclick = () => __async(this, null, function* () {
+          try {
+            yield api("/rq/me/email", "PUT", { email: val("#pem") });
+            RQ.me.email = val("#pem").trim();
+            flash($("#pemm"), "Saved.");
+          } catch (e) {
+            flash($("#pemm"), e.message, "err");
+          }
+        });
       };
-      $("#out").onclick = async () => {
-        await api("/logout", "POST");
-        stopAll();
-        me = null;
-        boot();
-      };
-      if ($("#pemgo")) $("#pemgo").onclick = async () => {
-        try {
-          await api("/rq/me/email", "PUT", { email: val("#pem") });
-          RQ.me.email = val("#pem").trim();
-          flash($("#pemm"), "Saved.");
-        } catch (e) {
-          flash($("#pemm"), e.message, "err");
-        }
-      };
-    };
-    return head + `<div class="panel flush"><div class="hrow"><span class="av">${esc(ini(me.name))}</span><div class="g"><b>${esc(me.name)}</b><span>${me.admin ? "Administrator: can change settings and manage users" : "Viewer: can watch and listen"}</span></div><button class="ghost sm" id="out">Sign out</button></div></div>
+      return head + `<div class="panel flush"><div class="hrow"><span class="av">${esc(ini(me.name))}</span><div class="g"><b>${esc(me.name)}</b><span>${me.admin ? "Administrator: can change settings and manage users" : "Viewer: can watch and listen"}</span></div><button class="ghost sm" id="out">Sign out</button></div></div>
     ${reqOn() ? `<div class="panel"><h2>Email for news</h2><p class="mut">When this server sends email, you hear here about your requests and the problems you report.</p>
     <div class="frow"><label>Email address</label><input id="pem" type="email" value="${esc(RQ.me && RQ.me.email || "")}" placeholder="you@example.com" autocomplete="email"><button id="pemgo">Save</button><span id="pemm"></span></div></div>` : ""}
     <div class="panel"><h2>Change password</h2>
@@ -3028,22 +3137,22 @@ async function adminPage(tab, nid) {
     <div class="frow"><label>New password</label><input id="pw2" type="password" placeholder="At least 6 characters" autocomplete="new-password"></div>
     <div class="frow"><label>New password again</label><input id="pw3" type="password" autocomplete="new-password"></div>
     <div class="frow"><label></label><button id="pwgo">Change password</button><span id="pwm"></span></div></div>` + foot;
-  }
-  if (tab === "general") {
-    const s = await api("/settings");
-    afterRender = () => {
-      $("#save").onclick = async () => {
-        try {
-          await api("/settings", "PUT", __spreadProps(__spreadValues({}, s), { serverName: val("#sn").trim(), tmdbKey: val("#tm") }));
-          flash($("#sv"), "");
-          SaveBar.saved();
-        } catch (e) {
-          flash($("#sv"), e.message, "err");
-          SaveBar.failed(e.message);
-        }
+    }
+    if (tab === "general") {
+      const s = yield api("/settings");
+      afterRender = () => {
+        $("#save").onclick = () => __async(this, null, function* () {
+          try {
+            yield api("/settings", "PUT", __spreadProps(__spreadValues({}, s), { serverName: val("#sn").trim(), tmdbKey: val("#tm") }));
+            flash($("#sv"), "");
+            SaveBar.saved();
+          } catch (e) {
+            flash($("#sv"), e.message, "err");
+            SaveBar.failed(e.message);
+          }
+        });
       };
-    };
-    return head + `<div class="panel"><h2>Server name</h2>
+      return head + `<div class="panel"><h2>Server name</h2>
     <div class="frow"><label>Name</label><input id="sn" type="text" maxlength="40" value="${esc(s.serverName)}" placeholder="This ${PC}'s name"></div>
     <p class="mut">Shown at the top of the dashboard. Leave it empty to use this ${PC}'s name.</p></div>
     <div class="panel"><h2>Posters and descriptions</h2>
@@ -3053,23 +3162,23 @@ async function adminPage(tab, nid) {
     <div class="panel"><h2>Finding new files</h2>
     <p class="mut">Aurora looks through your library folders by itself. Choose how often, or a time of day, under <a class="acc" href="#/admin/tasks">Automations</a> → “Scan all libraries”.</p></div>
     <div class="savebar"><button id="save">Save</button><span id="sv"></span></div>` + foot;
-  }
-  if (tab === "network") {
-    const [s, d] = await Promise.all([api("/settings"), api("/dashboard")]);
-    const ra = d.remote;
-    afterRender = () => {
-      $("#save").onclick = async () => {
-        try {
-          await api("/settings", "PUT", __spreadProps(__spreadValues({}, s), { httpsPort: +val("#hp") || 0, tlsCert: val("#tc"), tlsKey: val("#tk") }));
-          flash($("#sv"), "Saved. Restart the server (Restart, on the Overview) to use the new settings.", "mut");
-          SaveBar.saved();
-        } catch (e) {
-          flash($("#sv"), e.message, "err");
-          SaveBar.failed(e.message);
-        }
+    }
+    if (tab === "network") {
+      const [s, d] = yield Promise.all([api("/settings"), api("/dashboard")]);
+      const ra = d.remote;
+      afterRender = () => {
+        $("#save").onclick = () => __async(this, null, function* () {
+          try {
+            yield api("/settings", "PUT", __spreadProps(__spreadValues({}, s), { httpsPort: +val("#hp") || 0, tlsCert: val("#tc"), tlsKey: val("#tk") }));
+            flash($("#sv"), "Saved. Restart the server (Restart, on the Overview) to use the new settings.", "mut");
+            SaveBar.saved();
+          } catch (e) {
+            flash($("#sv"), e.message, "err");
+            SaveBar.failed(e.message);
+          }
+        });
       };
-    };
-    return head + `<div class="panel"><h2>Addresses</h2>
+      return head + `<div class="panel"><h2>Addresses</h2>
     <div class="frow"><label>At home (Wi-Fi)</label><div class="addr">${d.lan.map((t) => `<code>${esc(t)}</code>`).join("") || '<span class="err">No home-network address found on this ' + PC + ".</span>"}</div></div>
     <div class="frow"><label>Away from home</label>${!ra.enabled ? pill("off", "Off") : ra.state === "ok" ? pill("ok", "Working") + `<code>${esc(ra.url)}</code>` : ra.state === "error" ? pill("bad", "Not working") : pill("warn", "Setting up…")}<a href="#/admin/remote"><button class="ghost sm">${ra.enabled ? "Details" : "Turn on"}</button></a></div>
     <div class="frow"><label>Web port</label><b>${d.httpPort}</b><span class="mut">Chosen when Aurora was installed.</span></div></div>
@@ -3079,59 +3188,59 @@ async function adminPage(tab, nid) {
     <div class="frow"><label>Certificate key file</label><input id="tk" type="text" value="${esc(s.tlsKey)}" placeholder="Optional: its private key (.pem)"></div>
     <p class="mut">Without your own certificate, Aurora makes one itself. The connection is still encrypted, but browsers show a warning on the first visit.</p></div>
     <div class="savebar"><button id="save">Save</button><span id="sv"></span></div>` + foot;
-  }
-  if (tab === "transcoding") {
-    const [s, encs, d] = await Promise.all([api("/settings"), api("/encoders").catch(() => []), api("/dashboard")]);
-    const busy = d.nowPlaying.filter((n) => /^Convert/.test(n.streamHow || "") || /^Convert/.test(n.videoHow || "") || /^Convert/.test(n.audioHow || "")).length;
-    const names = { h264_nvenc: ["NVIDIA graphics card", "NVENC"], h264_qsv: ["Intel graphics", "Quick Sync"], h264_amf: ["AMD graphics card", "AMF"], h264_vaapi: ["Intel or AMD graphics", "VA-API"] };
-    const cur3 = s.hwEncoder || "", locked = passLocked(), list = [...encs, ...cur3 && !encs.includes(cur3) ? [cur3] : []];
-    afterRender = () => {
-      $("#save").onclick = async () => {
-        try {
-          await api("/settings", "PUT", __spreadProps(__spreadValues({}, s), { ffmpegPath: val("#ff"), hwEncoder: val("#hw") }));
-          flash($("#sv"), "");
-          SaveBar.saved();
-        } catch (e) {
-          flash($("#sv"), e.message, "err");
-          SaveBar.failed(e.message);
-        }
-      };
-      $("#clean").onclick = async () => {
-        try {
-          await api("/tasks/cleanup/run", "POST");
-          toast("Clearing temporary files…");
-        } catch (e) {
-          toast(e.message, { type: "error" });
-        }
-      };
-      $$(".encs input").forEach((r) => r.onchange = () => {
-        $("#hw").value = r.value;
-        $$(".enc").forEach((c) => c.classList.toggle("on", c.contains(r)));
-      });
-      (async () => {
-        for (const e of list) {
-          const out = $(`[data-et="${e}"]`);
-          if (!out || locked) continue;
-          let r = encTested[e];
-          if (!r) {
-            out.textContent = "Testing on this " + PC + "…";
-            r = encTested[e] = await api("/encoders/test", "POST", { encoder: e }).catch((x) => ({ ok: false, error: x.message }));
+    }
+    if (tab === "transcoding") {
+      const [s, encs, d] = yield Promise.all([api("/settings"), api("/encoders").catch(() => []), api("/dashboard")]);
+      const busy = d.nowPlaying.filter((n) => /^Convert/.test(n.streamHow || "") || /^Convert/.test(n.videoHow || "") || /^Convert/.test(n.audioHow || "")).length;
+      const names = { h264_nvenc: ["NVIDIA graphics card", "NVENC"], h264_qsv: ["Intel graphics", "Quick Sync"], h264_amf: ["AMD graphics card", "AMF"], h264_vaapi: ["Intel or AMD graphics", "VA-API"] };
+      const cur3 = s.hwEncoder || "", locked = passLocked(), list = [...encs, ...cur3 && !encs.includes(cur3) ? [cur3] : []];
+      afterRender = () => {
+        $("#save").onclick = () => __async(this, null, function* () {
+          try {
+            yield api("/settings", "PUT", __spreadProps(__spreadValues({}, s), { ffmpegPath: val("#ff"), hwEncoder: val("#hw") }));
+            flash($("#sv"), "");
+            SaveBar.saved();
+          } catch (e) {
+            flash($("#sv"), e.message, "err");
+            SaveBar.failed(e.message);
           }
-          if (nid !== navId) return;
-          out.className = "et " + (r.ok ? "ok" : "bad");
-          out.innerHTML = r.ok ? `${ic("check", 15)} Tested: works on this ${PC}` : `Does not work on this ${PC}`;
-          if (!r.ok) {
-            const c = out.closest(".enc");
-            c.classList.add("no");
-            c.title = (r.error || "").slice(0, 300);
-            if (e !== cur3) $("input", c).disabled = true;
+        });
+        $("#clean").onclick = () => __async(this, null, function* () {
+          try {
+            yield api("/tasks/cleanup/run", "POST");
+            toast("Clearing temporary files…");
+          } catch (e) {
+            toast(e.message, { type: "error" });
           }
-        }
-      })();
-    };
-    const dl = (s.ffmpegState || "").startsWith("downloading");
-    const card = (v, title, text, extra = "") => `<label class="enc ${cur3 === v ? "on" : ""}"><input type="radio" name="enc" value="${esc(v)}" ${cur3 === v ? "checked" : ""} ${locked && v ? "disabled" : ""}><b><i class="rb"></i>${title}</b><span>${text}</span>${extra}</label>`;
-    return head + `<div class="panel"><h2>Convert using</h2>
+        });
+        $$(".encs input").forEach((r) => r.onchange = () => {
+          $("#hw").value = r.value;
+          $$(".enc").forEach((c) => c.classList.toggle("on", c.contains(r)));
+        });
+        (() => __async(this, null, function* () {
+          for (const e of list) {
+            const out = $(`[data-et="${e}"]`);
+            if (!out || locked) continue;
+            let r = encTested[e];
+            if (!r) {
+              out.textContent = "Testing on this " + PC + "…";
+              r = encTested[e] = yield api("/encoders/test", "POST", { encoder: e }).catch((x) => ({ ok: false, error: x.message }));
+            }
+            if (nid !== navId) return;
+            out.className = "et " + (r.ok ? "ok" : "bad");
+            out.innerHTML = r.ok ? `${ic("check", 15)} Tested: works on this ${PC}` : `Does not work on this ${PC}`;
+            if (!r.ok) {
+              const c = out.closest(".enc");
+              c.classList.add("no");
+              c.title = (r.error || "").slice(0, 300);
+              if (e !== cur3) $("input", c).disabled = true;
+            }
+          }
+        }))();
+      };
+      const dl = (s.ffmpegState || "").startsWith("downloading");
+      const card = (v, title, text, extra = "") => `<label class="enc ${cur3 === v ? "on" : ""}"><input type="radio" name="enc" value="${esc(v)}" ${cur3 === v ? "checked" : ""} ${locked && v ? "disabled" : ""}><b><i class="rb"></i>${title}</b><span>${text}</span>${extra}</label>`;
+      return head + `<div class="panel"><h2>Convert using</h2>
     ${locked ? `<div class="note warn">Converting with the graphics card is part of Aurora Pass, so Aurora is using the processor. <a class="acc" href="#/admin/pass">Enter your key</a></div>` : `<p class="mut">A graphics card converts faster and keeps the ${PC} quieter. Aurora tests each choice on this ${PC}, so you only pick one that works.</p>`}
     <div class="encs">${card("", "The processor", "Works on every " + PC + ". Slower with 4K films.")}${list.map((e) => card(e, esc((names[e] || [e])[0]), esc((names[e] || ["", e])[1] || e) + (names[e] ? "" : ""), `<em class="et" data-et="${esc(e)}"></em>`)).join("")}</div>
     ${list.length ? "" : `<p class="mut">This ${PC}'s converter has no graphics card choices.</p>`}
@@ -3142,23 +3251,23 @@ async function adminPage(tab, nid) {
     <div class="frow"><label>ffmpeg location</label><input id="ff" type="text" value="${esc(s.ffmpegPath)}" placeholder="Found automatically"></div></div>
     <div class="savebar"><button id="save">Save</button><span id="sv"></span></div>
     <div class="panel"><h2>Temporary files</h2><div class="row2"><div class="g"><b>Converted video</b><span>Kept for a short while so that skipping back is instant. Aurora clears it every day by itself.</span></div><button class="ghost" id="clean">Clear now</button></div></div>` + foot;
-  }
-  if (tab === "database") {
-    const d = await api("/database");
-    afterRender = () => {
-      $("#opt").onclick = async () => {
-        try {
-          await api("/tasks/optimize/run", "POST");
-          toast("Tidying the database…");
-          setTimeout(() => {
-            if (nid === navId) route();
-          }, 2500);
-        } catch (e) {
-          toast(e.message, { type: "error" });
-        }
+    }
+    if (tab === "database") {
+      const d = yield api("/database");
+      afterRender = () => {
+        $("#opt").onclick = () => __async(this, null, function* () {
+          try {
+            yield api("/tasks/optimize/run", "POST");
+            toast("Tidying the database…");
+            setTimeout(() => {
+              if (nid === navId) route();
+            }, 2500);
+          } catch (e) {
+            toast(e.message, { type: "error" });
+          }
+        });
       };
-    };
-    return head + `<div class="panel"><h2>Where Aurora keeps its records</h2>
+      return head + `<div class="panel"><h2>Where Aurora keeps its records</h2>
     <p class="mut">The database holds your library list, users, watch history and settings. It does not hold your films; those stay where they are.</p>
     <div class="frow"><label>File</label><code>${esc(d.path)}</code></div>
     <div class="frow"><label>Size</label><b>${bytes(d.size)}</b></div>
@@ -3167,286 +3276,286 @@ async function adminPage(tab, nid) {
     <div class="panel"><h2>What is in it</h2><div class="stats">${Object.entries(d.counts).map(([k, v]) => `<div class="stat"><b>${v.toLocaleString()}</b><span>${esc(k)}</span></div>`).join("")}</div></div>
     <div class="panel"><h2>Care</h2><p class="mut">Aurora tidies the database once a week and backs it up every day. You can do either now.</p>
     <div class="frow"><button class="ghost" id="opt">Tidy up now</button><a href="#/admin/backup"><button class="ghost">Backup &amp; restore</button></a></div></div>` + foot;
-  }
-  if (tab === "tasks") {
-    const draw = (list2) => list2.map((t) => `<div class="hrow"><div class="libic">${ic("clock", 24)}</div><div class="g"><b>${esc(t.name)} ${t.running ? pill("warn", "Running…") : !t.lastAt ? pill("off", "Not run yet") : t.ok ? pill("ok", "OK") : pill("bad", "Failed")}</b><span>${esc(t.desc)}</span>
+    }
+    if (tab === "tasks") {
+      const draw = (list2) => list2.map((t) => `<div class="hrow"><div class="libic">${ic("clock", 24)}</div><div class="g"><b>${esc(t.name)} ${t.running ? pill("warn", "Running…") : !t.lastAt ? pill("off", "Not run yet") : t.ok ? pill("ok", "OK") : pill("bad", "Failed")}</b><span>${esc(t.desc)}</span>
       <span><em class="sched">${schedText(t.schedule)}</em>${t.nextAt && !t.running ? ` · next run ${t.nextAt * 1e3 <= Date.now() + 3e4 ? "any moment now" : dayName(t.nextAt).replace(/^To/, "to") + " at " + hhmm(t.nextAt)}` : ""}</span>
       <span>${t.lastAt ? `Last run ${ago(t.lastAt)}${t.lastMs >= 1e3 ? `, took ${dur(t.lastMs / 1e3)}` : ""}${t.result ? " · " + esc(t.result) : ""}` : "Has not run yet"}</span></div>
       <div class="libact"><button class="ghost sm" data-sched="${t.id}">Change schedule</button><button class="ghost sm" data-run="${t.id}" ${t.running ? "disabled" : ""}>Run now</button></div></div>`).join("");
-    const DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
-    const clock2 = (at) => {
-      const [h, m] = at.split(":").map(Number);
-      return new Date(2e3, 0, 1, h, m).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
-    };
-    const every = (n) => n % 1440 === 0 ? n === 1440 ? "day" : n / 1440 + " days" : n % 60 === 0 ? n === 60 ? "hour" : n / 60 + " hours" : n + " minutes";
-    const schedText = (c) => c.mode === "interval" ? "Runs every " + every(c.minutes) : c.mode === "daily" ? "Runs every day at " + clock2(c.at) : c.mode === "weekly" ? `Runs on ${c.days.length === 7 ? "every day" : [...c.days].sort((a, b) => (a + 6) % 7 - (b + 6) % 7).map((d) => DAYS[d]).join(", ")} at ${clock2(c.at)}` : "Runs only when you press Run now";
-    let tasks = [];
-    const editSchedule = (id) => {
-      const t = tasks.find((x) => x.id === id);
-      if (!t) return;
-      const c = t.schedule;
-      const steps = [.../* @__PURE__ */ new Set([5, 10, 15, 30, 60, 120, 180, 360, 720, 1440, 2880, 10080, c.minutes || 60])].sort((a, b) => a - b);
-      modal(`<h2>When should “${esc(t.name)}” run?</h2><p class="mut">${esc(t.desc)}</p>
+      const DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+      const clock2 = (at) => {
+        const [h, m] = at.split(":").map(Number);
+        return new Date(2e3, 0, 1, h, m).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+      };
+      const every = (n) => n % 1440 === 0 ? n === 1440 ? "day" : n / 1440 + " days" : n % 60 === 0 ? n === 60 ? "hour" : n / 60 + " hours" : n + " minutes";
+      const schedText = (c) => c.mode === "interval" ? "Runs every " + every(c.minutes) : c.mode === "daily" ? "Runs every day at " + clock2(c.at) : c.mode === "weekly" ? `Runs on ${c.days.length === 7 ? "every day" : [...c.days].sort((a, b) => (a + 6) % 7 - (b + 6) % 7).map((d) => DAYS[d]).join(", ")} at ${clock2(c.at)}` : "Runs only when you press Run now";
+      let tasks = [];
+      const editSchedule = (id) => {
+        const t = tasks.find((x) => x.id === id);
+        if (!t) return;
+        const c = t.schedule;
+        const steps = [.../* @__PURE__ */ new Set([5, 10, 15, 30, 60, 120, 180, 360, 720, 1440, 2880, 10080, c.minutes || 60])].sort((a, b) => a - b);
+        modal(`<h2>When should “${esc(t.name)}” run?</h2><p class="mut">${esc(t.desc)}</p>
         <div class="frow"><label>How often</label><select id="tsm"><option value="interval">Every so often</option><option value="daily">Every day at a set time</option><option value="weekly">On chosen days at a set time</option><option value="off">Only when I press “Run now”</option></select></div>
         <div class="frow" data-sm="interval"><label>Every</label><select id="tsi">${steps.map((n) => `<option value="${n}" ${n === (c.minutes || 60) ? "selected" : ""}>${every(n).replace(/^(hour|day)$/, "1 $1")}</option>`).join("")}</select></div>
         <div class="frow" data-sm="weekly"><label>Days</label><div class="daypick">${[1, 2, 3, 4, 5, 6, 0].map((d) => `<label><input type="checkbox" data-day="${d}" ${c.mode === "weekly" ? c.days.includes(d) ? "checked" : "" : "checked"}>${DAYS[d].slice(0, 3)}</label>`).join("")}</div></div>
         <div class="frow" data-sm="daily weekly"><label>Time</label><input id="tst" type="time" value="${esc(c.at || "03:00")}" required><span class="mut">This ${PC}'s clock.</span></div>
         <p class="mut" data-sm="daily weekly">If the ${PC} is off at that time, the task runs as soon as Aurora is back.</p>
         <div class="frow"><button id="tsgo">Save</button><button class="ghost" data-close>Cancel</button><span id="tsmsg" class="err"></span></div>`);
-      const show = () => $$("[data-sm]").forEach((r) => r.hidden = !r.dataset.sm.split(" ").includes(val("#tsm")));
-      $("#tsm").value = c.mode;
-      $("#tsm").onchange = show;
-      show();
-      $("#tsgo").onclick = async () => {
-        const mode = val("#tsm"), body = { mode };
-        if (mode === "interval") body.minutes = +val("#tsi");
-        if (mode === "daily" || mode === "weekly") body.at = val("#tst");
-        if (mode === "weekly") body.days = $$("[data-day]").filter((x) => x.checked).map((x) => +x.dataset.day);
-        try {
-          await api(`/tasks/${id}/schedule`, "PUT", body);
-          closeModal();
-          toast("Schedule saved");
+        const show = () => $$("[data-sm]").forEach((r) => r.hidden = !r.dataset.sm.split(" ").includes(val("#tsm")));
+        $("#tsm").value = c.mode;
+        $("#tsm").onchange = show;
+        show();
+        $("#tsgo").onclick = () => __async(this, null, function* () {
+          const mode = val("#tsm"), body = { mode };
+          if (mode === "interval") body.minutes = +val("#tsi");
+          if (mode === "daily" || mode === "weekly") body.at = val("#tst");
+          if (mode === "weekly") body.days = $$("[data-day]").filter((x) => x.checked).map((x) => +x.dataset.day);
+          try {
+            yield api(`/tasks/${id}/schedule`, "PUT", body);
+            closeModal();
+            toast("Schedule saved");
+            refresh();
+          } catch (e) {
+            $("#tsmsg").textContent = e.message[0].toUpperCase() + e.message.slice(1) + ".";
+          }
+        });
+      };
+      const wire = () => {
+        $$("[data-run]").forEach((b) => b.onclick = () => __async(this, null, function* () {
+          b.disabled = true;
+          try {
+            yield api(`/tasks/${b.dataset.run}/run`, "POST");
+          } catch (e) {
+            toast(e.message, { type: "error" });
+          }
           refresh();
-        } catch (e) {
-          $("#tsmsg").textContent = e.message[0].toUpperCase() + e.message.slice(1) + ".";
-        }
+        }));
+        $$("[data-sched]").forEach((b) => b.onclick = () => editSchedule(b.dataset.sched));
       };
-    };
-    const wire = () => {
-      $$("[data-run]").forEach((b) => b.onclick = async () => {
-        b.disabled = true;
+      const refresh = () => __async(this, null, function* () {
+        var _a2;
+        const el = $("#tasklist");
+        if (!el || nid !== navId) return false;
         try {
-          await api(`/tasks/${b.dataset.run}/run`, "POST");
+          tasks = yield api("/tasks");
+          const f = document.activeElement, id = f && el.contains(f) ? [f.dataset.sched ? "sched" : "run", f.dataset.sched || f.dataset.run] : null;
+          el.innerHTML = draw(tasks);
+          wire();
+          if (id) (_a2 = $(`[data-${id[0]}="${id[1]}"]`)) == null ? void 0 : _a2.focus();
         } catch (e) {
-          toast(e.message, { type: "error" });
         }
-        refresh();
+        return true;
       });
-      $$("[data-sched]").forEach((b) => b.onclick = () => editSchedule(b.dataset.sched));
-    };
-    const refresh = async () => {
-      var _a2;
-      const el = $("#tasklist");
-      if (!el || nid !== navId) return false;
-      try {
-        tasks = await api("/tasks");
-        const f = document.activeElement, id = f && el.contains(f) ? [f.dataset.sched ? "sched" : "run", f.dataset.sched || f.dataset.run] : null;
-        el.innerHTML = draw(tasks);
+      const list = tasks = yield api("/tasks");
+      afterRender = () => {
         wire();
-        if (id) (_a2 = $(`[data-${id[0]}="${id[1]}"]`)) == null ? void 0 : _a2.focus();
-      } catch (e) {
-      }
-      return true;
-    };
-    const list = tasks = await api("/tasks");
-    afterRender = () => {
-      wire();
-      const t = setInterval(async () => {
-        if (document.hidden) return;
-        if (!await refresh()) clearInterval(t);
-      }, 3e3);
-    };
-    return head + `<div class="panel flush" id="tasklist">${draw(list)}</div>` + foot;
-  }
-  if (tab === "logs") {
-    const l = await api("/logs?lines=500");
-    afterRender = () => {
-      const box = $("#logbox"), paint = () => {
-        const q = val("#lq").toLowerCase();
-        const rows = l.lines.filter((x) => !q || x.toLowerCase().includes(q));
-        box.textContent = rows.join("\n") || (l.lines.length ? "No lines match." : "The log is empty.");
-        box.scrollTop = box.scrollHeight;
+        const t = setInterval(() => __async(this, null, function* () {
+          if (document.hidden) return;
+          if (!(yield refresh())) clearInterval(t);
+        }), 3e3);
       };
-      paint();
-      $("#lq").oninput = paint;
-      $("#lref").onclick = () => route();
-    };
-    return head + `<div class="frow"><input id="lq" type="text" placeholder="Filter, for example: error" style="max-width:320px"><button class="ghost" id="lref">Refresh</button><a href="/api/logs?download=1" download="aurora.log"><button class="ghost">Download the whole log</button></a></div>
+      return head + `<div class="panel flush" id="tasklist">${draw(list)}</div>` + foot;
+    }
+    if (tab === "logs") {
+      const l = yield api("/logs?lines=500");
+      afterRender = () => {
+        const box = $("#logbox"), paint = () => {
+          const q = val("#lq").toLowerCase();
+          const rows = l.lines.filter((x) => !q || x.toLowerCase().includes(q));
+          box.textContent = rows.join("\n") || (l.lines.length ? "No lines match." : "The log is empty.");
+          box.scrollTop = box.scrollHeight;
+        };
+        paint();
+        $("#lq").oninput = paint;
+        $("#lref").onclick = () => route();
+      };
+      return head + `<div class="frow"><input id="lq" type="text" placeholder="Filter, for example: error" style="max-width:320px"><button class="ghost" id="lref">Refresh</button><a href="/api/logs?download=1" download="aurora.log"><button class="ghost">Download the whole log</button></a></div>
     <pre id="logbox" class="logbox" tabindex="0"></pre>
     <p class="mut">Showing the newest ${l.lines.length} lines of <code>${esc(l.path)}</code> (${bytes(l.size)}). If you ask for help, this file explains what the server was doing.</p>` + foot;
-  }
-  if (tab === "backup") {
-    const b = await api("/backups");
-    afterRender = () => {
-      $("#bknow").onclick = async () => {
-        flash($("#bkm"), "Backing up…", "mut");
-        try {
-          await api("/backups", "POST");
-          toast("Backup made");
+    }
+    if (tab === "backup") {
+      const b = yield api("/backups");
+      afterRender = () => {
+        $("#bknow").onclick = () => __async(this, null, function* () {
+          flash($("#bkm"), "Backing up…", "mut");
+          try {
+            yield api("/backups", "POST");
+            toast("Backup made");
+            route();
+          } catch (e) {
+            flash($("#bkm"), e.message, "err");
+          }
+        });
+        $$("[data-delbk]").forEach((x) => x.onclick = () => __async(this, null, function* () {
+          if (confirm("Delete this backup?")) {
+            yield api("/backups/" + x.dataset.delbk, "DELETE");
+            route();
+          }
+        }));
+        $$("[data-restore]").forEach((x) => x.onclick = () => __async(this, null, function* () {
+          if (!confirm("Restore this backup?\n\nUsers, watch history, libraries and settings go back to how they were when it was made. Aurora restarts, and everyone has to sign in again. Your films are not touched.")) return;
+          try {
+            const r = yield api(`/backups/${x.dataset.restore}/restore`, "POST");
+            if (r.restarting) {
+              toast("Restoring. Aurora is restarting…", { ms: 9e3 });
+              setTimeout(() => location.reload(), 8e3);
+            } else flash($("#bkm"), "Ready. Restart Aurora to finish restoring.");
+          } catch (e) {
+            toast(e.message, { type: "error" });
+          }
+        }));
+        $("#bkfile").onchange = (e) => __async(this, null, function* () {
+          const f = e.target.files[0];
+          if (!f) return;
+          flash($("#bkum"), "Uploading…", "mut");
+          const r = yield fetch("/api/backups/upload", { method: "POST", body: f });
+          const j = yield r.json().catch(() => ({}));
+          if (!r.ok) return flash($("#bkum"), j.error || "Upload failed", "err");
+          toast("Backup added to the list");
           route();
-        } catch (e) {
-          flash($("#bkm"), e.message, "err");
-        }
+        });
       };
-      $$("[data-delbk]").forEach((x) => x.onclick = async () => {
-        if (confirm("Delete this backup?")) {
-          await api("/backups/" + x.dataset.delbk, "DELETE");
-          route();
-        }
-      });
-      $$("[data-restore]").forEach((x) => x.onclick = async () => {
-        if (!confirm("Restore this backup?\n\nUsers, watch history, libraries and settings go back to how they were when it was made. Aurora restarts, and everyone has to sign in again. Your films are not touched.")) return;
-        try {
-          const r = await api(`/backups/${x.dataset.restore}/restore`, "POST");
-          if (r.restarting) {
-            toast("Restoring. Aurora is restarting…", { ms: 9e3 });
-            setTimeout(() => location.reload(), 8e3);
-          } else flash($("#bkm"), "Ready. Restart Aurora to finish restoring.");
-        } catch (e) {
-          toast(e.message, { type: "error" });
-        }
-      });
-      $("#bkfile").onchange = async (e) => {
-        const f = e.target.files[0];
-        if (!f) return;
-        flash($("#bkum"), "Uploading…", "mut");
-        const r = await fetch("/api/backups/upload", { method: "POST", body: f });
-        const j = await r.json().catch(() => ({}));
-        if (!r.ok) return flash($("#bkum"), j.error || "Upload failed", "err");
-        toast("Backup added to the list");
-        route();
-      };
-    };
-    return head + `<div class="panel"><h2>Back up now</h2><p class="mut">A backup is one zip file with your users, watch history, libraries and settings. It does not include your films. Aurora also makes one by itself every day and keeps the newest seven.</p>
+      return head + `<div class="panel"><h2>Back up now</h2><p class="mut">A backup is one zip file with your users, watch history, libraries and settings. It does not include your films. Aurora also makes one by itself every day and keeps the newest seven.</p>
     <div class="frow"><button id="bknow">Back up now</button><span id="bkm"></span></div><p class="mut">Backups are kept in <code>${esc(b.folder)}</code></p></div>
     <div class="panel flush">${b.backups.map((x) => `<div class="hrow"><div class="libic">${ic("backup", 24)}</div><div class="g"><b>${new Date(x.at * 1e3).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })} ${x.auto ? pill("off", "Automatic") : ""}</b><span>${esc(x.name)} · ${bytes(x.size)}</span></div>
       <div class="libact"><a href="/api/backups/${esc(x.name)}" download><button class="ghost sm">Download</button></a><button class="ghost sm" data-restore="${esc(x.name)}">Restore</button><button class="danger sm" data-delbk="${esc(x.name)}">Delete</button></div></div>`).join("") || '<div class="quiet" style="padding:22px">No backups yet.</div>'}</div>
     <div class="panel"><h2>Restore from a file</h2><p class="mut">Moving to a new ${PC}? Choose a backup zip you downloaded earlier. It is added to the list above, where you can restore it.</p>
     <div class="frow"><input type="file" id="bkfile" accept=".zip"><span id="bkum"></span></div></div>` + foot;
-  }
-  if (tab === "devices") {
-    const list = await api("/devices");
-    afterRender = () => $$("[data-deldev]").forEach((b) => b.onclick = async () => {
-      if (confirm("Sign this device out? It has to sign in again to keep watching.")) {
-        await api("/devices/" + b.dataset.deldev, "DELETE");
-        route();
-      }
-    });
-    return head + `<div class="panel flush">${list.map((d) => `<div class="hrow"><div class="libic">${ic(/TV/i.test(d.app + d.device) ? "tv" : "devices", 24)}</div><div class="g"><b>${esc(d.device || "Unknown device")}</b><span>${esc(d.app || "Unknown app")} · signed in as ${esc(d.user)}</span><span>Last used ${ago(d.lastSeen)}${d.ip ? " · " + esc(d.ip) : ""}</span></div>
+    }
+    if (tab === "devices") {
+      const list = yield api("/devices");
+      afterRender = () => $$("[data-deldev]").forEach((b) => b.onclick = () => __async(this, null, function* () {
+        if (confirm("Sign this device out? It has to sign in again to keep watching.")) {
+          yield api("/devices/" + b.dataset.deldev, "DELETE");
+          route();
+        }
+      }));
+      return head + `<div class="panel flush">${list.map((d) => `<div class="hrow"><div class="libic">${ic(/TV/i.test(d.app + d.device) ? "tv" : "devices", 24)}</div><div class="g"><b>${esc(d.device || "Unknown device")}</b><span>${esc(d.app || "Unknown app")} · signed in as ${esc(d.user)}</span><span>Last used ${ago(d.lastSeen)}${d.ip ? " · " + esc(d.ip) : ""}</span></div>
       ${d.current ? pill("off", "This device") : `<button class="danger sm" data-deldev="${d.id}">Sign out</button>`}</div>`).join("")}</div>
     <p class="mut">Every browser, phone and TV that is signed in. Signing a device out does not change the password; to keep someone out for good, also change the user's password on the People page.</p>` + foot;
-  }
-  if (tab === "dlna") {
-    const s = await api("/settings");
-    afterRender = () => {
-      const save = async () => {
-        try {
-          await api("/settings", "PUT", __spreadProps(__spreadValues({}, s), { dlnaEnabled: $("#dlna").checked, dlnaName: val("#dn") || s.dlnaName }));
-          toast("Saved");
-          route();
-        } catch (e) {
-          toast(e.message, { type: "error" });
-        }
+    }
+    if (tab === "dlna") {
+      const s = yield api("/settings");
+      afterRender = () => {
+        const save = () => __async(this, null, function* () {
+          try {
+            yield api("/settings", "PUT", __spreadProps(__spreadValues({}, s), { dlnaEnabled: $("#dlna").checked, dlnaName: val("#dn") || s.dlnaName }));
+            toast("Saved");
+            route();
+          } catch (e) {
+            toast(e.message, { type: "error" });
+          }
+        });
+        $("#dlna").onchange = save;
+        $("#dn").onchange = save;
       };
-      $("#dlna").onchange = save;
-      $("#dn").onchange = save;
-    };
-    return head + `<div class="panel"><h2>Smart TVs, consoles and VLC ${s.dlnaEnabled ? pill("ok", "On") : pill("off", "Off")}</h2>
+      return head + `<div class="panel"><h2>Smart TVs, consoles and VLC ${s.dlnaEnabled ? pill("ok", "On") : pill("off", "Off")}</h2>
     ${sw("dlna", s.dlnaEnabled, "Show Aurora in the source list of TVs and players on my network")}
     <div class="frow"><label>Name shown on the TV</label><input id="dn" type="text" value="${esc(s.dlnaName)}"></div>
     <p class="mut">DLNA is an older way of connecting that many TVs and consoles have built in. It has no sign-in: while it is on, anyone on your home network can browse and play the library. It is never reachable from the internet.</p></div>` + foot;
-  }
-  if (tab === "apikeys") {
-    const keys = await api("/apikeys");
-    afterRender = () => {
-      $("#kadd").onclick = async () => {
-        try {
-          const r = await api("/apikeys", "POST", { name: val("#kn") });
-          modal(`<h2 style="margin-top:0">Your new key</h2><p>Copy it now. For safety, Aurora never shows it again.</p><div class="addr"><code id="knew">${esc(r.key)}</code></div><div class="frow"><button id="kcopy">Copy</button><button class="ghost" data-close>Done</button></div>`);
-          $("#kcopy").onclick = () => {
-            var _a2;
-            return (_a2 = navigator.clipboard) == null ? void 0 : _a2.writeText(r.key).then(() => toast("Copied"), () => toast("Select the key and copy it by hand", { type: "error" }));
-          };
-          $("#modal").addEventListener("click", function f() {
-            if ($("#modal").hidden) {
-              $("#modal").removeEventListener("click", f);
-              route();
-            }
-          });
-        } catch (e) {
-          flash($("#km"), e.message, "err");
-        }
+    }
+    if (tab === "apikeys") {
+      const keys = yield api("/apikeys");
+      afterRender = () => {
+        $("#kadd").onclick = () => __async(this, null, function* () {
+          try {
+            const r = yield api("/apikeys", "POST", { name: val("#kn") });
+            modal(`<h2 style="margin-top:0">Your new key</h2><p>Copy it now. For safety, Aurora never shows it again.</p><div class="addr"><code id="knew">${esc(r.key)}</code></div><div class="frow"><button id="kcopy">Copy</button><button class="ghost" data-close>Done</button></div>`);
+            $("#kcopy").onclick = () => {
+              var _a2;
+              return (_a2 = navigator.clipboard) == null ? void 0 : _a2.writeText(r.key).then(() => toast("Copied"), () => toast("Select the key and copy it by hand", { type: "error" }));
+            };
+            $("#modal").addEventListener("click", function f() {
+              if ($("#modal").hidden) {
+                $("#modal").removeEventListener("click", f);
+                route();
+              }
+            });
+          } catch (e) {
+            flash($("#km"), e.message, "err");
+          }
+        });
+        $$("[data-delkey]").forEach((b) => b.onclick = () => __async(this, null, function* () {
+          if (confirm("Delete this key? Anything that uses it stops working.")) {
+            yield api("/apikeys/" + b.dataset.delkey, "DELETE");
+            route();
+          }
+        }));
       };
-      $$("[data-delkey]").forEach((b) => b.onclick = async () => {
-        if (confirm("Delete this key? Anything that uses it stops working.")) {
-          await api("/apikeys/" + b.dataset.delkey, "DELETE");
-          route();
-        }
-      });
-    };
-    return head + `<div class="panel flush">${keys.map((k) => `<div class="hrow"><div class="libic">${ic("key", 24)}</div><div class="g"><b>${esc(k.name)}</b><span><code>${esc(k.hint)}</code> · made ${ago(k.created)} by ${esc(k.user)}</span><span>${k.lastUsed ? "Last used " + ago(k.lastUsed) : "Never used"}</span></div><button class="danger sm" data-delkey="${k.id}">Delete</button></div>`).join("") || '<div class="quiet" style="padding:22px">No keys yet.</div>'}</div>
+      return head + `<div class="panel flush">${keys.map((k) => `<div class="hrow"><div class="libic">${ic("key", 24)}</div><div class="g"><b>${esc(k.name)}</b><span><code>${esc(k.hint)}</code> · made ${ago(k.created)} by ${esc(k.user)}</span><span>${k.lastUsed ? "Last used " + ago(k.lastUsed) : "Never used"}</span></div><button class="danger sm" data-delkey="${k.id}">Delete</button></div>`).join("") || '<div class="quiet" style="padding:22px">No keys yet.</div>'}</div>
     <div class="panel"><h2>Make a key</h2><p class="mut">A key lets a script or another program talk to Aurora without a password. It has full administrator access, so keep it secret.</p>
     <div class="frow"><label>What is it for?</label><input id="kn" type="text" maxlength="60" placeholder="For example: Home Assistant"><button id="kadd">Make key</button><span id="km"></span></div></div>
     <details class="panel adv"><summary><h2>How to use a key</h2></summary><p class="mut">Send it in a header named <code>X-Aurora-Key</code> with any request to this server's API. For example:</p>
     <pre class="logbox" style="height:auto">curl -H "X-Aurora-Key: aur_your_key" ${esc(location.origin)}/api/stats</pre></details>` + foot;
-  }
-  if (tab === "metadata") {
-    const kind = location.hash.endsWith("/show") ? "show" : "movie";
-    const draw = (list2) => list2.map((x) => `<div class="hrow">${x.poster ? `<img class="mdp" src="${esc(x.poster)}" alt="" loading="lazy">` : '<span class="mdp"></span>'}<div class="g"><b>${esc(x.title)}${x.year ? ` <span class="mut">(${x.year})</span>` : ""} ${x.manual ? pill("off", "Set by hand") : x.matched ? pill("ok", "Matched") : pill("warn", "No poster")}</b>
+    }
+    if (tab === "metadata") {
+      const kind = location.hash.endsWith("/show") ? "show" : "movie";
+      const draw = (list2) => list2.map((x) => `<div class="hrow">${x.poster ? `<img class="mdp" src="${esc(x.poster)}" alt="" loading="lazy">` : '<span class="mdp"></span>'}<div class="g"><b>${esc(x.title)}${x.year ? ` <span class="mut">(${x.year})</span>` : ""} ${x.manual ? pill("off", "Set by hand") : x.matched ? pill("ok", "Matched") : pill("warn", "No poster")}</b>
       <span>${kind === "show" ? x.episodes + " episodes" : esc(x.path)}</span></div><div class="libact"><button class="ghost sm" data-fix="${x.id}" data-name="${esc(x.title)}">Find match…</button>${kind === "movie" ? `<button class="ghost sm" data-edit="${x.id}">Edit…</button>` : ""}</div></div>`).join("") || '<div class="quiet" style="padding:22px">Nothing to show.</div>';
-    let list = await api("/metadata?kind=" + kind);
-    const wire = () => {
-      $$("[data-fix]").forEach((b) => b.onclick = () => fixMatch(+b.dataset.fix, kind, b.dataset.name));
-      $$("[data-edit]").forEach((b) => b.onclick = () => {
-        const x = list.find((i) => i.id === +b.dataset.edit);
-        modal(`<h2 style="margin-top:0">Edit details</h2><div class="frow"><label>Title</label><input id="et" type="text" value="${esc(x.title)}"></div><div class="frow"><label>Year</label><input id="ey" type="text" value="${x.year || ""}" style="max-width:100px;flex:none"></div>
+      let list = yield api("/metadata?kind=" + kind);
+      const wire = () => {
+        $$("[data-fix]").forEach((b) => b.onclick = () => fixMatch(+b.dataset.fix, kind, b.dataset.name));
+        $$("[data-edit]").forEach((b) => b.onclick = () => {
+          const x = list.find((i) => i.id === +b.dataset.edit);
+          modal(`<h2 style="margin-top:0">Edit details</h2><div class="frow"><label>Title</label><input id="et" type="text" value="${esc(x.title)}"></div><div class="frow"><label>Year</label><input id="ey" type="text" value="${x.year || ""}" style="max-width:100px;flex:none"></div>
           <div class="frow"><label>Description</label><textarea id="eo" rows="5" style="flex:1;min-width:200px">${esc(x.overview)}</textarea></div><div class="frow"><button id="esave">Save</button><button class="ghost" data-close>Cancel</button><span id="em" class="err"></span></div>`);
-        $("#esave").onclick = async () => {
-          try {
-            await api(`/media/${x.id}/meta`, "PUT", { title: val("#et"), year: +val("#ey") || 0, overview: val("#eo") });
-            closeModal();
-            toast("Saved");
-            load();
-          } catch (e) {
-            $("#em").textContent = e.message;
-          }
-        };
-      });
-    };
-    const load = async () => {
-      if (!$("#mdlist")) return;
-      list = await api(`/metadata?kind=${kind}&q=${enc(val("#mdq"))}${$("#mdun").checked ? "&unmatched=1" : ""}`);
-      $("#mdlist").innerHTML = draw(list);
-      $("#mdn").textContent = list.length + (kind === "show" ? " shows" : " films");
-      wire();
-    };
-    let timer;
-    afterRender = () => {
-      wire();
-      $("#mdq").oninput = () => {
-        clearTimeout(timer);
-        timer = setTimeout(load, 250);
+          $("#esave").onclick = () => __async(this, null, function* () {
+            try {
+              yield api(`/media/${x.id}/meta`, "PUT", { title: val("#et"), year: +val("#ey") || 0, overview: val("#eo") });
+              closeModal();
+              toast("Saved");
+              load();
+            } catch (e) {
+              $("#em").textContent = e.message;
+            }
+          });
+        });
       };
-      $("#mdun").onchange = load;
-    };
-    return head + `<div class="seg"><a href="#/admin/metadata" class="${kind === "movie" ? "on" : ""}">Movies</a><a href="#/admin/metadata/show" class="${kind === "show" ? "on" : ""}">TV shows</a></div>
+      const load = () => __async(this, null, function* () {
+        if (!$("#mdlist")) return;
+        list = yield api(`/metadata?kind=${kind}&q=${enc(val("#mdq"))}${$("#mdun").checked ? "&unmatched=1" : ""}`);
+        $("#mdlist").innerHTML = draw(list);
+        $("#mdn").textContent = list.length + (kind === "show" ? " shows" : " films");
+        wire();
+      });
+      let timer;
+      afterRender = () => {
+        wire();
+        $("#mdq").oninput = () => {
+          clearTimeout(timer);
+          timer = setTimeout(load, 250);
+        };
+        $("#mdun").onchange = load;
+      };
+      return head + `<div class="seg"><a href="#/admin/metadata" class="${kind === "movie" ? "on" : ""}">Movies</a><a href="#/admin/metadata/show" class="${kind === "show" ? "on" : ""}">TV shows</a></div>
     <div class="frow"><input id="mdq" type="text" placeholder="Search by title" style="max-width:320px">${sw("mdun", false, "Only those without a poster")}<span class="mut" id="mdn">${list.length} ${kind === "show" ? "shows" : "films"}</span></div>
     <div class="panel flush" id="mdlist">${draw(list)}</div>
     <p class="mut">“Find match” looks the title up again and takes the poster and description you pick. Anything set by hand is kept when Aurora refreshes posters.</p>` + foot;
-  }
-  if (tab === "remote") {
-    const [st, s] = await Promise.all([api("/remote"), api("/settings")]);
-    const lan = status.castTargets || [];
-    const sec = `https://${location.hostname}:${status.httpsPort}/`;
-    afterRender = () => {
-      if ($("#ra")) $("#ra").onchange = async () => {
-        await api("/remote", "POST", { enabled: $("#ra").checked }).catch((e) => alert(e.message));
-        route();
+    }
+    if (tab === "remote") {
+      const [st, s] = yield Promise.all([api("/remote"), api("/settings")]);
+      const lan = status.castTargets || [];
+      const sec = `https://${location.hostname}:${status.httpsPort}/`;
+      afterRender = () => {
+        if ($("#ra")) $("#ra").onchange = () => __async(this, null, function* () {
+          yield api("/remote", "POST", { enabled: $("#ra").checked }).catch((e) => alert(e.message));
+          route();
+        });
+        const again = $("#raretry");
+        if (again) again.onclick = () => __async(this, null, function* () {
+          yield api("/remote", "POST", { enabled: true });
+          route();
+        });
+        if (st.state === "working" && location.hash === "#/admin/remote") setTimeout(() => {
+          if (location.hash === "#/admin/remote") route();
+        }, 2500);
       };
-      const again = $("#raretry");
-      if (again) again.onclick = async () => {
-        await api("/remote", "POST", { enabled: true });
-        route();
-      };
-      if (st.state === "working" && location.hash === "#/admin/remote") setTimeout(() => {
-        if (location.hash === "#/admin/remote") route();
-      }, 2500);
-    };
-    const box = st.state === "ok" ? `<div class="note ok"><b>It works.</b> ${esc(st.message)}</div><p>Address to use when you are away from home:</p><div class="addr"><a href="${esc(st.url)}"><code>${esc(st.url)}</code></a></div>
+      const box = st.state === "ok" ? `<div class="note ok"><b>It works.</b> ${esc(st.message)}</div><p>Address to use when you are away from home:</p><div class="addr"><a href="${esc(st.url)}"><code>${esc(st.url)}</code></a></div>
       <ul class="tips"><li>Test it with the phone's Wi-Fi <b>turned off</b>. Many routers do not allow this address from inside the home.</li>
       <li>In a browser, the first visit shows a “connection is not private” warning, because Aurora makes its own certificate. Choose <i>Advanced → Proceed</i>. The connection is still encrypted.</li>
       <li>If your internet provider changes your home's address, this address changes too. Check back here if it stops working.</li></ul>` : st.state === "error" ? `<div class="note bad"><b>Not working.</b> ${esc(st.message)}</div><button class="ghost" id="raretry">Try again</button>` : st.state === "working" ? `<div class="note warn">${esc(st.message || "Working…")}</div>` : "";
-    return head + `<div class="panel"><h2><span class="step">1</span>At home, on the same Wi-Fi</h2>
+      return head + `<div class="panel"><h2><span class="step">1</span>At home, on the same Wi-Fi</h2>
     <p class="mut">Type one of these addresses into a browser, or into the Aurora app, then sign in.</p>
     <div class="addr">${lan.map((t) => `<code>${esc(t)}</code>`).join("") || '<span class="err">No home-network address found on this ' + PC + ".</span>"}</div></div>
     <div class="panel"><h2><span class="step">2</span>Android phone and Android TV app</h2>
@@ -3464,79 +3573,79 @@ async function adminPage(tab, nid) {
     <div class="panel"><h2>Smart TVs, consoles and VLC</h2>
     <div class="frow"><label>DLNA</label>${s.dlnaEnabled ? pill("ok", "On") : pill("off", "Off")}<a href="#/admin/dlna"><button class="ghost sm">Set up</button></a></div>
     <p class="mut">Many TVs and consoles can find Aurora by themselves, without the app.</p></div>` + foot;
-  }
-  if (tab === "livetv") {
-    if (passLocked()) {
-      afterRender = () => {
-      };
-      return head + passWall("Live TV and recording are") + foot;
     }
-    const list = await api("/live/sources"), dv = await api("/live/dvr");
-    const kinds = { m3u: "M3U playlist", xtream: "Xtream Codes account", hdhr: "HDHomeRun tuner" }, kicon = { m3u: "logs", xtream: "key", hdhr: "livetv" };
-    if (list.some((x) => x.busy)) setTimeout(() => {
-      if (nid === navId && location.hash === "#/admin/livetv" && !editing()) route();
-    }, 3e3);
-    afterRender = () => {
-      const show = () => {
-        const k = val("#lkind");
-        $$("[data-for]").forEach((r) => r.hidden = !r.dataset.for.split(" ").includes(k));
-        $("#lu").placeholder = { m3u: "http://provider.example/playlist.m3u  or  " + egPath("D:\\TV\\channels.m3u", "/srv/tv/channels.m3u"), xtream: "http://provider.example:8080", hdhr: "192.168.1.50  or  hdhomerun.local" }[k];
-        $("#lulabel").textContent = { m3u: "Playlist address or file", xtream: "Server address", hdhr: "Tuner address" }[k];
+    if (tab === "livetv") {
+      if (passLocked()) {
+        afterRender = () => {
+        };
+        return head + passWall("Live TV and recording are") + foot;
+      }
+      const list = yield api("/live/sources"), dv = yield api("/live/dvr");
+      const kinds = { m3u: "M3U playlist", xtream: "Xtream Codes account", hdhr: "HDHomeRun tuner" }, kicon = { m3u: "logs", xtream: "key", hdhr: "livetv" };
+      if (list.some((x) => x.busy)) setTimeout(() => {
+        if (nid === navId && location.hash === "#/admin/livetv" && !editing()) route();
+      }, 3e3);
+      afterRender = () => {
+        const show = () => {
+          const k = val("#lkind");
+          $$("[data-for]").forEach((r) => r.hidden = !r.dataset.for.split(" ").includes(k));
+          $("#lu").placeholder = { m3u: "http://provider.example/playlist.m3u  or  " + egPath("D:\\TV\\channels.m3u", "/srv/tv/channels.m3u"), xtream: "http://provider.example:8080", hdhr: "192.168.1.50  or  hdhomerun.local" }[k];
+          $("#lulabel").textContent = { m3u: "Playlist address or file", xtream: "Server address", hdhr: "Tuner address" }[k];
+        };
+        $("#lkind").onchange = show;
+        show();
+        $("#ladd").onclick = () => __async(this, null, function* () {
+          const b = $("#ladd");
+          b.disabled = true;
+          flash($("#lmsg2"), "Connecting and reading the channel list…", "mut");
+          try {
+            const r = yield api("/live/sources", "POST", { kind: val("#lkind"), name: val("#lname2"), url: val("#lu"), username: val("#luser"), password: val("#lpass"), epgUrl: val("#lepg") });
+            toast(`${r.channels.toLocaleString()} channels added`);
+            yield boot();
+          } catch (e) {
+            flash($("#lmsg2"), e.message, "err");
+            b.disabled = false;
+          }
+        });
+        $("#lfind").onclick = () => __async(this, null, function* () {
+          flash($("#lfound"), "Looking for tuners on your network…", "mut");
+          try {
+            const t = yield api("/live/discover");
+            if (!t.length) return flash($("#lfound"), "No tuner answered. Type its address by hand: the HDHomeRun app shows it.", "mut");
+            $("#lfound").className = "";
+            $("#lfound").innerHTML = t.map((x) => `<button class="ghost sm" data-tuner="${esc(x.url)}" data-tn="${esc(x.name)}">Use ${esc(x.name)} (${esc(x.url.replace(/^https?:\/\//, ""))})</button>`).join(" ");
+            $$("[data-tuner]").forEach((b) => b.onclick = () => {
+              $("#lu").value = b.dataset.tuner;
+              if (!val("#lname2")) $("#lname2").value = b.dataset.tn;
+            });
+          } catch (e) {
+            flash($("#lfound"), e.message, "err");
+          }
+        });
+        $("#dvbrowse").onclick = () => browse(val("#dvf") || dv.folder, "#dvf", "#dvbox");
+        $("#dvsave").onclick = () => __async(this, null, function* () {
+          try {
+            yield api("/live/dvr", "PUT", { folder: val("#dvf"), before: +val("#dvb"), after: +val("#dva"), allUsers: $("#dvall").checked });
+            flash($("#dvmsg"), "", "");
+            SaveBar.saved();
+          } catch (e) {
+            flash($("#dvmsg"), e.message, "err");
+            SaveBar.failed(e.message);
+          }
+        });
+        $$("[data-lref]").forEach((b) => b.onclick = () => __async(this, null, function* () {
+          yield api(`/live/sources/${b.dataset.lref}/refresh`, "POST");
+          toast("Refreshing channels and guide…");
+          setTimeout(route, 600);
+        }));
+        $$("[data-ldel]").forEach((b) => b.onclick = () => __async(this, null, function* () {
+          if (confirm("Remove this source and all of its channels?")) {
+            yield api("/live/sources/" + b.dataset.ldel, "DELETE");
+            boot();
+          }
+        }));
       };
-      $("#lkind").onchange = show;
-      show();
-      $("#ladd").onclick = async () => {
-        const b = $("#ladd");
-        b.disabled = true;
-        flash($("#lmsg2"), "Connecting and reading the channel list…", "mut");
-        try {
-          const r = await api("/live/sources", "POST", { kind: val("#lkind"), name: val("#lname2"), url: val("#lu"), username: val("#luser"), password: val("#lpass"), epgUrl: val("#lepg") });
-          toast(`${r.channels.toLocaleString()} channels added`);
-          await boot();
-        } catch (e) {
-          flash($("#lmsg2"), e.message, "err");
-          b.disabled = false;
-        }
-      };
-      $("#lfind").onclick = async () => {
-        flash($("#lfound"), "Looking for tuners on your network…", "mut");
-        try {
-          const t = await api("/live/discover");
-          if (!t.length) return flash($("#lfound"), "No tuner answered. Type its address by hand: the HDHomeRun app shows it.", "mut");
-          $("#lfound").className = "";
-          $("#lfound").innerHTML = t.map((x) => `<button class="ghost sm" data-tuner="${esc(x.url)}" data-tn="${esc(x.name)}">Use ${esc(x.name)} (${esc(x.url.replace(/^https?:\/\//, ""))})</button>`).join(" ");
-          $$("[data-tuner]").forEach((b) => b.onclick = () => {
-            $("#lu").value = b.dataset.tuner;
-            if (!val("#lname2")) $("#lname2").value = b.dataset.tn;
-          });
-        } catch (e) {
-          flash($("#lfound"), e.message, "err");
-        }
-      };
-      $("#dvbrowse").onclick = () => browse(val("#dvf") || dv.folder, "#dvf", "#dvbox");
-      $("#dvsave").onclick = async () => {
-        try {
-          await api("/live/dvr", "PUT", { folder: val("#dvf"), before: +val("#dvb"), after: +val("#dva"), allUsers: $("#dvall").checked });
-          flash($("#dvmsg"), "", "");
-          SaveBar.saved();
-        } catch (e) {
-          flash($("#dvmsg"), e.message, "err");
-          SaveBar.failed(e.message);
-        }
-      };
-      $$("[data-lref]").forEach((b) => b.onclick = async () => {
-        await api(`/live/sources/${b.dataset.lref}/refresh`, "POST");
-        toast("Refreshing channels and guide…");
-        setTimeout(route, 600);
-      });
-      $$("[data-ldel]").forEach((b) => b.onclick = async () => {
-        if (confirm("Remove this source and all of its channels?")) {
-          await api("/live/sources/" + b.dataset.ldel, "DELETE");
-          boot();
-        }
-      });
-    };
-    return head + `<div class="panel flush">${list.map((x) => `<div class="hrow"><div class="libic">${ic(kicon[x.kind] || "livetv", 24)}</div><div class="g"><b>${esc(x.name)} ${x.busy ? pill("warn", "Refreshing…") : x.lastError ? pill("bad", "Problem") : pill("ok", "Working")}</b>
+      return head + `<div class="panel flush">${list.map((x) => `<div class="hrow"><div class="libic">${ic(kicon[x.kind] || "livetv", 24)}</div><div class="g"><b>${esc(x.name)} ${x.busy ? pill("warn", "Refreshing…") : x.lastError ? pill("bad", "Problem") : pill("ok", "Working")}</b>
       <span>${kinds[x.kind]} · ${x.channels.toLocaleString()} channels · refreshed ${ago(x.lastAt)}</span>
       <span>${x.hasGuide ? x.guideError ? "TV guide: " + esc(x.guideError) : x.guideAt ? `TV guide: ${x.programs.toLocaleString()} programmes, updated ${ago(x.guideAt)}` : "TV guide: loading…" : "No TV guide for this source"}</span>
       ${x.lastError ? `<span class="err">Last refresh failed: ${esc(x.lastError)}. The channels from before are still listed.</span>` : ""}<code>${esc(x.url)}</code></div>
@@ -3561,84 +3670,87 @@ async function adminPage(tab, nid) {
     <div class="frow"><label></label><button id="dvsave">Save</button><span id="dvmsg"></span></div>
     <p class="mut">A recording uses one connection to your provider or one tuner, the same as a person watching. Recordings are saved exactly as broadcast, about 1 to 4 GB per hour.</p></div>
     <p class="mut">Channel lists and guides refresh by themselves twice a day (see <a class="acc" href="#/admin/tasks">Automations</a>). Everyone who can sign in can watch these channels.</p>` + foot;
-  }
-  if (tab === "updates") {
-    const s = await api("/settings");
-    const check = async () => {
-      const out = $("#upmsg");
-      if (!out) return;
-      out.className = "mut";
-      out.textContent = "Checking…";
-      try {
-        const r = await api("/update/check");
-        const note = r.message ? `<div class="mut" style="margin-top:6px">${esc(r.message)}</div>` : "";
-        if (r.waiting) {
-          out.className = "";
-          return out.innerHTML = pill("ok", "Up to date") + ' <span class="mut">No new version is being offered to this server right now.</span>' + note;
-        }
-        if (!r.available) {
-          out.className = "";
-          return out.innerHTML = r.tag ? pill("ok", "Up to date") + ` <span class="mut">The newest version is ${esc(r.tag)}.</span>` : '<span class="mut">No versions have been published yet.</span>';
-        }
-        if (r.manual) {
-          out.className = "";
-          return out.innerHTML = pill("warn", "Update available") + ` Version <b>${esc(r.tag)}</b> is ready.<div class="mut" style="margin-top:6px">${esc(r.manual)}</div>` + note;
-        }
-        out.className = "";
-        out.innerHTML = pill("warn", r.required ? "Required update" : "Update available") + ` Version <b>${esc(r.tag)}</b> is ready. <button id="doup" class="sm">Install and restart</button>${note}${r.required ? '<div class="mut" style="margin-top:6px">This update is required. If you do not install it, Aurora installs it by itself within 6 hours.</div>' : ""}<details><summary class="mut">What is new</summary><pre style="white-space:pre-wrap;max-height:240px;overflow:auto" class="mut">${esc(r.notes || "")}</pre></details>`;
-        $("#doup").onclick = async () => {
-          out.textContent = "Downloading and checking the update…";
-          try {
-            await api("/update/apply", "POST");
-            out.textContent = "Updated. Restarting…";
-            setTimeout(() => location.reload(), 5e3);
-          } catch (e) {
-            flash(out, e.message, "err");
+    }
+    if (tab === "updates") {
+      const s = yield api("/settings");
+      const check = () => __async(this, null, function* () {
+        const out = $("#upmsg");
+        if (!out) return;
+        out.className = "mut";
+        out.textContent = "Checking…";
+        try {
+          const r = yield api("/update/check");
+          const note = r.message ? `<div class="mut" style="margin-top:6px">${esc(r.message)}</div>` : "";
+          if (r.waiting) {
+            out.className = "";
+            return out.innerHTML = pill("ok", "Up to date") + ' <span class="mut">No new version is being offered to this server right now.</span>' + note;
           }
-        };
-      } catch (e) {
-        flash(out, "Could not check: " + e.message, "err");
-      }
-    };
-    afterRender = () => {
-      $("#auto").onchange = async (e) => {
-        await api("/settings", "PUT", __spreadProps(__spreadValues({}, s), { autoUpdate: e.target.checked }));
-        toast("Saved");
+          if (!r.available) {
+            out.className = "";
+            return out.innerHTML = r.tag ? pill("ok", "Up to date") + ` <span class="mut">The newest version is ${esc(r.tag)}.</span>` : '<span class="mut">No versions have been published yet.</span>';
+          }
+          if (r.manual) {
+            out.className = "";
+            return out.innerHTML = pill("warn", "Update available") + ` Version <b>${esc(r.tag)}</b> is ready.<div class="mut" style="margin-top:6px">${esc(r.manual)}</div>` + note;
+          }
+          out.className = "";
+          out.innerHTML = pill("warn", r.required ? "Required update" : "Update available") + ` Version <b>${esc(r.tag)}</b> is ready. <button id="doup" class="sm">Install and restart</button>${note}${r.required ? '<div class="mut" style="margin-top:6px">This update is required. If you do not install it, Aurora installs it by itself within 6 hours.</div>' : ""}<details><summary class="mut">What is new</summary><pre style="white-space:pre-wrap;max-height:240px;overflow:auto" class="mut">${esc(r.notes || "")}</pre></details>`;
+          $("#doup").onclick = () => __async(this, null, function* () {
+            out.textContent = "Downloading and checking the update…";
+            try {
+              yield api("/update/apply", "POST");
+              out.textContent = "Updated. Restarting…";
+              setTimeout(() => location.reload(), 5e3);
+            } catch (e) {
+              flash(out, e.message, "err");
+            }
+          });
+        } catch (e) {
+          flash(out, "Could not check: " + e.message, "err");
+        }
+      });
+      afterRender = () => {
+        $("#auto").onchange = (e) => __async(this, null, function* () {
+          yield api("/settings", "PUT", __spreadProps(__spreadValues({}, s), { autoUpdate: e.target.checked }));
+          toast("Saved");
+        });
+        $("#chk").onclick = check;
       };
-      $("#chk").onclick = check;
-    };
-    return head + `<div class="panel"><h2>This server</h2>
+      return head + `<div class="panel"><h2>This server</h2>
     <div class="frow"><label>Installed version</label><b>${esc(status.version)}</b></div>
     <div class="frow"><label>Newest version</label><span id="upmsg" class="mut">Press “Check now”.</span></div>
     <div class="frow"><label></label><button id="chk">Check now</button></div></div>
     <div class="panel"><h2>Automatic updates</h2>${sw("auto", s.autoUpdate, "Install new versions automatically")}
     <p class="mut">Aurora checks every 6 hours, verifies the download, and restarts itself. Playback is interrupted for a few seconds. Updates marked as required install even when this is off.</p>
     <p class="mut">Updates come from <code>${esc(s.updateRepo)}</code>.</p></div>` + foot;
-  }
-  return head + foot;
+    }
+    return head + foot;
+  });
 }
-async function browse(p, inp = "#lp", boxSel = "#fsbox") {
-  const r = await api("/fs?path=" + enc(p || "")), box = $(boxSel);
-  box.innerHTML = `<div class="mut">${esc(r.path || "Drives")}</div><div class="fs">${r.path ? `<div data-fs="${esc(r.parent)}">${ic("left", 18)} Up one folder</div>` : ""}${r.dirs.map((d) => `<div data-fs="${esc(d.path)}">${ic("folder", 18)} ${esc(d.name)}</div>`).join("")}</div><button class="ghost" id="pick">Use this folder</button>`;
-  $$("[data-fs]", box).forEach((d) => d.onclick = () => browse(d.dataset.fs, inp, boxSel));
-  $("#pick").onclick = () => {
-    $(inp).value = r.path;
-    box.innerHTML = "";
-    if (inp === "#lp" && !$("#ln").value) $("#ln").value = r.path.split(/[\\/]/).filter(Boolean).pop() || "";
-  };
+function browse(p, inp = "#lp", boxSel = "#fsbox") {
+  return __async(this, null, function* () {
+    const r = yield api("/fs?path=" + enc(p || "")), box = $(boxSel);
+    box.innerHTML = `<div class="mut">${esc(r.path || "Drives")}</div><div class="fs">${r.path ? `<div data-fs="${esc(r.parent)}">${ic("left", 18)} Up one folder</div>` : ""}${r.dirs.map((d) => `<div data-fs="${esc(d.path)}">${ic("folder", 18)} ${esc(d.name)}</div>`).join("")}</div><button class="ghost" id="pick">Use this folder</button>`;
+    $$("[data-fs]", box).forEach((d) => d.onclick = () => browse(d.dataset.fs, inp, boxSel));
+    $("#pick").onclick = () => {
+      $(inp).value = r.path;
+      box.innerHTML = "";
+      if (inp === "#lp" && !$("#ln").value) $("#ln").value = r.path.split(/[\\/]/).filter(Boolean).pop() || "";
+    };
+  });
 }
-document.addEventListener("DOMContentLoaded", async () => {
+document.addEventListener("DOMContentLoaded", () => __async(this, null, function* () {
   for (let i = 0; ; i++) {
     try {
-      return await boot();
+      return yield boot();
     } catch (e) {
       hideSplash();
       $("#bar").hidden = $("#side").hidden = true;
       $("#app").innerHTML = empty("info", "Aurora is not answering yet", `<p class="mut">Trying again in a moment…</p><p class="mut" style="font-size:13px">${esc(e.message || "")}</p>`);
-      await new Promise((r) => setTimeout(r, Math.min(1e4, 2e3 + i * 1e3)));
+      yield new Promise((r) => setTimeout(r, Math.min(1e4, 2e3 + i * 1e3)));
     }
   }
-});
+}));
 function modal(html) {
   if ($("#modal").hidden) modal.from = document.activeElement;
   $(".mbox").className = "mbox";
@@ -3660,22 +3772,22 @@ $("#modal").addEventListener("click", (e) => {
 });
 function fixMatch(id, kind, name) {
   modal(`<h2 style="margin-top:0">Fix match</h2><div class="frow"><input id="mq" type="text" value="${esc(name)}" style="flex:1"><button id="mgo">Search TMDb</button></div><div id="mres" class="mut">Search for the correct title.</div><div class="frow"><button class="ghost" data-close>Cancel</button></div>`);
-  const go = async () => {
+  const go = () => __async(this, null, function* () {
     $("#mres").textContent = "Searching…";
     try {
-      const r = await api(`/match/search?kind=${kind}&q=${enc($("#mq").value)}`);
+      const r = yield api(`/match/search?kind=${kind}&q=${enc($("#mq").value)}`);
       $("#mres").innerHTML = r.length ? `<div class="mlist">${r.map((c, i) => `<div data-pick="${i}">${c.poster ? `<img src="${esc(c.poster)}" alt="">` : '<span class="ph2"></span>'}<div><b>${esc(c.title)}</b> <span class="mut">${c.year || ""}</span><div class="mut" style="font-size:13px">${esc((c.overview || "").slice(0, 160))}</div></div></div>`).join("")}</div>` : "No results.";
-      $$("[data-pick]").forEach((el) => el.onclick = async () => {
+      $$("[data-pick]").forEach((el) => el.onclick = () => __async(this, null, function* () {
         const c = r[+el.dataset.pick];
-        await api(`/media/${id}/match`, "POST", { tmdbId: c.id || 0, title: c.title, year: c.year, overview: c.overview, poster: c.poster, backdrop: c.backdrop, genres: c.genres || "", rating: c.rating || 0, scope: kind === "show" ? "show" : "item" });
+        yield api(`/media/${id}/match`, "POST", { tmdbId: c.id || 0, title: c.title, year: c.year, overview: c.overview, poster: c.poster, backdrop: c.backdrop, genres: c.genres || "", rating: c.rating || 0, scope: kind === "show" ? "show" : "item" });
         closeModal();
         toast("Match updated");
         route();
-      });
+      }));
     } catch (e) {
       $("#mres").innerHTML = `<span class="err">${esc(e.message)}</span>`;
     }
-  };
+  });
   $("#mgo").onclick = go;
   $("#mq").onkeydown = (e) => {
     if (e.key === "Enter") go();
@@ -3683,57 +3795,58 @@ function fixMatch(id, kind, name) {
   focusBox($("#mq"));
 }
 const RQ_DOWNLOAD = "https://github.com/johnny4091-allstar/Aurora-Media-server/releases/latest";
-async function requestServerPage(head, foot, { sw, val, flash }) {
-  const c = await api("/requestserver");
-  let how = "key";
-  const after = async (msg) => {
-    if (msg) toast(msg);
-    await boot();
-    location.hash = "/admin/requestserver";
-  };
-  afterRender = () => {
-    const form = () => {
-      $("#rshow").innerHTML = how === "key" ? `<div class="frow"><label>API key</label><input id="rk" type="text" placeholder="From Aurora Requests: Settings → General" autocomplete="off" spellcheck="false" style="font-family:ui-monospace,Consolas,monospace"></div>` : `<div class="frow"><label>Username</label><input id="rn" type="text" placeholder="An administrator" autocomplete="off"></div><div class="frow"><label>Password</label><input id="rp" type="password" autocomplete="new-password"></div>`;
-      $$("[data-rhow]").forEach((a) => a.classList.toggle("on", a.dataset.rhow === how));
-    };
-    $$("[data-rhow]").forEach((a) => a.onclick = (e) => {
-      e.preventDefault();
-      how = a.dataset.rhow;
-      form();
+function requestServerPage(_0, _1, _2) {
+  return __async(this, arguments, function* (head, foot, { sw, val, flash }) {
+    const c = yield api("/requestserver");
+    let how = "key";
+    const after = (msg) => __async(this, null, function* () {
+      if (msg) toast(msg);
+      yield boot();
+      location.hash = "/admin/requestserver";
     });
-    form();
-    $("#rgo").onclick = async () => {
-      const body = { url: val("#ru") };
-      if (how === "key") body.key = val("#rk");
-      else {
-        body.name = val("#rn");
-        body.password = val("#rp");
-      }
-      flash($("#rm"), "Connecting…", "mut");
-      try {
-        await api("/requestserver", "PUT", body);
-        after("Aurora Requests is connected");
-      } catch (e) {
-        flash($("#rm"), e.message, "err");
-      }
+    afterRender = () => {
+      const form = () => {
+        $("#rshow").innerHTML = how === "key" ? `<div class="frow"><label>API key</label><input id="rk" type="text" placeholder="From Aurora Requests: Settings → General" autocomplete="off" spellcheck="false" style="font-family:ui-monospace,Consolas,monospace"></div>` : `<div class="frow"><label>Username</label><input id="rn" type="text" placeholder="An administrator" autocomplete="off"></div><div class="frow"><label>Password</label><input id="rp" type="password" autocomplete="new-password"></div>`;
+        $$("[data-rhow]").forEach((a) => a.classList.toggle("on", a.dataset.rhow === how));
+      };
+      $$("[data-rhow]").forEach((a) => a.onclick = (e) => {
+        e.preventDefault();
+        how = a.dataset.rhow;
+        form();
+      });
+      form();
+      $("#rgo").onclick = () => __async(this, null, function* () {
+        const body = { url: val("#ru") };
+        if (how === "key") body.key = val("#rk");
+        else {
+          body.name = val("#rn");
+          body.password = val("#rp");
+        }
+        flash($("#rm"), "Connecting…", "mut");
+        try {
+          yield api("/requestserver", "PUT", body);
+          after("Aurora Requests is connected");
+        } catch (e) {
+          flash($("#rm"), e.message, "err");
+        }
+      });
+      if ($("#ron")) $("#ron").onchange = (e) => __async(this, null, function* () {
+        try {
+          yield api("/requestserver", "PUT", { on: e.target.checked });
+          after(e.target.checked ? "Discover and Requests are shown in Aurora" : "Hidden in Aurora");
+        } catch (x) {
+          toast(x.message, { type: "error" });
+          e.target.checked = !e.target.checked;
+        }
+      });
+      if ($("#roff")) $("#roff").onclick = () => __async(this, null, function* () {
+        if (!confirm("Disconnect Aurora Requests? Discover and Requests disappear from Aurora. Aurora Requests itself keeps running.")) return;
+        yield api("/requestserver", "DELETE");
+        after("Disconnected");
+      });
     };
-    if ($("#ron")) $("#ron").onchange = async (e) => {
-      try {
-        await api("/requestserver", "PUT", { on: e.target.checked });
-        after(e.target.checked ? "Discover and Requests are shown in Aurora" : "Hidden in Aurora");
-      } catch (x) {
-        toast(x.message, { type: "error" });
-        e.target.checked = !e.target.checked;
-      }
-    };
-    if ($("#roff")) $("#roff").onclick = async () => {
-      if (!confirm("Disconnect Aurora Requests? Discover and Requests disappear from Aurora. Aurora Requests itself keeps running.")) return;
-      await api("/requestserver", "DELETE");
-      after("Disconnected");
-    };
-  };
-  const linked = !!(c.url && c.hasKey);
-  return head + `<div class="note ok"><b>Aurora Requests is a separate program.</b> People use it to find movies and series and ask for the ones that are not here yet, at its own address (port 2028).
+    const linked = !!(c.url && c.hasKey);
+    return head + `<div class="note ok"><b>Aurora Requests is a separate program.</b> People use it to find movies and series and ask for the ones that are not here yet, at its own address (port 2028).
     Install it on this ${PC} or another one, and connect it to this server. Once it is connected here too, Discover and Requests also show up inside Aurora, on every device. <a href="${RQ_DOWNLOAD}" target="_blank" rel="noopener">Download Aurora Requests</a></div>
     ${linked ? `<div class="panel"><h2>Connected</h2>
       <div class="frow"><label>Status</label>${c.problem ? `<span class="st bad">${ic("close", 14)}${esc(c.problem)}</span>` : `<span class="st ok">${ic("check", 14)}Working · version ${esc(c.version || "")}</span>`}</div>
@@ -3747,6 +3860,7 @@ async function requestServerPage(head, foot, { sw, val, flash }) {
       <div id="rshow"></div>
       <div class="frow"><label></label><button id="rgo">Connect</button><span id="rm"></span></div>
       <p class="mut">Aurora Requests signs people in with this server's accounts, so an Aurora administrator's name and password work there too.</p>${linked ? "</details>" : "</div>"}` + foot;
+  });
 }
 let installEvt = null;
 window.addEventListener("beforeinstallprompt", (e) => {
