@@ -25,6 +25,10 @@ On a computer or TV, the menu is the bar across the top: Aurora's tabs in the mi
 - The search button (the magnifying glass) finds titles by name. In a browser, press `/` to jump to it.
 - The gear, `Settings`, holds your own preferences, and, for the administrator, everything about the server.
 
+## The opening animation
+
+The first time Aurora opens after an update, a little robot writes Aurora's name with a laser while Aurora starts, with sounds. Any button, or a tap, skips it. Under **Settings**, **Playback**, choose whether it plays the first time after an update, every time, or never, and whether it has sounds; `Play it now` shows it again. These choices are for each device. On older TVs, Aurora shows its logo instead.
+
 ## The home screen
 
 The top of the home screen shows a few **featured** titles in turn. Below it are rows: **Continue Watching**, **Next Up** (the next episode of shows you are watching), the newest films and episodes, and more.

@@ -181,6 +181,28 @@ test("admin: search, free up a server, delete", async () => {
   assert.equal((await adm("POST", "licenses", { plan: "weekly" })).error, "bad_plan");
 });
 
+test("update controller: a server stuck asking again and again is told to pause", async () => {
+  const { call, adm, ctx } = rig();
+  const chk = (app, version, id) => call("GET", `updates/check?app=${app}&version=${version}&id=${id}`);
+  await adm("POST", "updates", { app: "server", rule: { mode: "latest", rollout: 100, minimum: "1.0.26" } });
+  for (let i = 1; i <= 8; i++) {
+    const r = await chk("server", "1.0.25", "stuck-server-1");
+    assert.equal(r.required, true, "check " + i);
+    ctx.now += 30e3;                                   // every 30 seconds, as a stuck one does
+  }
+  let r = await chk("server", "1.0.25", "stuck-server-1");
+  assert.equal(r.mode, "paused");
+  assert.equal(r.required, false);
+  // another server is not affected, nor are phones opening the app often
+  assert.equal((await chk("server", "1.0.25", "healthy-server")).required, true);
+  for (let i = 0; i < 12; i++) assert.notEqual((await chk("android", "1.0.25", "phone-often")).mode, "paused");
+  // once it stops asking so often, it is answered as usual
+  ctx.now += 11 * 60e3;
+  r = await chk("server", "1.0.25", "stuck-server-1");
+  assert.equal(r.mode, "latest");
+  assert.equal(r.required, true);
+});
+
 test("update controller: newest by default, then hold, pause, rollout and required updates", async () => {
   const { call, adm, ctx } = rig();
   const chk = (app, version, id) => call("GET", `updates/check?app=${app}&version=${version}&id=${id}`);

@@ -224,6 +224,21 @@ async function newInstallOK(store, ip, now) {
   return true;
 }
 
+// A server that asks again and again within minutes is stuck. An Aurora before 1.0.27 run as a
+// plain program (not as a service) starts its old version again after installing an update, and
+// that asks for the update again, downloading it each time. "Paused" stops it doing anything;
+// restarting Aurora by hand once then starts the new version. A healthy server asks when it
+// starts and then every 6 hours. The Android app is left out: it asks each time it is opened.
+const LOOP_CHECKS = 8, LOOP_WINDOW = 10 * 60e3;
+async function stuck(store, app, id, now) {
+  if (app === "android" || !/^[A-Za-z0-9_-]{8,64}$/.test(id)) return false;
+  const k = "upd/rate/" + app + "/" + crypto.createHash("sha256").update(id).digest("hex").slice(0, 32);
+  const r = await store.get(k);
+  const w = r && now - r.since < LOOP_WINDOW ? { since: r.since, n: r.n + 1 } : { since: now, n: 1 };
+  await store.set(k, w);
+  return w.n > LOOP_CHECKS;
+}
+
 async function updateCheck(store, url, now, ip) {
   const app = url.searchParams.get("app") || "";
   const version = (url.searchParams.get("version") || "").replace(/^v/, "");
@@ -236,6 +251,7 @@ async function updateCheck(store, url, now, ip) {
     const was = await store.get(k);
     if (was ? was.v !== version || now - was.at > 12 * 3600e3 : await newInstallOK(store, ip, now)) await store.set(k, { v: version, at: now });
   }
+  if (await stuck(store, app, id, now)) return json(200, { ok: true, app, mode: "paused", version: "", required: false, minimum: rule.minimum || "", message: "" });
   const inRollout = !id || bucket(id) < rule.rollout;
   const required = !!(rule.minimum && VER.test(version) && cmpVer(version, rule.minimum) < 0);
   let mode = rule.mode;
