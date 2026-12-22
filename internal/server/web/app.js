@@ -38,7 +38,14 @@ const IC = {
   fs: 'M7 14H5v5h5v-2H7v-3zm-2-4h2V7h3V5H5v5zm12 7h-3v2h5v-5h-2v3zM14 5v2h3v3h2V5h-5z', cc: 'M19 4H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2zm-8 7H9.5v-.5h-2v3h2V13H11v1c0 .55-.45 1-1 1H7a1 1 0 0 1-1-1v-4c0-.55.45-1 1-1h3c.55 0 1 .45 1 1v1zm7 0h-1.5v-.5h-2v3h2V13H18v1c0 .55-.45 1-1 1h-3a1 1 0 0 1-1-1v-4c0-.55.45-1 1-1h3c.55 0 1 .45 1 1v1z',
   next: 'M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z', prev: 'M6 6h2v12H6zm3.5 6l8.5 6V6z', close: 'M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z',
   check: 'M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z', left: 'M15.41 7.41L14 6l-6 6 6 6 1.41-1.41L10.83 12z', right: 'M10 6L8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z',
-  lock: 'M18 8h-1V6a5 5 0 0 0-10 0v2H6a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V10a2 2 0 0 0-2-2zM9 6a3 3 0 0 1 6 0v2H9V6z', shuffle: 'M10.59 9.17L5.41 4 4 5.41l5.17 5.17 1.42-1.41zM14.5 4l2.04 2.04L4 18.59 5.41 20 17.96 7.46 20 9.5V4h-5.5zm.33 9.41l-1.41 1.41 3.13 3.13L14.5 20H20v-5.5l-2.04 2.04-3.13-3.13z'
+  lock: 'M18 8h-1V6a5 5 0 0 0-10 0v2H6a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V10a2 2 0 0 0-2-2zM9 6a3 3 0 0 1 6 0v2H9V6z', shuffle: 'M10.59 9.17L5.41 4 4 5.41l5.17 5.17 1.42-1.41zM14.5 4l2.04 2.04L4 18.59 5.41 20 17.96 7.46 20 9.5V4h-5.5zm.33 9.41l-1.41 1.41 3.13 3.13L14.5 20H20v-5.5l-2.04 2.04-3.13-3.13z',
+  menu: 'M3 18h18v-2H3v2zm0-5h18v-2H3v2zm0-7v2h18V6H3z',
+  replay: 'M12 5V1L7 6l5 5V7c3.31 0 6 2.69 6 6s-2.69 6-6 6-6-2.69-6-6H4c0 4.42 3.58 8 8 8s8-3.58 8-8-3.58-8-8-8z',
+  sort: 'M3 18h6v-2H3v2zM3 6v2h18V6H3zm0 7h12v-2H3v2z',
+  list: 'M3 13h2v-2H3v2zm0 4h2v-2H3v2zm0-8h2V7H3v2zm4 4h14v-2H7v2zm0 4h14v-2H7v2zM7 7v2h14V7H7z',
+  warn: 'M1 21h22L12 2 1 21zm12-3h-2v-2h2v2zm0-4h-2v-4h2v4z',
+  spark: 'M10 3l1.9 5.6L17.5 10.5l-5.6 1.9L10 18l-1.9-5.6L2.5 10.5l5.6-1.9zM18 13l.95 2.55L21.5 16.5l-2.55.95L18 20l-.95-2.55L14.5 16.5l2.55-.95zM18 2l.7 1.8 1.8.7-1.8.7L18 7l-.7-1.8-1.8-.7 1.8-.7z',
+  calendar: 'M19 4h-1V2h-2v2H8V2H6v2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2zm0 16H5V10h14v10zm0-12H5V6h14v2zM7 12h5v5H7z'
 };
 const ic = (n, sz = 22) => `<svg viewBox="0 0 24 24" width="${sz}" height="${sz}" fill="currentColor" aria-hidden="true"><path d="${IC[n]}"/></svg>`;
 const clock = s => { s = Math.max(0, Math.round(s || 0)); const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = s % 60; return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(x).padStart(2, '0'); };
@@ -61,7 +68,6 @@ function applyPrefs() {
   const c = cueStyle(); st.textContent = `#video::cue{font-size:${c.size * 1.3 / 100}em;color:${c.color};background:${c.bg};text-shadow:${c.shadow}}`;
 }
 async function savePrefs(patch) { Object.assign(prefs, patch); applyPrefs(); try { await api('/prefs', 'PUT', prefs); toast('Saved'); } catch (e) { toast(e.message, { type: 'error' }); } }
-document.addEventListener('change', e => { if (e.target.id === 'admjump') location.hash = '/admin/' + e.target.value; });
 
 async function api(path, method = 'GET', body) {
   const r = await fetch('/api' + path, { method, headers: body ? { 'Content-Type': 'application/json' } : {}, body: body ? JSON.stringify(body) : undefined });
@@ -112,11 +118,19 @@ async function boot() {
   $('#srvver').textContent = 'Running · v' + status.version;
   const kindIcon = { movie: 'film', show: 'tv', music: 'music' };
   const link = (r, icon, label) => `<a href="#${r}" data-r="${r}">${ic(icon, 24)}<span>${esc(label)}</span></a>`;
-  $('#nav').innerHTML = link('/', 'home', 'Home') + libs.map(l => link('/lib/' + l.id, kindIcon[l.kind] || 'film', l.name)).join('') +
+  const watchable = libs.some(l => l.kind !== 'music'), hasShows = libs.some(l => l.kind === 'show');
+  $('#nav').innerHTML = link('/', 'home', 'Home') + (watchable ? link('/foryou', 'spark', 'For You') : '') + libs.map(l => link('/lib/' + l.id, kindIcon[l.kind] || 'film', l.name)).join('') +
+    (hasShows || liveInfo.total ? link('/calendar', 'calendar', 'Calendar') : '') +
     (liveInfo.total || (passLocked() && me.admin) ? link('/live', 'livetv', 'Live TV') : '') + link('/mylist', 'bookmark', 'My List') +
     (reqOn() ? link('/discover', 'explore', 'Discover') + link('/requests', 'inbox', 'Requests') : '') + `<a href="#/search" data-r="/search" id="navsearch">${ic('search', 24)}<span>Search</span></a>` +
-    link('/admin', 'gear', 'Settings');
-  $('#navsearch').onclick = e => { e.preventDefault(); $('#search').focus(); };
+    link('/admin', 'gear', 'Settings') + `<a href="#" id="navmore" role="button" aria-haspopup="menu" hidden>${ic('list', 24)}<span>More</span></a>`;
+  $('#navmore').onclick = e => {
+    e.preventDefault(); e.stopPropagation(); const more = $('#navmore'), r = more.getBoundingClientRect();
+    popup(more, $$('#nav a[hidden]:not(#navmore)').map(a => ({ label: a.textContent.trim(), on: a.classList.contains('on'), fn: () => { location.hash = a.getAttribute('href'); } })), document.body);
+    $('.popup').style.cssText = `position:fixed;top:${Math.round(r.bottom + 8)}px;left:${Math.round(Math.min(r.left, innerWidth - 240))}px;right:auto`;
+  };
+  fitNav(); document.fonts?.ready.then(fitNav); // the tabs' width changes once the font is in
+  $('#navsearch').onclick = e => { e.preventDefault(); $('#bar').classList.add('searching'); $('#search').focus(); };
   $('#bell').hidden = !reqOn();
   initCast();
   rqPoll();
@@ -128,14 +142,15 @@ function renderLogin() {
   const setup = status.needsSetup;
   $('#app').innerHTML = `<div class="panel center"><svg class="logo lword" aria-hidden="true" viewBox="113.5 21 333.0 80" aria-label="Aurora Media Server"><defs><linearGradient id="awgl" x1="0" y1="0" x2="1" y2="0" gradientUnits="objectBoundingBox"><stop offset="0" stop-color="#5eead4"/><stop offset=".55" stop-color="#7aa8ff"/><stop offset="1" stop-color="#8b7bff"/></linearGradient></defs><path d="M134.95 22.47 118.57 66.29 114.50999999999999 67.13V70.0H128.23V67.13L123.67999999999999 66.78L122.97999999999999 65.8L127.94999999999999 52.43H144.47L149.51 65.8L149.01999999999998 66.78L144.68 67.13V70.0H160.57V67.13L156.37 66.29L139.57 22.47ZM136.07 29.819999999999993 143.28 49.209999999999994H129.14ZM171.55 23.029999999999994V25.83L175.54000000000002 26.249999999999993L176.73000000000002 27.229999999999997V53.2C176.73000000000002 58.379999999999995 177.08 62.23 179.81 65.52C182.47000000000003 68.74 187.65 70.84 194.3 70.84C200.95000000000002 70.84 206.13000000000002 68.74 208.79000000000002 65.52C211.52 62.23 211.87 58.31 211.87 53.2V27.72L213.13000000000002 26.459999999999994L217.33 25.83V23.029999999999994H202.56V25.83L206.76000000000002 26.459999999999994L208.09000000000003 27.72V52.56999999999999C208.09000000000003 62.089999999999996 204.45000000000002 66.5 195.63000000000002 66.5C186.67000000000002 66.5 183.10000000000002 62.089999999999996 183.10000000000002 52.56999999999999V27.229999999999997L184.36 26.249999999999993L188.70000000000002 25.83V23.029999999999994ZM230.69000000000003 23.029999999999994V25.83L234.68000000000004 26.249999999999993L235.87000000000003 27.229999999999997V65.8L234.68000000000004 66.78L230.69000000000003 67.13V70.0H247.35000000000002V67.13L243.36 66.78L242.17000000000002 65.8V49.14C243.43000000000004 49.06999999999999 244.62000000000003 49.0 245.67000000000002 49.0C252.04000000000002 49.0 254.77000000000004 50.81999999999999 256.66 56.56C258.13000000000005 61.04 258.41 65.59 261.77000000000004 68.53C263.38 69.93 265.69000000000005 70.56 268.84000000000003 70.56C270.45000000000005 70.56 272.20000000000005 70.35 274.3 69.93V67.27C274.09000000000003 67.27 273.88000000000005 67.27 273.67 67.27C268.35 67.27 266.11 66.43 264.57000000000005 62.3C263.31000000000006 59.01 263.24 55.16 261.28000000000003 51.94C259.88000000000005 49.629999999999995 257.5 48.16 254.07000000000002 47.25C261.63 45.56999999999999 265.41 41.65 265.41 35.629999999999995C265.41 27.019999999999996 259.88000000000005 23.029999999999994 248.54000000000002 23.029999999999994ZM242.17000000000002 26.249999999999993H245.53000000000003C254.21000000000004 26.249999999999993 258.41 28.909999999999997 258.41 36.19C258.41 43.12 254.42000000000002 45.849999999999994 246.02000000000004 45.849999999999994C245.60000000000002 45.849999999999994 244.34000000000003 45.849999999999994 242.17000000000002 45.78ZM309.22 21.839999999999996C303.20000000000005 21.839999999999996 297.95000000000005 23.939999999999998 293.75 27.999999999999993C289.06 32.55 286.61 38.849999999999994 286.61 46.48C286.61 54.11 289.06 60.48 293.82000000000005 65.1C297.88 69.02 303.27000000000004 71.12 309.22 71.12C317.34000000000003 71.12 324.34000000000003 67.06 328.26000000000005 60.34C330.64000000000004 56.28 331.83000000000004 51.66 331.83000000000004 46.48C331.83000000000004 38.849999999999994 329.31 32.55 324.62 27.999999999999993C320.42 23.939999999999998 315.24 21.839999999999996 309.22 21.839999999999996ZM309.22 25.619999999999997C318.25 25.619999999999997 324.48 33.459999999999994 324.48 46.48C324.48 59.5 318.25 67.41 309.22 67.41C300.12 67.41 293.89000000000004 59.5 293.89000000000004 46.48C293.89000000000004 33.31999999999999 300.12 25.619999999999997 309.22 25.619999999999997ZM347.08000000000004 23.029999999999994V25.83L351.07000000000005 26.249999999999993L352.26000000000005 27.229999999999997V65.8L351.07000000000005 66.78L347.08000000000004 67.13V70.0H363.74000000000007V67.13L359.75000000000006 66.78L358.56000000000006 65.8V49.14C359.82000000000005 49.06999999999999 361.01000000000005 49.0 362.06000000000006 49.0C368.43000000000006 49.0 371.16 50.81999999999999 373.05000000000007 56.56C374.52000000000004 61.04 374.80000000000007 65.59 378.16 68.53C379.77000000000004 69.93 382.08000000000004 70.56 385.23 70.56C386.84000000000003 70.56 388.59000000000003 70.35 390.69000000000005 69.93V67.27C390.48 67.27 390.27000000000004 67.27 390.06000000000006 67.27C384.74000000000007 67.27 382.50000000000006 66.43 380.96000000000004 62.3C379.70000000000005 59.01 379.63000000000005 55.16 377.6700000000001 51.94C376.27000000000004 49.629999999999995 373.89000000000004 48.16 370.46000000000004 47.25C378.02000000000004 45.56999999999999 381.80000000000007 41.65 381.80000000000007 35.629999999999995C381.80000000000007 27.019999999999996 376.27000000000004 23.029999999999994 364.93000000000006 23.029999999999994ZM358.56000000000006 26.249999999999993H361.92C370.6 26.249999999999993 374.80000000000007 28.909999999999997 374.80000000000007 36.19C374.80000000000007 43.12 370.81000000000006 45.849999999999994 362.41 45.849999999999994C361.99000000000007 45.849999999999994 360.73 45.849999999999994 358.56000000000006 45.78ZM419.87000000000006 22.47 403.49000000000007 66.29 399.43000000000006 67.13V70.0H413.1500000000001V67.13L408.6000000000001 66.78L407.9000000000001 65.8L412.87000000000006 52.43H429.39000000000004L434.43000000000006 65.8L433.94000000000005 66.78L429.6000000000001 67.13V70.0H445.49000000000007V67.13L441.2900000000001 66.29L424.49000000000007 22.47ZM420.99000000000007 29.819999999999993 428.20000000000005 49.209999999999994H414.06000000000006Z" fill="#ffffff"/><rect x="114.5" y="93" width="58.3" height="2" rx="1" fill="url(#awgl)"/><rect x="387.2" y="93" width="58.3" height="2" rx="1" fill="url(#awgl)"/><path d="M190.7655859375 99.0H192.2831640625V93.517578125C192.2831640625 92.73828125 192.248984375 91.4326171875 192.221640625 90.3662109375C192.6112890625 91.6240234375 193.014609375 92.90234375 193.24703125 93.517578125L195.3593359375 99.0H196.69234375L198.7773046875 93.517578125C199.0097265625 92.8818359375 199.4335546875 91.5693359375 199.795859375 90.33203125C199.7753515625 91.466796875 199.741171875 92.765625 199.741171875 93.517578125V99.0H201.2929296875V88.814453125H198.9823828125L196.7948828125 94.6591796875C196.596640625 95.2197265625 196.2753515625 96.3544921875 196.03609375 97.263671875C195.803671875 96.333984375 195.4823828125 95.2060546875 195.284140625 94.6591796875L193.0624609375 88.814453125H190.7655859375ZM210.541953125 99.0H216.995078125V97.66015625H212.100546875V94.5224609375H216.612265625V93.189453125H212.100546875V90.154296875H216.9540625V88.814453125H210.541953125ZM229.299765625 99.0C232.3964453125 99.0 234.194296875 97.0791015625 234.194296875 93.8935546875C234.194296875 90.728515625 232.3964453125 88.814453125 229.39546875 88.814453125H225.9843359375V99.0ZM227.5429296875 97.6328125V90.181640625H229.2929296875C231.514609375 90.181640625 232.663046875 91.5009765625 232.663046875 93.8935546875C232.663046875 96.306640625 231.514609375 97.6328125 229.2108984375 97.6328125ZM244.6464453125 88.814453125H243.0878515625V99.0H244.6464453125ZM253.1230078125 99.0H254.811484375L255.7206640625 96.3134765625H259.72652343749996L260.66304687499996 99.0H262.35152343749996L258.66011718749996 88.814453125H256.74605468749996ZM256.16499999999996 95.0146484375 256.73238281249996 93.3330078125C256.98531249999996 92.5537109375 257.29976562499996 91.494140625 257.69624999999996 90.0380859375C258.09957031249996 91.48046875 258.40718749999996 92.51953125 258.68062499999996 93.3330078125L259.26851562499996 95.0146484375ZM285.1660546875 99.1708984375C287.5586328125 99.1708984375 288.9394921875 97.9130859375 288.9394921875 96.18359375C288.9394921875 94.3447265625 287.305703125 93.6474609375 286.006875 93.3125L285.0156640625 93.052734375C284.2363671875 92.84765625 283.1836328125 92.4853515625 283.1836328125 91.521484375C283.1836328125 90.66015625 283.9629296875 90.03125 285.200234375 90.03125C286.3555078125 90.03125 287.18265625 90.564453125 287.2851953125 91.494140625H288.8027734375C288.754921875 89.8740234375 287.3262109375 88.677734375 285.2344140625 88.677734375C283.1836328125 88.677734375 281.6250390625 89.8466796875 281.6250390625 91.6103515625C281.6250390625 93.0048828125 282.6094140625 93.859375 284.2773828125 94.3037109375L285.4668359375 94.6318359375C286.5605859375 94.92578125 287.40140625 95.2744140625 287.40140625 96.1630859375C287.40140625 97.1474609375 286.4512109375 97.8037109375 285.15921875 97.8037109375C283.9834375 97.8037109375 282.9990625 97.2841796875 282.9101953125 96.169921875H281.344765625C281.44046875 98.029296875 282.876015625 99.1708984375 285.1660546875 99.1708984375ZM297.79203125 99.0H304.24515625V97.66015625H299.350625V94.5224609375H303.86234375V93.189453125H299.350625V90.154296875H304.204140625V88.814453125H297.79203125ZM313.2344140625 99.0H314.7930078125V95.1513671875H316.8711328125C316.8984765625 95.1513671875 316.93265625 95.1513671875 316.96 95.1513671875L319.024453125 99.0H320.7949609375L318.5527734375 94.884765625C319.790078125 94.419921875 320.4121484375 93.380859375 320.4121484375 92.013671875C320.4121484375 90.1337890625 319.243203125 88.814453125 316.8848046875 88.814453125H313.2344140625ZM314.7930078125 93.818359375V90.1474609375H316.7070703125C318.2109765625 90.1474609375 318.833046875 90.865234375 318.833046875 92.013671875C318.833046875 93.1552734375 318.2109765625 93.818359375 316.7207421875 93.818359375ZM332.2109765625 99.0H334.118203125L337.754921875 88.814453125H336.0664453125L334.1387109375 94.4814453125C333.88578125 95.25390625 333.571328125 96.2998046875 333.17484375 97.7490234375C332.7715234375 96.3271484375 332.450234375 95.25390625 332.19046875 94.4814453125L330.208046875 88.814453125H328.52640625ZM346.231484375 99.0H352.684609375V97.66015625H347.790078125V94.5224609375H352.301796875V93.189453125H347.790078125V90.154296875H352.64359375V88.814453125H346.231484375ZM361.6738671875 99.0H363.2324609375V95.1513671875H365.3105859375C365.3379296875 95.1513671875 365.372109375 95.1513671875 365.399453125 95.1513671875L367.46390625 99.0H369.2344140625L366.9922265625 94.884765625C368.22953125 94.419921875 368.8516015625 93.380859375 368.8516015625 92.013671875C368.8516015625 90.1337890625 367.68265625 88.814453125 365.3242578125 88.814453125H361.6738671875ZM363.2324609375 93.818359375V90.1474609375H365.1465234375C366.6504296875 90.1474609375 367.2725 90.865234375 367.2725 92.013671875C367.2725 93.1552734375 366.6504296875 93.818359375 365.1601953125 93.818359375Z" fill="#5eead4"/></svg><h2 style="text-align:center">${setup ? 'Welcome to Aurora' : 'Sign in'}</h2>
     ${setup ? '<p class="mut" style="text-align:center">Create the administrator account to get started.</p>' : ''}
-    <div class="frow"><input id="u" type="text" placeholder="Username" autocomplete="username" style="flex:1" autofocus></div>
+    <div class="frow"><input id="u" type="text" placeholder="Username" autocomplete="username" style="flex:1"${dpad ? '' : ' autofocus'}></div>
     <div class="frow"><input id="p" type="password" placeholder="Password${setup ? ' (min 6 characters)' : ''}" autocomplete="${setup ? 'new' : 'current'}-password" style="flex:1"></div>
     <div class="frow"><button id="go" style="flex:1">${setup ? 'Create account' : 'Sign in'}</button></div><div id="e" class="err"></div>
     <p class="mut" style="text-align:center;font-size:13px">Aurora Media Server v${esc(status.version)}</p></div>`;
   const go = async () => { try { await api(setup ? '/setup' : '/login', 'POST', { name: $('#u').value, password: $('#p').value }); boot(); } catch (e) { $('#e').textContent = e.message; } };
-  $('#go').onclick = go; $('#p').onkeydown = e => e.key === 'Enter' && go(); $('#u').onkeydown = e => e.key === 'Enter' && $('#p').focus();
+  $('#go').onclick = go; $('#p').onkeydown = e => { if (e.key === 'Enter') go(); }; $('#u').onkeydown = e => { if (e.key === 'Enter' && e.target.value.trim()) $('#p').focus(); };
+  if (dpad) dpadFocus($('#u'));
 }
-$('#msearch').innerHTML = ic('search', 22);
+$('#msearch').innerHTML = ic('search', 22); $('#setlink').innerHTML = ic('gear', 22);
 $('#msearch').onclick = () => { $('#bar').classList.add('searching'); $('#search').focus(); };
 $('#search').addEventListener('blur', () => setTimeout(() => { if (!$('#search').value) $('#bar').classList.remove('searching'); }, 200));
 window.addEventListener('hashchange', () => { $('#bar').classList.remove('searching'); });
@@ -150,46 +165,68 @@ const thumbOf = m => m.kind === 'music' ? '' : `/api/media/${m.id}/thumb`;
 const phArt = (title, poster) => `<div class="ph gen">${artFor(title)}${poster ? `<div class="gtt"><b>${esc(title)}</b></div>` : ''}</div>`;
 const imgTag = src => src ? `<img loading="lazy" src="${esc(src)}" alt="" onload="this.classList.add('in')" onerror="this.remove()">` : '';
 const wideArt = m => m.backdrop || thumbOf(m) || m.poster || '';
+const firstGenre = m => (m.genres || '').split(',')[0].trim();
 const minsLeft = m => m.duration && m.position ? Math.max(1, Math.round((m.duration - m.position) / 60)) + ' min left' : '';
 function cardItem(m, o = {}) {
   const wide = o.ratio === 'w';
   const pct = m.duration && m.position ? Math.min(100, m.position / m.duration * 100) : 0;
   const title = m.kind === 'show' ? m.show : m.title;
-  const target = o.play ? `data-play="${m.id}"` : `href="#/item/${m.id}"`;
+  const target = o.play ? `data-play="${m.id}" tabindex="0"` : `href="#/item/${m.id}"`; // a link with no address cannot take focus by itself
   const watched = m.watched ? `<span class="badge">${ic('check', 14)}</span>` : '';
   const bar = pct ? `<div class="bar"><i style="width:${pct}%"></i></div>` : '';
-  if (wide) { // artwork card: title and details sit on the picture
-    const sub = [m.kind === 'show' ? `S${m.season} · E${m.episode}` : (m.year || ''), o.play && pct ? minsLeft(m) : (m.kind === 'show' ? '' : dur(m.duration))].filter(Boolean).join('&nbsp;&nbsp;');
+  if (wide) { // a picture card, with its title and details underneath
+    const left = o.play && pct ? minsLeft(m) : '';
+    const sub = m.kind === 'show' ? [`S${m.season} · E${m.episode}`, left || esc(m.title)].filter(Boolean).join(' · ')
+      : [m.year, left || firstGenre(m) || dur(m.duration)].filter(Boolean).join(' · ');
     return `<a class="card w" ${target} title="${esc(title)}">
-      <div class="thumb">${phArt(title)}${imgTag(wideArt(m))}<div class="shade"></div>${watched}
-      <div class="cap"><div class="t">${esc(title)}</div><div class="s">${sub}</div></div>
-      <button class="pbtn" data-play="${m.id}" aria-label="Play ${esc(title)}">${ic('play', 22)}</button>${bar}</div></a>`;
+      <div class="thumb">${phArt(title)}${imgTag(wideArt(m))}${watched}${m.kind === 'show' ? `<span class="epb">S${m.season} E${m.episode}</span>` : ''}
+      <button class="pbtn" data-play="${m.id}" aria-label="Play ${esc(title)}">${ic('play', 22)}</button>${bar}</div>
+      <div class="t">${esc(title)}</div><div class="s">${sub}</div></a>`;
   }
   const src = m.poster || thumbOf(m);
-  const sub = m.kind === 'show' ? `S${m.season} · E${m.episode}` : m.kind === 'music' ? esc(m.artist) : (m.year || dur(m.duration));
+  const sub = m.kind === 'show' ? `S${m.season} · E${m.episode}` : m.kind === 'music' ? esc(m.artist) : [m.year, firstGenre(m) || dur(m.duration)].filter(Boolean).join(' · ');
   return `<a class="card" ${target}>
     <div class="thumb">${phArt(title, true)}${imgTag(src)}${watched}
     <button class="pbtn" data-play="${m.id}" aria-label="Play">${ic('play', 28)}</button>${bar}</div>
     <div class="t" title="${esc(title)}">${esc(title)}</div><div class="s">${sub}</div></a>`;
 }
 const showArt = s => s.backdrop || (s.thumbId ? `/api/media/${s.thumbId}/thumb` : '') || s.poster || '';
+const showSub = s => [s.year, s.seasons ? `${s.seasons} season${s.seasons === 1 ? '' : 's'}` : `${s.episodes} episode${s.episodes === 1 ? '' : 's'}`].filter(Boolean).join(' · ');
 const cardShow = (s, wide) => wide === true
-  ? `<a class="card w" href="#/show/${enc(s.name)}" title="${esc(s.name)}"><div class="thumb">${phArt(s.name)}${imgTag(showArt(s))}<div class="shade"></div><div class="cap"><div class="t">${esc(s.name)}</div><div class="s">${s.episodes} episode${s.episodes === 1 ? '' : 's'}</div></div></div></a>`
-  : `<a class="card" href="#/show/${enc(s.name)}"><div class="thumb">${phArt(s.name, true)}${imgTag(s.poster || (s.thumbId ? `/api/media/${s.thumbId}/thumb` : ''))}</div><div class="t" title="${esc(s.name)}">${esc(s.name)}</div><div class="s">${s.episodes} episode${s.episodes === 1 ? '' : 's'}</div></a>`;
+  ? `<a class="card w" href="#/show/${enc(s.name)}" title="${esc(s.name)}"><div class="thumb">${phArt(s.name)}${imgTag(showArt(s))}</div><div class="t">${esc(s.name)}</div><div class="s">${showSub(s)}</div></a>`
+  : `<a class="card" href="#/show/${enc(s.name)}"><div class="thumb">${phArt(s.name, true)}${imgTag(s.poster || (s.thumbId ? `/api/media/${s.thumbId}/thumb` : ''))}</div><div class="t" title="${esc(s.name)}">${esc(s.name)}</div><div class="s">${showSub(s)}</div></a>`;
 
 /* ---------- My List ---------- */
 async function loadMyList() { try { myList = new Set((await api('/mylist')).map(e => e.kind + ':' + e.ref)); } catch { myList = new Set(); } }
-const listBtn = (key, cls = 'round') => `<button class="${cls} ${myList.has(key) ? 'on' : ''}" data-list="${esc(key)}" title="${myList.has(key) ? 'Remove from My List' : 'Add to My List'}" aria-label="${myList.has(key) ? 'Remove from My List' : 'Add to My List'}">${ic(myList.has(key) ? 'check' : 'plus', 22)}${cls === 'round' ? '' : `<span>&nbsp;${myList.has(key) ? 'In My List' : 'My List'}</span>`}</button>`;
+const listBtn = (key, cls = 'round') => `<button class="${cls} ${myList.has(key) ? 'on' : ''}" data-list="${esc(key)}" title="${myList.has(key) ? 'Remove from My List' : 'Add to My List'}" aria-label="${myList.has(key) ? 'Remove from My List' : 'Add to My List'}">${ic(myList.has(key) ? 'check' : 'plus', 22)}${cls.split(' ').includes('round') ? '' : `<span>&nbsp;${myList.has(key) ? 'In My List' : 'My List'}</span>`}</button>`;
 async function toggleList(key) {
   const i = key.indexOf(':'), on = !myList.has(key);
   await api('/mylist', on ? 'PUT' : 'DELETE', { kind: key.slice(0, i), ref: key.slice(i + 1) });
   on ? myList.add(key) : myList.delete(key);
-  $$('[data-list]').forEach(b => { if (b.dataset.list === key) b.outerHTML = listBtn(key, b.classList.contains('round') ? 'round' : 'ghost'); });
+  $$('[data-list]').forEach(b => {
+    if (b.dataset.list !== key) return;
+    const n = document.createElement('div'); n.innerHTML = listBtn(key, [...b.classList].filter(c => c !== 'on').join(' ') || 'round'); const nb = n.firstElementChild;
+    b.className = nb.className; b.title = nb.title; b.setAttribute('aria-label', nb.getAttribute('aria-label')); b.innerHTML = nb.innerHTML; // in place: the remote stays on it
+  });
   toast(on ? 'Added to My List' : 'Removed from My List');
   if (location.hash === '#/mylist') route();
 }
 function cardAlbum(a) { return `<a class="card album" href="#/album/${enc(a.artist)}/${enc(a.album)}"><div class="thumb" style="background:${gradient(a.album + a.artist)}">${esc((a.album || '?')[0].toUpperCase())}</div><div class="t">${esc(a.album || 'Unknown album')}</div><div class="s">${esc(a.artist || 'Unknown artist')} · ${a.tracks.length} tracks</div></a>`; }
 const ratioOf = items => items.some(i => i.poster) ? 'p' : 'w';
+// "2024 · Drama, Mystery · 2h 18m · ★ 8.1" under a title
+const metaLine = (tags, rating) => [...tags.filter(Boolean).map(t => `<span>${esc(t)}</span>`), rating ? `<span class="star"><b>★</b> ${(+rating).toFixed(1)}</span>` : ''].filter(Boolean).join('<i class="dot"></i>');
+// What is special about the file: 4K, HDR, Dolby Atmos, the sound (from the server's look at the file)
+const techCache = new Map();
+function techInfo(id) {
+  if (!techCache.has(id)) techCache.set(id, api(`/media/${id}/streams`).catch(() => ({})));
+  return techCache.get(id);
+}
+async function techChips(id) {
+  const st = await techInfo(id); if (!st || !st.video) return '';
+  const v = st.video, h = v.height, w = v.width, res = w >= 3800 || h >= 2000 ? '4K' : w >= 1900 || h >= 1000 ? 'HD' : '';
+  const a = (st.audio || []).find(x => x.default) || (st.audio || [])[0], ch = a && ({ 6: '5.1', 8: '7.1' })[a.channels];
+  return [res, v.hdr, v.atmos ? 'Dolby Atmos' : ch ? ch : ''].filter(Boolean).map(x => `<span class="chip">${esc(x)}</span>`).join('');
+}
 function row(title, html, href) { return `<div class="rowhead"><h2>${esc(title)}</h2><button class="ib" data-scroll="-1" aria-label="Scroll left">${ic('left')}</button><button class="ib" data-scroll="1" aria-label="Scroll right">${ic('right')}</button>${href ? `<a class="seeall" href="${href}">See All ${ic('right', 18)}</a>` : ''}</div><div class="rowscroll">${html}</div>`; }
 const skeleton = () => `<div class="sk" style="height:34px;width:240px;margin:20px 0"></div><div class="grid p">${Array(12).fill('<div class="sk" style="aspect-ratio:2/3"></div>').join('')}</div>`;
 const SITE = 'https://aurora-media-server.org';
@@ -211,12 +248,17 @@ function focusKey(el) {
 const editing = () => $$('#app input, #app textarea, #app select').some(e => e === document.activeElement ||
   (e.tagName === 'SELECT' ? [...e.options].some(o => o.selected !== o.defaultSelected) : e.type === 'checkbox' || e.type === 'radio' ? e.checked !== e.defaultChecked : e.value !== e.defaultValue));
 let lastRoute = null;
+const spots = new Map(); // where you were on each page you have seen: scroll position and focus
 async function route() {
-  const raw = location.hash.slice(1), id = ++navId, h = undo(raw) || '/', app = $('#app');
+  const raw = location.hash.slice(1), id = ++navId, h = (undo(raw) || '/').replace(/(.)\/+$/, '$1'), app = $('#app');
   // The same page drawn again (a refresh) keeps its scroll position and the remote's focus.
-  const again = raw === lastRoute && !!me, y = scrollY, keep = again ? focusKey(document.activeElement) : null; lastRoute = raw;
+  const again = raw === lastRoute && !!me, y = scrollY, keep = again ? focusKey(document.activeElement) : null;
+  if (!again && lastRoute) spots.set(lastRoute, { y, key: focusKey(document.activeElement) || (lastStop.hash === '#' + lastRoute ? lastStop.key : null) });
+  lastRoute = raw;
   clearInterval(featTimer); document.body.classList.toggle('home', h === '/');
   $$('#nav a').forEach(a => a.classList.toggle('on', a.dataset.r === h || (a.dataset.r !== '/' && (h.startsWith(a.dataset.r + '/') || h.startsWith(a.dataset.r + '?')))));
+  $('#setlink').classList.toggle('on', h.startsWith('/admin'));
+  $('#navmore')?.classList.toggle('on', $$('#nav a[hidden].on').length > 0);
   if (innerWidth <= 900) $('#nav a.on')?.scrollIntoView({ inline: 'nearest', block: 'nearest' }); // the bottom bar shows where you are
   if (!again) { app.innerHTML = skeleton(); window.scrollTo(0, 0); }
   afterRender = () => { }; // a page that sets none must not run the previous page's
@@ -228,6 +270,8 @@ async function route() {
     else if ((m = h.match(/^\/show\/(.+)$/))) html = await pageShow(m[1]);
     else if ((m = raw.match(/^\/album\/([^/]*)\/(.*)$/))) html = await pageAlbum(undo(m[1]), undo(m[2])); // split before decoding: "AC/DC" has a slash
     else if (h === '/mylist') html = await pageMyList();
+    else if (h === '/foryou') html = await pageForYou();
+    else if (h === '/calendar') html = await pageCalendar();
     else if (h.startsWith('/live') && passLocked()) { document.title = 'Live TV · Aurora'; afterRender = () => { }; html = passWall('Live TV and recording are'); }
     else if (h === '/live') html = await pageLive();
     else if (h === '/live/guide') html = await pageGuide();
@@ -240,11 +284,23 @@ async function route() {
     if (html != null) app.innerHTML = html;
     afterRender();
     if (again) { window.scrollTo(0, y); if (keep) $(keep)?.focus({ preventScroll: true }); }
+    else if (spots.has(raw)) { // coming back to a page: the same place on it
+      const sp = spots.get(raw), el = sp.key && $(sp.key);
+      window.scrollTo(0, sp.y);
+      if (el && dpad) { dpadFocus(el); el.scrollIntoView({ block: 'nearest', inline: 'nearest' }); }
+    }
     hideSplash();
   } catch (e) { if (id === navId) app.innerHTML = empty('info', esc(e.message), '<p><button onclick="route()">Retry</button></p>'); hideSplash(); }
 }
 let afterRender = () => { };
-window.addEventListener('hashchange', () => { if (P.id && !P.casting) closePlayer(); closeLive(); if (!$('#modal').hidden) closeModal(); $$('.popup').forEach(p => p.remove()); if (me) route(); });   // Back closes the player and any dialog
+let hashBack = false;
+window.addEventListener('hashchange', () => {
+  if (hashBack) { hashBack = false; return; }
+  if (SaveBar.dirty) {
+    if (!confirm('You changed settings on this page without saving them. Leave and lose the changes?')) { hashBack = true; location.hash = lastRoute || ''; return; }
+    SaveBar.dirty = false; SaveBar.hide();
+  }
+  if (P.id && !P.casting) closePlayer(); closeLive(); if (!$('#modal').hidden) closeModal(); $$('.popup').forEach(p => p.remove()); if (me) route(); });   // Back closes the player and any dialog
 
 /* ---------- pages ---------- */
 async function pageHome() {
@@ -253,8 +309,8 @@ async function pageHome() {
   const libOf = kind => libs.find(l => l.kind === kind), href = kind => libOf(kind) ? '#/lib/' + libOf(kind).id : '';
   // Featured: a mix of the newest movies and shows, those with wide artwork first.
   const best = list => list.filter(f => f.art).sort((a, b) => b.real - a.real);
-  const fm = best(movies.map(m => ({ key: 'media:' + m.id, title: m.title, art: m.backdrop || thumbOf(m), real: !!m.backdrop, overview: m.overview, href: '#/item/' + m.id, playId: m.id, tags: [m.year, dur(m.duration)].filter(Boolean) })));
-  const fs = best(shows.map(s => ({ key: 'show:' + s.name, title: s.name, art: showArt(s), real: !!s.backdrop, overview: s.overview, href: '#/show/' + enc(s.name), show: s.name, tags: [s.year, `${s.seasons} Season${s.seasons === 1 ? '' : 's'}`, `${s.episodes} Episodes`].filter(Boolean) })));
+  const fm = best(movies.map(m => ({ key: 'media:' + m.id, title: m.title, art: m.backdrop || thumbOf(m), real: !!m.backdrop, overview: m.overview, href: '#/item/' + m.id, playId: m.id, rating: m.rating, tags: [m.year, m.genres, dur(m.duration)].filter(Boolean) })));
+  const fs = best(shows.map(s => ({ key: 'show:' + s.name, title: s.name, art: showArt(s), real: !!s.backdrop, overview: s.overview, href: '#/show/' + enc(s.name), show: s.name, rating: s.rating, tags: [s.year, s.genres, `${s.seasons} Season${s.seasons === 1 ? '' : 's'}`].filter(Boolean) })));
   const feats = [];
   for (let i = 0; feats.length < 5 && (i < fm.length || i < fs.length); i++) { if (fm[i]) feats.push(fm[i]); if (fs[i] && feats.length < 5) feats.push(fs[i]); }
   let out = ''; const hid = new Set(prefs.hideRows || []);
@@ -263,8 +319,8 @@ async function pageHome() {
     <div class="fdots">${feats.map((_, i) => `<button data-feat="${i}" aria-label="Featured ${i + 1}"></button>`).join('')}</div></section>`;
   if (cont.length && !hid.has('continue')) out += row('Continue Watching', cont.map(m => cardItem(m, { ratio: 'w', play: true })).join(''));
   if (next.length && !hid.has('nextup')) out += row('Next Up', next.map(m => cardItem(m, { ratio: 'w' })).join(''));
-  if (movies.length && !hid.has('movies')) out += row('Recently Added Movies', movies.map(m => cardItem(m, { ratio: 'w' })).join(''), href('movie'));
-  if (shows.length && !hid.has('shows')) out += row('TV Shows', shows.map(s => cardShow(s, true)).join(''), href('show'));
+  if (movies.length && !hid.has('movies')) out += row('Recently Added Movies', movies.map(m => cardItem(m, { ratio: ratioOf(movies) })).join(''), href('movie'));
+  if (shows.length && !hid.has('shows')) out += row('TV Shows', shows.map(s => cardShow(s, !shows.some(x => x.poster))).join(''), href('show'));
   if (eps.length && !hid.has('episodes')) out += row('Recently Added Episodes', eps.map(m => cardItem(m, { ratio: 'w' })).join(''), href('show'));
   if (libs.length && !hid.has('browse')) {
     const kindIcon = { movie: 'film', show: 'tv', music: 'music' };
@@ -280,11 +336,12 @@ async function pageHome() {
       const back = bgs.find(b => !b.classList.contains('on')) || bgs[0];
       back.style.backgroundImage = `url("${f.art.replace(/"/g, '%22')}")`; $('#fart').innerHTML = artFor(f.title); back.classList.toggle('soft', !f.real);
       bgs.forEach(b => b.classList.toggle('on', b === back));
-      $('#fin').innerHTML = `<div class="ftag">FEATURED</div><h1 class="ftitle">${esc(f.title)}</h1>
-        <div class="fmeta">${f.tags.map((t, n) => n ? `<span>${esc(t)}</span>` : `<span class="tag">${esc(t)}</span>`).join('')}</div>
+      $('#fin').innerHTML = `<div class="ftag"><i></i>New on Aurora</div><h1 class="ftitle">${esc(f.title)}</h1>
+        <div class="fmeta">${metaLine(f.tags, f.rating)}</div><div class="fchips" id="fchips"></div>
         ${f.overview ? `<p class="fov">${esc(f.overview)}</p>` : ''}
         <div class="actions"><button class="big" ${f.playId ? `data-play="${f.playId}"` : `data-playshow="${esc(f.show)}"`}>${ic('play', 22)}&nbsp;Play</button>
-        <a class="btn ghost big" href="${f.href}">${ic('info', 20)}&nbsp;More Info</a>${listBtn(f.key)}</div>`;
+        ${listBtn(f.key, 'ghost big glass')}<a class="round" href="${f.href}" aria-label="More about ${esc(f.title)}" data-tip="More info">${ic('info', 24)}</a></div>`;
+      if (f.playId) techChips(f.playId).then(c => { if ($('#fchips') && feats[cur] === f) $('#fchips').innerHTML = c; });
       $$('#feat .fdots button').forEach((d, n) => d.classList.toggle('on', n === cur));
     };
     $$('#feat .fdots button').forEach(d => d.onclick = () => { show(+d.dataset.feat); restart(); });
@@ -308,6 +365,77 @@ async function pageMyList() {
     <div class="grid w" id="grid">${mine.map(s => cardShow(s, true)).join('')}${items.map(m => cardItem(m, { ratio: 'w' })).join('')}</div>`;
 }
 
+/* ---------- For You ---------- */
+// Rows picked by the server from what this person watches; the first pick gets the big picture.
+async function pageForYou() {
+  document.title = 'For You · Aurora'; afterRender = () => { };
+  const { rows } = await api('/foryou');
+  if (!rows.length) return `<div class="toolbar"><h1>For You</h1></div>` + empty('spark', 'Nothing to suggest yet.', `<p class="mut">When your libraries have movies or shows you have not watched, picks for you show up here.</p>`);
+  const card = it => it.show ? cardShow(it.show) : cardItem(it.media, { ratio: 'p' });
+  const top = rows[0].items[0], m = top.media, sh = top.show;
+  const f = m ? { key: 'media:' + m.id, title: m.title, art: m.backdrop || thumbOf(m), real: !!m.backdrop, overview: m.overview, href: '#/item/' + m.id, rating: m.rating, tags: [m.year, m.genres, dur(m.duration)] }
+    : { key: 'show:' + sh.name, title: sh.name, art: showArt(sh), real: !!sh.backdrop, overview: sh.overview, href: '#/show/' + enc(sh.name), rating: sh.rating, tags: [sh.year, sh.genres, showSub(sh).split(' · ').pop()] };
+  afterRender = () => { if (m) techChips(m.id).then(c => { if ($('#fchips')) $('#fchips').innerHTML = c; }); };
+  return `<div class="hero big spot"><div class="bd ${f.real ? 'clear' : ''}" style="background-image:url('${esc(f.art)}')"></div><div class="in"><div class="info">
+    <div class="ftag"><i></i>${rows[0].title === 'Picked for you' ? 'Top pick for you' : 'A good place to start'}</div><h1>${esc(f.title)}</h1>
+    <div class="fmeta">${metaLine(f.tags.filter(Boolean), f.rating)}</div><div class="fchips" id="fchips"></div>
+    ${f.overview ? `<p class="overview">${esc(f.overview)}</p>` : ''}
+    <div class="actions"><button id="a-play" class="big" ${m ? `data-play="${m.id}"` : `data-playshow="${esc(sh.name)}"`}>${ic('play', 22)}&nbsp;Play</button>${listBtn(f.key, 'ghost big glass')}<a class="round" href="${f.href}" aria-label="More about ${esc(f.title)}" data-tip="More info">${ic('info', 24)}</a></div></div></div></div>` +
+    rows.map((r, i) => i ? r : { ...r, items: r.items.slice(1) }).filter(r => r.items.length).map(r => row(r.title, r.items.map(card).join(''))).join('');
+}
+
+/* ---------- Calendar ---------- */
+// New episodes of the library's shows by the day they air, planned recordings, and what was added.
+const dayKey = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+const keyDay = k => { const [y, mo, d] = k.split('-').map(Number); return new Date(y, mo - 1, d); };
+function calDay(k) {
+  const t = new Date(), diff = Math.round((keyDay(k) - new Date(t.getFullYear(), t.getMonth(), t.getDate())) / 864e5);
+  const long = keyDay(k).toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' });
+  return diff === 0 ? ['Today', long] : diff === 1 ? ['Tomorrow', long] : diff === -1 ? ['Yesterday', long] : [long, ''];
+}
+async function pageCalendar() {
+  document.title = 'Calendar · Aurora'; afterRender = () => { };
+  const c = await api('/calendar'), today = dayKey(new Date()), days = new Map();
+  const put = (k, html) => { if (!days.has(k)) days.set(k, []); days.get(k).push(html); }, more = new Map();
+  const hhmm = t => new Date(t * 1000).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+  for (const e of c.episodes) {
+    if (e.date < today && !e.have && e.date < dayKey(new Date(Date.now() - 7 * 864e5))) continue;
+    const art = e.still || e.backdrop || (e.thumbId ? `/api/media/${e.thumbId}/thumb` : '') || e.poster;
+    const note = e.date >= today && !e.have ? 'New episode' : e.have ? (e.watched ? '✓ Watched' : 'In your library') : 'Not in your library yet';
+    put(e.date, `<a class="card w cal ${e.date >= today && !e.have ? 'soon' : ''}" href="${e.have ? '#/item/' + e.have : '#/show/' + enc(e.show)}" title="${esc(e.show)}">
+      <div class="thumb">${phArt(e.show)}${imgTag(art)}<span class="epb">S${e.season} E${e.episode}</span></div>
+      <div class="t">${esc(e.show)}</div><div class="s">${[esc(e.name || 'Episode ' + e.episode), note].join(' · ')}</div></a>`);
+  }
+  for (const x of c.recordings) {
+    const k = dayKey(new Date(x.start * 1000));
+    put(k, `<a class="card w cal rec" href="#/live/recordings" title="${esc(x.title)}"><div class="thumb">${phArt(x.title)}<span class="epb">${x.status === 'recording' ? '● Recording now' : hhmm(x.start)}</span></div>
+      <div class="t">${esc(x.title)}</div><div class="s">Recording · ${esc(x.channel)}</div></a>`);
+  }
+  // What was added: a show's episodes added the same day make one card.
+  const added = new Map();
+  for (const a of c.added) {
+    const k = dayKey(new Date(a.addedAt * 1000)), g = k + '|' + (a.kind === 'show' ? 'show:' + a.show : 'media:' + a.id);
+    if (!added.has(g)) added.set(g, { k, list: [] }); added.get(g).list.push(a);
+  }
+  for (const { k, list } of added.values()) {
+    const a = list[0], shown = (days.get(k) || []).filter(h => h.includes('cal add')).length;
+    if (shown >= 12) { more.set(k, (more.get(k) || 0) + list.length); continue; }
+    if (list.length === 1) { put(k, cardItem(a, { ratio: 'w' }).replace('class="card w"', 'class="card w cal add"')); continue; }
+    put(k, `<a class="card w cal add" href="#/show/${enc(a.show)}" title="${esc(a.show)}"><div class="thumb">${phArt(a.show)}${imgTag(a.backdrop || thumbOf(a) || a.poster)}<span class="epb">${list.length} episodes</span></div>
+      <div class="t">${esc(a.show)}</div><div class="s">Added · ${list.length} new episodes</div></a>`);
+  }
+  const notes = [];
+  if (!c.tmdb && libs.some(l => l.kind === 'show')) notes.push(me.admin ? `To see when new episodes air, turn on posters and descriptions. <a href="#/admin/general">Open Settings</a>` : 'New episode dates show here once the person who runs this server turns on posters and descriptions.');
+  if (c.partial) notes.push('Still looking up some shows. Open the calendar again in a minute to see them all.');
+  const note = notes.filter(Boolean).map(n => `<p class="calnote">${ic('info', 18)}<span>${n}</span></p>`).join('');
+  const day = k => { const [a, b] = calDay(k); return `<section class="calday"><h2>${esc(a)}${b ? `<span>${esc(b)}</span>` : ''}</h2><div class="grid w">${days.get(k).join('')}</div>${more.get(k) ? `<p class="calmore">and ${more.get(k)} more added this day</p>` : ''}</section>`; };
+  const keys = [...days.keys()], next = keys.filter(k => k >= today).sort(), past = keys.filter(k => k < today).sort().reverse();
+  const head = `<div class="toolbar"><h1>Calendar</h1><span class="mut">New episodes, recordings and what was added</span></div>${note}`;
+  if (!keys.length) return head + empty('calendar', 'Nothing on the calendar this week.', `<p class="mut">New episodes of your shows, planned recordings and new additions show up here.</p>`);
+  return head + (next.length ? `<div class="calsec">Coming up</div>${next.map(day).join('')}` : `<div class="calsec">Coming up</div><p class="mut">No new episodes or recordings planned yet.</p>`) +
+    (past.length ? `<div class="calsec">This past week</div>${past.map(day).join('')}` : '');
+}
+
 async function pageLib(lid, nid) {
   const lib = libs.find(l => l.id === lid); if (!lib) { location.hash = '/'; return null; }
   document.title = lib.name + ' · Aurora';
@@ -323,16 +451,28 @@ async function pageLib(lid, nid) {
   }
   const isShow = lib.kind === 'show';
   const data = isShow ? await api('/shows') : await api(`/media?library=${lid}&kind=movie&sort=${st.sort}&limit=2000${st.unwatched ? '&unwatched=1' : ''}`);
+  const byTitle = isShow || st.sort === 'title';
   afterRender = () => {
     wireFilter();
     if (!isShow) { $('#srt').onchange = e => { store.set('lib' + lid, { ...st, sort: e.target.value }); route(); }; $('#unw').onchange = e => { store.set('lib' + lid, { ...st, unwatched: e.target.checked }); route(); }; }
+    if ($('#libshuf')) $('#libshuf').onclick = () => { const pick = data[Math.floor(Math.random() * data.length)]; if (!pick) return; isShow ? playShow(pick.name) : play(pick.id); };
+    $$('.az [data-az]').forEach(b => b.onclick = () => { // jump to the first title that starts with the letter
+      const card = $$('#grid .card').find(c => !c.hidden && azKey(c.querySelector('.t')?.textContent) >= b.dataset.az);
+      if (card) { card.scrollIntoView({ block: 'center' }); dpad ? dpadFocus(card) : card.focus({ preventScroll: true }); }
+    });
   };
-  const cards = isShow ? data.map(cardShow).join('') : data.map(m => cardItem(m, { ratio: ratioOf(data) })).join('');
-  return `<div class="toolbar"><h1>${esc(lib.name)}</h1><span class="mut">${data.length} ${isShow ? 'shows' : 'movies'}</span><span class="sp"></span><input id="flt" type="search" placeholder="Filter…">
-    ${isShow ? '' : `<select id="srt"><option value="title" ${st.sort === 'title' ? 'selected' : ''}>A–Z</option><option value="recent" ${st.sort === 'recent' ? 'selected' : ''}>Recently added</option><option value="year" ${st.sort === 'year' ? 'selected' : ''}>Year</option></select>
-    <label><input type="checkbox" id="unw" ${st.unwatched ? 'checked' : ''}> Unwatched</label>`}</div>
-    ${data.length ? `<div class="grid ${isShow ? 'p' : ratioOf(data)}" id="grid">${cards}</div>` : empty('film', lib.scanning ? 'Scanning your library…' : 'Nothing found.', `<p class="mut">${esc(lib.path)}</p>${me.admin ? '<p><a href="#/admin"><button class="ghost">Manage libraries</button></a></p>' : ''}`)}`;
+  const cards = isShow ? data.map(s => cardShow(s, !data.some(x => x.poster))).join('') : data.map(m => cardItem(m, { ratio: ratioOf(data) })).join('');
+  const letters = new Set(data.map(x => azKey(isShow ? x.name : x.title)[0]));
+  const az = byTitle && data.length > 24 ? `<nav class="az" aria-label="Jump to a letter">${'#ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('').map(c => letters.has(c) ? `<button data-az="${c}" aria-label="Jump to ${c}">${c}</button>` : `<span>${c}</span>`).join('')}</nav>` : '';
+  return `<div class="toolbar libbar"><h1>${esc(lib.name)}</h1><span class="n">${data.length} ${isShow ? (data.length === 1 ? 'show' : 'shows') : (data.length === 1 ? 'film' : 'films')}</span><span class="sp"></span>
+    <label class="lpill find">${ic('search', 18)}<input id="flt" type="search" placeholder="Filter" aria-label="Filter"></label>
+    ${isShow ? '' : `<label class="lpill">${ic('sort', 18)}<select id="srt" aria-label="Order"><option value="title" ${st.sort === 'title' ? 'selected' : ''}>A–Z</option><option value="recent" ${st.sort === 'recent' ? 'selected' : ''}>Recently added</option><option value="year" ${st.sort === 'year' ? 'selected' : ''}>Year</option></select></label>
+    <label class="lpill"><input type="checkbox" id="unw" ${st.unwatched ? 'checked' : ''}> Unwatched</label>`}
+    ${data.length ? `<button class="lpill" id="libshuf">${ic('shuffle', 18)}&nbsp;Shuffle</button>` : ''}</div>
+    ${data.length ? `<div class="grid ${isShow ? (data.some(x => x.poster) ? 'p' : 'w') : ratioOf(data)}" id="grid">${cards}</div>${az}` : empty('film', lib.scanning ? 'Scanning your library…' : 'Nothing found.', `<p class="mut">${esc(lib.path)}</p>${me.admin ? '<p><a href="#/admin"><button class="ghost">Manage libraries</button></a></p>' : ''}`)}`;
 }
+// The letter a title is filed under: "The Long Coast" under L, "4 Kings" under #.
+const azKey = t => { const k = (t || '').trim().toUpperCase().replace(/^(THE|A|AN) /, ''); return /^[A-Z]/.test(k) ? k : '#' + k; };
 function wireFilter() {
   const f = $('#flt'); if (!f) return;
   f.oninput = () => { const q = f.value.toLowerCase(); $$('#grid .card').forEach(c => c.hidden = !c.textContent.toLowerCase().includes(q)); };
@@ -355,20 +495,32 @@ async function pageItem(id) {
     if ($('#a-start')) $('#a-start').onclick = () => play(id, { start: 0 });
     $('#a-mark').onclick = async () => { await api(`/media/${id}/progress`, 'POST', { position: 0, watched: !m.watched }); route(); };
     if ($('#a-fix')) $('#a-fix').onclick = () => fixMatch(id, 'movie', m.title);
-    api(`/media/${id}/streams`).then(st => {
-      const c = $('.hero .chips'); if (!c || !st.video || location.hash !== '#/item/' + id) return;
-      const h = st.video.height, w = st.video.width, res = w >= 3800 || h >= 2000 ? '4K' : w >= 1900 || h >= 1000 ? '1080p' : w >= 1260 || h >= 700 ? '720p' : h ? h + 'p' : '';
-      const a = st.audio.find(x => x.default) || st.audio[0], ch = a && ({ 1: 'Mono', 2: 'Stereo', 6: '5.1', 8: '7.1' })[a.channels];
-      c.insertAdjacentHTML('beforeend', [res, codecName(st.video.codec), a && codecName(a.codec) + (ch ? ' ' + ch : '')].filter(Boolean).map(x => `<span class="chip tech">${esc(x)}</span>`).join(''));
-    }).catch(() => { });
+    techLine(id);
+    techChips(id).then(c => { if ($('#tchips') && location.hash === '#/item/' + id) $('#tchips').innerHTML = c; });
   };
-  return `<div class="hero"><div class="bd ${m.backdrop ? 'clear' : ''}" style="background-image:url('${esc(m.backdrop || src)}')"></div><div class="in">
+  const ep = m.kind === 'show' ? `<p class="epline">Season ${m.season} · Episode ${m.episode}${m.title && m.title !== m.show ? ' — ' + esc(m.title) : ''}</p>` : '';
+  const tags = [m.year, m.genres, m.duration ? dur(m.duration) : ''].filter(Boolean);
+  const round = (id2, icon, tip, extra = '') => `<button class="round" ${id2 ? `id="${id2}"` : ''} aria-label="${tip}" data-tip="${tip}" ${extra}>${ic(icon, 24)}</button>`;
+  return `<div class="hero big"><div class="bd ${m.backdrop ? 'clear' : ''}" style="background-image:url('${esc(m.backdrop || src)}')"></div><div class="in">
     <div class="pic ${m.poster ? '' : 'w'}">${phArt(title, !!m.poster)}${imgTag(m.poster || m.backdrop || src)}</div>
-    <div class="info"><h1>${esc(title)}</h1>
-    <div class="chips">${m.kind === 'show' ? `<span class="chip">Season ${m.season}</span><span class="chip">Episode ${m.episode}</span>` : ''}${m.year ? `<span class="chip">${m.year}</span>` : ''}${m.duration ? `<span class="chip">${dur(m.duration)}</span>` : ''}${m.watched ? '<span class="chip">✓ Watched</span>' : ''}</div>
-    <p class="overview">${esc(m.overview || '')}</p>
-    <div class="actions"><button id="a-play">${ic('play', 18)}&nbsp;${resumable ? 'Resume from ' + clock(m.position) : 'Play'}</button>${resumable ? '<button id="a-start" class="ghost">Start over</button>' : ''}
-    <button id="a-mark" class="ghost">${m.watched ? 'Mark unwatched' : 'Mark watched'}</button>${m.kind === 'movie' ? listBtn('media:' + m.id, 'ghost') : ''}${me.admin && m.kind === 'movie' ? '<button id="a-fix" class="ghost">Fix match…</button>' : ''}${can(PM.issues) ? `<button class="ghost" data-report="${m.id}">${ic('flag', 18)}&nbsp;Report a problem</button>` : ''}${m.kind === 'show' ? `<a href="#/show/${enc(m.show)}"><button class="ghost">View all episodes</button></a>` : ''}</div></div></div></div>`;
+    <div class="info"><h1>${esc(title)}</h1>${ep}
+    <div class="fmeta">${metaLine(tags, m.rating)}${m.watched ? '<i class="dot"></i><span>✓ Watched</span>' : ''}</div><div class="fchips" id="tchips"></div>
+    <p class="overview">${esc(m.overview || '')}</p><div class="tech" id="tech"></div>
+    <div class="actions"><button id="a-play" class="big">${ic('play', 22)}&nbsp;${resumable ? 'Resume from ' + clock(m.position) : 'Play'}</button>
+    ${resumable ? round('a-start', 'replay', 'Start over') : ''}${round('a-mark', 'check', m.watched ? 'Mark unwatched' : 'Mark watched')}${m.kind === 'movie' ? listBtn('media:' + m.id, 'round') : ''}
+    ${me.admin && m.kind === 'movie' ? round('a-fix', 'edit', 'Fix match') : ''}${can(PM.issues) ? round('', 'flag', 'Report a problem', `data-report="${m.id}"`) : ''}
+    ${m.kind === 'show' ? `<a class="round" href="#/show/${enc(m.show)}" aria-label="All episodes" data-tip="All episodes">${ic('list', 24)}</a>` : ''}</div></div></div></div>`;
+}
+// "Version 4K · HEVC   Audio English · Dolby 5.1   Subtitles English" under a title's description
+async function techLine(id) {
+  const st = await techInfo(id), box = $('#tech'); if (!box || !st || !st.video) return;
+  const v = st.video, h = v.height, w = v.width, res = w >= 3800 || h >= 2000 ? '4K' : w >= 1900 || h >= 1000 ? '1080p' : w >= 1260 || h >= 700 ? '720p' : h ? h + 'p' : '';
+  const a = (st.audio || []).find(x => x.default) || (st.audio || [])[0], ch = a && ({ 1: 'Mono', 2: 'Stereo', 6: '5.1', 8: '7.1' })[a.channels];
+  const sub = (st.subs || []).find(x => x.default) || (st.subs || [])[0];
+  const part = (label, value) => value ? `<div><small>${label}</small>${esc(value)}</div>` : '';
+  box.innerHTML = part('Version', [res, v.hdr, codecName(v.codec)].filter(Boolean).join(' · ')) +
+    part('Audio', a ? [a.label && !/^(Audio|Track)\b/i.test(a.label) && a.label.split(' · ')[0], codecName(a.codec) + (ch ? ' ' + ch : ''), v.atmos ? 'Dolby Atmos' : ''].filter(Boolean).join(' · ') : '') +
+    part('Subtitles', sub ? (sub.label || '').replace(/ \(file\)$/, '') + ((st.subs || []).length > 1 ? ` +${st.subs.length - 1} more` : '') : 'None');
 }
 
 async function pageShow(name) {
@@ -381,8 +533,8 @@ async function pageShow(name) {
   let sel = store.get('season:' + name, null); if (!seasons.includes(sel)) sel = next.season;
   const rows = s => eps.filter(e => e.season === s).map(e => {
     const pct = e.duration && e.position ? Math.min(100, e.position / e.duration * 100) : 0;
-    return `<div data-play="${e.id}"><div class="et">${imgTag(thumbOf(e))}${pct ? `<div class="bar"><i style="width:${pct}%"></i></div>` : ''}</div><span class="en">${e.episode}</span>
-    <div class="g"><b>${esc(e.title)}</b><span class="mut">${dur(e.duration)}${e.watched ? ' · ✓ watched' : ''}</span></div>
+    return `<div data-play="${e.id}"><div class="et">${phArt(name)}${imgTag(thumbOf(e))}${pct ? `<div class="bar"><i style="width:${pct}%"></i></div>` : ''}${e.watched ? `<span class="badge">${ic('check', 14)}</span>` : ''}</div><span class="en">${e.episode}</span>
+    <div class="g"><b>${esc(e.title)}</b><span class="mut">${dur(e.duration)}${e.watched ? ' · Watched' : pct ? ' · ' + minsLeft(e) : ''}</span></div>
     <button class="ghost sm" data-watch="${e.id}" data-w="${e.watched ? 1 : 0}" title="Toggle watched">${e.watched ? 'Unwatch' : 'Mark watched'}</button></div>`; }).join('');
   afterRender = () => {
     $('#a-play').onclick = () => play(next.id);
@@ -390,10 +542,12 @@ async function pageShow(name) {
     if ($('#a-report')) $('#a-report').onclick = () => openReport({ show: name, eps });
     $$('.chips.tabs .chip').forEach(c => c.onclick = () => { store.set('season:' + name, +c.dataset.s); $$('.chips.tabs .chip').forEach(x => x.classList.toggle('sel', x === c)); $('#eps').innerHTML = rows(+c.dataset.s); });
   };
-  return `<div class="hero"><div class="bd ${first.backdrop ? 'clear' : ''}" style="background-image:url('${esc(first.backdrop || first.poster || thumbOf(first))}')"></div><div class="in"><div class="pic">${phArt(name, true)}${imgTag(first.poster || thumbOf(first))}</div>
-    <div class="info"><h1>${esc(name)}</h1><div class="chips"><span class="chip">${seasons.length} season${seasons.length > 1 ? 's' : ''}</span><span class="chip">${eps.length} episodes</span>${left === 0 ? '<span class="chip">✓ All watched</span>' : `<span class="chip">${left} unwatched</span>`}</div>
+  const years = eps.map(e => e.year).filter(Boolean), y0 = years.length ? Math.min(...years) : 0;
+  const tags = [y0, first.genres, `${seasons.filter(x => x > 0).length || seasons.length} Season${seasons.length > 1 ? 's' : ''}`, left === 0 ? '✓ All watched' : `${left} unwatched`];
+  return `<div class="hero big"><div class="bd ${first.backdrop ? 'clear' : ''}" style="background-image:url('${esc(first.backdrop || first.poster || thumbOf(first))}')"></div><div class="in"><div class="pic">${phArt(name, true)}${imgTag(first.poster || thumbOf(first))}</div>
+    <div class="info"><h1>${esc(name)}</h1><div class="fmeta">${metaLine(tags, first.rating)}</div>
     <p class="overview">${esc(first.overview || '')}</p>
-    <div class="actions"><button id="a-play">${ic('play', 18)}&nbsp;${next.position > 10 ? 'Resume' : left === eps.length ? 'Play' : 'Play next'} S${next.season}E${next.episode}</button>${listBtn('show:' + name, 'ghost')}${me.admin ? '<button id="a-fix" class="ghost">Fix match…</button>' : ''}${can(PM.issues) ? `<button class="ghost" id="a-report">${ic('flag', 18)}&nbsp;Report a problem</button>` : ''}</div></div></div></div>
+    <div class="actions"><button id="a-play" class="big">${ic('play', 22)}&nbsp;${next.position > 10 ? 'Resume' : left === eps.length ? 'Play' : 'Play next'} S${next.season} · E${next.episode}</button>${listBtn('show:' + name, 'round')}${me.admin ? `<button class="round" id="a-fix" aria-label="Fix match" data-tip="Fix match">${ic('edit', 24)}</button>` : ''}${can(PM.issues) ? `<button class="round" id="a-report" aria-label="Report a problem" data-tip="Report a problem">${ic('flag', 24)}</button>` : ''}</div></div></div></div>
     <div class="chips tabs" style="margin-top:20px">${seasons.map(s => `<span class="chip ${s === sel ? 'sel' : ''}" data-s="${s}">${s === 0 ? 'Specials' : 'Season ' + s}</span>`).join('')}</div><div class="eplist" id="eps">${rows(sel)}</div>`;
 }
 
@@ -505,7 +659,7 @@ async function castLoad(id, start) {
   if (store.get('subsOn', false) && mi.tracks.length) req.activeTrackIds = [1];
   const v = $('#video'); v.pause(); v.removeAttribute('src'); v.load(); if (P.hls) { P.hls.destroy(); P.hls = null; }
   const err = await sess.loadMedia(req);
-  if (err) throw new Error('The Chromecast could not load this file (' + err + '). Try “Playback mode → Force transcode”.');
+  if (err) throw new Error('The Chromecast could not load this file (' + err + '). Try “Playback mode → Always convert (compatibility)”.');
   P.casting = true; P.ready = true; $('#video').hidden = true; $('#castpanel').hidden = false;
   $('#castdev').textContent = castDevice(); $('#casttitle').textContent = info.title; $('#castart').src = info.image || ''; $('#castart').hidden = !info.image;
 }
@@ -555,6 +709,7 @@ function tick() {
 setInterval(tick, 250);
 
 async function play(id, o = {}) {
+  { const fk = focusKey(document.activeElement); if (fk) P.from = fk; } // to come back to afterwards
   stopAudio(); closeLive();
   if (inApp() && !castSession()) return AuroraApp.play(String(id), o.start ?? -1);
   if (P.id && P.id !== id) saveNow();
@@ -638,6 +793,8 @@ function closePlayer() {
   video.pause(); video.removeAttribute('src'); video.load(); if (P.hls) { P.hls.destroy(); P.hls = null; }
   if (document.fullscreenElement) document.exitFullscreen();
   $('#player').hidden = true; document.body.classList.remove('noscroll'); P.id = null; P.casting = false;
+  const from = P.from && $(P.from); P.from = null;
+  if (from && dpad) dpadFocus(from); // back on the card or button the film was started from
   if (me) route();
 }
 function stopAll() { if (P.id) closePlayer(); stopAudio(true); closeLive(); }
@@ -714,11 +871,11 @@ $('#avol').oninput = e => { audio.volume = +e.target.value; store.set('avol', +e
 // between them, up goes back to the picture, and a menu (subtitles, sound) is walked with up
 // and down. It reports whether it used the key.
 function playerRemote(e) {
-  const t = e.target, k = e.key, stops = sel => $$(sel).filter(x => !x.closest('[hidden]') && x.getBoundingClientRect().width > 0);
+  const t = e.target, k = keyOf(e), stops = sel => $$(sel).filter(x => !x.closest('[hidden]') && x.getBoundingClientRect().width > 0);
   const menu = $('#player .popup');
   if (menu) {
     const items = stops('#player .popup>div');
-    if (k === 'Escape' || k === 'Backspace' || k === 'BrowserBack' || k === 'GoBack') { e.preventDefault(); menu.remove(); menu.anchor?.focus({ preventScroll: true }); return true; }
+    if (BACKKEYS.includes(k)) { e.preventDefault(); menu.remove(); menu.anchor?.focus({ preventScroll: true }); return true; }
     if (k === 'Enter' && t.matches?.('.popup>div')) { e.preventDefault(); t.click(); return true; }
     if (k === 'ArrowUp' || k === 'ArrowDown') {
       e.preventDefault(); const i = items.indexOf(t), n = items[i < 0 ? 0 : (i + (k === 'ArrowDown' ? 1 : -1) + items.length) % items.length];
@@ -740,20 +897,23 @@ function playerRemote(e) {
   return ctl.type === 'range' && (k === 'ArrowLeft' || k === 'ArrowRight'); // the slider moves itself
 }
 document.addEventListener('keydown', e => {
-  const typing = /INPUT|TEXTAREA|SELECT/.test(e.target.tagName) && e.target.type !== 'range';
-  if (e.key === '/' && !typing) { e.preventDefault(); $('#search').focus(); return; }
+  const typing = /INPUT|TEXTAREA|SELECT/.test(e.target.tagName) && e.target.type !== 'range' && !e.target.readOnly;
+  if (e.key === '/' && !typing) { e.preventDefault(); const f = $('#setfind'); if (f && f.offsetParent) f.focus(); else { $('#bar').classList.add('searching'); $('#search').focus(); } return; }
   if (typing || e.ctrlKey || e.metaKey || e.altKey) return;
   if (!$('#player').hidden) {
     wake();
     if (playerRemote(e)) return;
-    const k = e.key.toLowerCase(), acts = {
+    const k = keyOf(e).toLowerCase(), acts = {
       ' ': toggle, k: toggle, arrowleft: () => skip(-5), arrowright: () => skip(5), j: () => skip(-10), l: () => skip(10),
       arrowup: () => setVol(+$('#pvol').value + .05), arrowdown: () => setVol(+$('#pvol').value - .05), m: () => $('#pmute').click(), f: fullscreen,
       c: () => { const t = P.subs.map((x, i) => x.url ? i : -1).filter(i => i >= 0); if (t.length) setSub(P.sub < 0 ? t[0] : (t[t.indexOf(P.sub) + 1] ?? -1)); }, a: () => P.audio.length > 1 && reopen({ a: (P.a + 1) % P.audio.length }), n: () => P.nextId && play(P.nextId),
-      escape: () => document.fullscreenElement ? document.exitFullscreen() : closePlayer(), '>': () => $('#pspeed').click(), '0': () => seekTo(0)
+      escape: () => document.fullscreenElement ? document.exitFullscreen() : closePlayer(), '>': () => $('#pspeed').click(), '0': () => seekTo(0),
+      goback: closePlayer, browserback: closePlayer, backspace: closePlayer, mediastop: closePlayer,
+      mediaplaypause: toggle, mediaplay: () => video.paused && toggle(), mediapause: () => !video.paused && toggle(),
+      mediafastforward: () => skip(30), mediarewind: () => skip(-10), mediatracknext: () => P.nextId && play(P.nextId)
     };
     if (/^[1-9]$/.test(k)) { seekTo(cur().d * (+k / 10)); e.preventDefault(); return; }
-    if (acts[k]) { e.preventDefault(); acts[k](); }
+    if (acts[k]) { e.preventDefault(); e.stopImmediatePropagation(); acts[k](); } // Back closes the player only, not the page too
   } else if (e.key === ' ' && !$('#audiobar').hidden) { e.preventDefault(); $('#appp').click(); }
 });
 
@@ -778,7 +938,7 @@ async function loadChannels(more) {
 }
 function paintChannels() {
   const g = $('#lgrid'); if (!g) return;
-  g.innerHTML = LV.list.map(chanCard).join('') || `<div class="empty" style="grid-column:1/-1"><div>${LV.fav ? 'No favourites yet. Press the star on a channel to keep it here.' : 'No channels match.'}</div></div>`;
+  g.innerHTML = LV.list.map(chanCard).join('') || `<div class="empty" style="grid-column:1/-1"><div>${LV.fav ? 'No favourites yet. Choose “Choose favourites”, then the channels you want here.' : 'No channels match.'}</div></div>`;
   $('#lmore').hidden = LV.list.length >= LV.total; $('#lcount').textContent = LV.total.toLocaleString() + (LV.total === 1 ? ' channel' : ' channels');
 }
 async function pageLive() {
@@ -792,15 +952,21 @@ async function pageLive() {
     $('#lgroup').onchange = async e => { pickGroup(e.target.value); await loadChannels(); paintChannels(); };
     $('#lq').oninput = e => { clearTimeout(t); t = setTimeout(async () => { LV.q = e.target.value.trim(); await loadChannels(); paintChannels(); }, 250); };
     $('#lmore').onclick = async () => { await loadChannels(true); paintChannels(); };
+    const favMode = on => { LV.favEdit = on; $('#lgrid').classList.toggle('favedit', on); $('#lfavedit').innerHTML = on ? `${ic('check', 18)}&nbsp;Done` : `${ic('star', 18)}&nbsp;Choose favourites`; };
+    $('#lfavedit').onclick = () => favMode(!LV.favEdit); favMode(false);
     $('#lgrid').onclick = async e => {
-      const f = e.target.closest('[data-fav]');
-      if (f) { e.stopPropagation(); const c = LV.list.find(x => x.id === +f.dataset.fav); if (!c) return; c.fav = !c.fav; await api(`/live/channels/${c.id}/fav`, c.fav ? 'PUT' : 'DELETE'); if (LV.fav && !c.fav) { await loadChannels(); } paintChannels(); return; }
-      const card = e.target.closest('[data-ch]'); if (card) playLive(+card.dataset.ch);
+      const f = e.target.closest('[data-fav]'), card = e.target.closest('[data-ch]');
+      if (f || (card && LV.favEdit)) {
+        e.stopPropagation(); const c = LV.list.find(x => x.id === +(f ? f.dataset.fav : card.dataset.ch)); if (!c) return;
+        c.fav = !c.fav; await api(`/live/channels/${c.id}/fav`, c.fav ? 'PUT' : 'DELETE');
+        if (LV.fav && !c.fav) { await loadChannels(); } paintChannels(); toast(c.fav ? `${c.name} added to favourites` : `${c.name} removed from favourites`); return;
+      }
+      if (card) playLive(+card.dataset.ch);
     };
     clearInterval(LV.timer); LV.timer = setInterval(async () => { if (!$('#lgrid')) return clearInterval(LV.timer); if (document.hidden || LV.ch) return; const n = LV.list.length; try { const p = new URLSearchParams({ limit: Math.min(200, Math.max(60, n)), offset: 0 }); if (LV.fav) p.set('fav', '1'); else if (LV.group !== null) p.set('group', LV.group); if (LV.q) p.set('q', LV.q); const r = await api('/live/channels?' + p); if (n <= 200) { LV.list = r.channels; LV.total = r.total; paintChannels(); } } catch { } }, 60000);
   };
   return liveTabs('') + `<div class="frow livebar">${groupSelect(info)}
-    <input id="lq" type="text" placeholder="Find a channel" value="${esc(LV.q)}" aria-label="Find a channel"></div>
+    <input id="lq" type="text" placeholder="Find a channel" value="${esc(LV.q)}" aria-label="Find a channel"><button class="ghost" id="lfavedit"></button></div>
     <div class="changrid" id="lgrid"></div><p style="text-align:center"><button class="ghost" id="lmore" hidden>Show more channels</button></p>`;
 }
 function liveEl() {
@@ -812,7 +978,7 @@ function liveEl() {
     <button class="ib" id="lmute" title="Mute (M)">${ic('vol')}</button><input id="lvol" type="range" min="0" max="1" step="0.05" aria-label="Volume"><button class="ib" id="lfs" title="Full screen (F)">${ic('fs')}</button></div></div>`;
   document.body.append(el);
   const v = $('#lvideo'), wakeL = () => { el.classList.remove('idle'); clearTimeout(LV.idle); LV.idle = setTimeout(() => { if (!v.paused && $('#lmsg').hidden && $('#lrecmenu').hidden) el.classList.add('idle'); }, 3500); };
-  ['mousemove', 'touchstart', 'keydown', 'click'].forEach(ev => el.addEventListener(ev, wakeL));
+  ['mousemove', 'touchstart', 'keydown', 'click'].forEach(ev => el.addEventListener(ev, wakeL)); LV.wake = wakeL;
   $('#lrec').onclick = liveRecMenu; $('#lrecmenu').onclick = e => { const b = e.target.closest('[data-rs]'); if (b) liveRecPick(b.dataset.rs); };
   $('#lclose').onclick = closeLive; $('#lprev').onclick = () => stepLive(-1); $('#lnext').onclick = () => stepLive(1);
   $('#lfs').onclick = () => document.fullscreenElement ? document.exitFullscreen() : el.requestFullscreen?.();
@@ -835,7 +1001,10 @@ async function playLive(id) {
   const el = liveEl(), v = $('#lvideo');
   if (LV.ch && LV.ch.id !== id) leaveLive();
   if (LV.hls) { LV.hls.destroy(); LV.hls = null; }
+  if (!LV.ch) LV.from = focusKey(document.activeElement);
   LV.ch = c; el.hidden = false; document.body.classList.add('noscroll'); $('#lmsg').hidden = true; $('#lspin').hidden = false;
+  if (!el.contains(document.activeElement)) { el.tabIndex = -1; el.focus({ preventScroll: true }); } // off the card behind, so OK does not start it again
+  LV.wake?.(); // the buttons show for a moment, then hide
   $('#lname').textContent = (c.number ? c.number + '  ' : '') + c.name; $('#lnow').textContent = c.now ? `${c.now.title} · until ${hhmm(c.now.stop)}` : (c.group || '');
   $('#llogo').innerHTML = chanLogo(c); $('#llogo').style.background = gradient(c.name);
   document.title = '▶ ' + c.name; LV.vol(store.get('vol', 1)); LV.rec = null; $('#lrec').hidden = true; $('#lrecmenu').hidden = true; liveRecState();
@@ -857,20 +1026,22 @@ async function playLive(id) {
 }
 function leaveLive() { if (LV.ch) fetch(`/api/live/channels/${LV.ch.id}/stop`, { method: 'POST', keepalive: true }).catch(() => { }); }
 function closeLive() {
-  if (!LV.ch) return; leaveLive(); LV.ch = null;
+  if (!LV.ch) return; const was = LV.ch.id; leaveLive(); LV.ch = null;
   if (LV.hls) { LV.hls.destroy(); LV.hls = null; }
   const v = $('#lvideo'); v.onerror = null; v.pause(); v.removeAttribute('src'); v.load();
   if (document.fullscreenElement) document.exitFullscreen();
   $('#livep').hidden = true; document.body.classList.remove('noscroll'); document.title = 'Live TV · Aurora';
-  document.querySelector(`.chan[data-ch]`)?.focus?.({ preventScroll: true });
+  const back = (LV.from && $(LV.from)) || $(`.chan[data-ch="${was}"]`) || $('.chan[data-ch]'); LV.from = null;
+  if (back) { dpad ? dpadFocus(back) : back.focus({ preventScroll: true }); back.scrollIntoView({ block: 'nearest' }); }
   if (location.hash === '#/live/guide' && $('#ggrid')) loadGuide(false, true).then(paintGuide).catch(() => { });
 }
 function stepLive(d) { if (!LV.ch || !LV.list.length) return; $('#lrecmenu').hidden = true; const i = LV.list.findIndex(x => x.id === LV.ch.id); const n = LV.list[(i + d + LV.list.length) % LV.list.length]; if (n && n.id !== LV.ch.id) playLive(n.id); }
 window.addEventListener('pagehide', leaveLive);
 document.addEventListener('keydown', e => {
   if (!LV.ch) return;
-  const k = e.key.toLowerCase(), acts = { escape: () => !$('#lrecmenu').hidden ? ($('#lrecmenu').hidden = true) : document.fullscreenElement ? document.exitFullscreen() : closeLive(), backspace: closeLive, browserback: closeLive, goback: closeLive, arrowup: () => stepLive(-1), arrowdown: () => stepLive(1), pageup: () => stepLive(-1), pagedown: () => stepLive(1), channelup: () => stepLive(1), channeldown: () => stepLive(-1), m: () => $('#lmute').click(), f: () => $('#lfs').click() };
+  const k = keyOf(e).toLowerCase(), acts = { escape: () => !$('#lrecmenu').hidden ? ($('#lrecmenu').hidden = true) : document.fullscreenElement ? document.exitFullscreen() : closeLive(), backspace: closeLive, browserback: closeLive, goback: closeLive, arrowup: () => stepLive(-1), arrowdown: () => stepLive(1), pageup: () => stepLive(-1), pagedown: () => stepLive(1), channelup: () => stepLive(1), channeldown: () => stepLive(-1), m: () => $('#lmute').click(), f: () => $('#lfs').click() };
   if (/BUTTON|INPUT/.test(e.target.tagName) && (k === 'enter' || k === ' ')) return;
+  if (!$('#lrecmenu').hidden && (k === 'arrowup' || k === 'arrowdown')) return; // up and down walk the record menu
   if (acts[k]) { e.preventDefault(); e.stopImmediatePropagation(); acts[k](); }
 }, true);
 
@@ -1006,7 +1177,7 @@ function liveRecMenu() {
   const len = n => n < 60 ? n + ' minutes' : n === 60 ? '1 hour' : n / 60 + ' hours';
   m.innerHTML = LV.rec ? `<b>Recording “${esc(LV.rec.title)}” until ${hhmm(LV.rec.stop)}</b><button class="danger" data-rs="stop">Stop recording</button>`
     : `<b>Record this channel</b>${c.now && c.now.stop > now ? `<button data-rs="prog">${esc(c.now.title)} (until ${hhmm(c.now.stop)})</button>` : ''}${[30, 60, 120, 180].map(n => `<button class="ghost" data-rs="${n}">The next ${len(n)}</button>`).join('')}`;
-  m.hidden = false; m.querySelector('button').focus();
+  m.hidden = false; m.querySelector('button').focus({ preventScroll: true });
 }
 async function liveRecPick(k) {
   const c = LV.ch; $('#lrecmenu').hidden = true; if (!c) return;
@@ -1018,69 +1189,265 @@ async function liveRecPick(k) {
 }
 
 /* ---------- admin ---------- */
-/* ---------- Settings front page: topics as tiles, with search ---------- */
-const GROUP_HUE = { 'My preferences': 170, Server: 255, Devices: 205, Advanced: 35 };
-const ADMIN_BLURB = { overview: 'How your server is doing right now: version, alerts, who is watching and what happened lately.' };
-function adminHub(groups) {
-  document.title = 'Settings · Aurora';
-  const chips = me.admin ? `<span class="hubchip"><i class="ok"></i>Server online · v${esc(status.version || '')}</span>
-    <span class="hubchip">${ic('key', 15)}Aurora Pass: ${status.pass ? 'active' : 'not added'}</span><span class="hubchip">${ic('folder', 15)}${libs.length} ${libs.length === 1 ? 'library' : 'libraries'}</span>` : '';
-  afterRender = () => {
-    const q = $('#hubq'); if (!q) return;
-    q.oninput = () => {
-      const t = q.value.trim().toLowerCase();
-      $$('.hubtile').forEach(a => a.hidden = !!t && !a.dataset.k.includes(t));
-      $$('.hubgroup').forEach(g => g.hidden = !$$('.hubtile', g).some(a => !a.hidden));
-      $('#hubnone').hidden = !!$$('.hubtile').some(a => !a.hidden);
-    };
-    q.onkeydown = e => { if (e.key === 'Enter') { const a = $$('.hubtile').find(x => !x.hidden); if (a) location.hash = a.getAttribute('href').slice(1); } };
-  };
-  return `<div class="hub"><div class="hubhead"><div class="hubtxt"><h1>Settings</h1><p>${me.admin ? 'Set up your server, your libraries and your devices.' : 'Your own preferences. They follow you to every device.'}</p><div class="hubchips">${chips}</div></div>
-    <label class="hubsearch">${ic('search', 20)}<input id="hubq" type="search" placeholder="Find a setting" autocomplete="off" spellcheck="false" aria-label="Find a setting"></label></div>
-    ${groups.map(([cap, list]) => `<section class="hubgroup"><h2 class="hubcap">${esc(cap)}</h2><div class="hubgrid">${list.map(([k, n, i, d]) => {
-      const desc = d || ADMIN_BLURB[k] || '';
-      return `<a class="hubtile" href="#/admin/${k}" style="--h:${GROUP_HUE[cap] || 170}" data-k="${esc((n + ' ' + desc).toLowerCase())}"><span class="hubic">${ic(i, 26)}</span><b>${esc(n)}</b><small>${esc(desc)}</small><span class="hubgo">${ic('right', 20)}</span></a>`;
-    }).join('')}</div></section>`).join('')}<div id="hubnone" hidden>${empty('search', 'No setting matches that.')}</div></div>`;
-}
-async function pageAdmin(tab, nid) {
-  if (tab === 'casting') tab = 'remote';
-  if (tab === 'settings') tab = 'general';
+/* ---------- Settings: a menu down the side, a search for every setting, and a bar for unsaved changes ---------- */
+const GROUP_HUE = { 'Your server': 255, Watching: 205, 'Looking after it': 150, 'Account & more': 35, 'My preferences': 170 };
+const ADMIN_BLURB = { overview: 'How your server is doing right now: what needs you, who is watching and what happened lately.' };
+// The settings pages, grouped. Each is [address, name, icon, what it is for].
+function adminGroups() {
   const mine = ['My preferences', [
     ['home', 'Home screen', 'home', 'Choose what your home screen shows. These choices are yours, and they follow you to every device.'],
     ['playback', 'Playback', 'play', 'Your language and next-episode choices. They follow you to every device.'],
     ['subtitles', 'Subtitles', 'cc', 'How subtitles look when you watch in a web browser.'],
     ['profile', 'Profile', 'person', 'Your account and password.']]];
-  const groups = !me.admin ? [mine] : [mine, ['Server', [
+  if (!me.admin) return [mine];
+  return [['Your server', [
     ['overview', 'Overview', 'dash', ''],
-    ['general', 'General', 'gear', 'The server\'s name, posters and how often Aurora looks for new files.'],
-    ['pass', 'Aurora Pass', 'key', 'Your key for live TV and recording, watching away from home and faster conversion.'],
-    ['users', 'Users', 'users', 'Who can sign in. Each person gets their own watch history and My List.'],
     ['libraries', 'Libraries', 'folder', 'The folders on this ' + PC + ' that Aurora shows as movies, TV shows and music.'],
+    ['users', 'People', 'users', 'Who can sign in. Each person gets their own watch history and My List.'],
     ['livetv', 'Live TV', 'livetv', 'Add your own channels: an M3U playlist, an Xtream account or an HDHomeRun tuner.'],
-    ['requestserver', 'Request server', 'inbox', 'Show Discover and Requests from Aurora Requests, a separate server, inside Aurora.'],
-    ['network', 'Network', 'net', 'The addresses and ports people use to reach this server.'],
-    ['transcoding', 'Transcoding', 'tune', 'How Aurora converts sound and video for devices that cannot play a file as it is.'],
-    ['database', 'Database', 'db', 'Where Aurora keeps its records, and how big they are.'],
+    ['requestserver', 'Aurora Requests', 'bookmark', 'Show Discover and Requests from Aurora Requests, a separate server, inside Aurora.']]],
+  ['Watching', [
+    ['remote', 'Phones & TVs', 'tv', 'How to watch on phones, tablets and TVs, at home and away.'],
+    ['devices', 'Signed-in devices', 'devices', 'Browsers, phones and TVs that are signed in right now.'],
+    ['dlna', 'Smart TVs (DLNA)', 'castic', 'Let smart TVs, consoles and VLC find Aurora without the app.'],
+    ['transcoding', 'Video conversion', 'tune', 'When a phone or TV cannot play a file as it is, Aurora converts it while you watch.'],
+    ['network', 'Ports & security', 'net', 'The addresses and ports people use to reach this server, and its secure connection.']]],
+  ['Looking after it', [
     ['tasks', 'Automations', 'clock', 'Jobs Aurora does by itself in the background. Choose how often, or at what time of day, each one runs, or start one now.'],
-    ['logs', 'Server log', 'logs', 'A running record of what the server is doing. Useful when something goes wrong.'],
     ['backup', 'Backups', 'backup', 'Save a copy of your users, watch history and settings, and bring it back later.'],
     ['updates', 'Updates', 'update', 'Keep Aurora up to date.'],
-    ['activity', 'History', 'info', 'Sign-ins, playback and other things that happened on this server.']]],
-  ['Devices', [
-    ['devices', 'Devices', 'devices', 'Browsers, phones and TVs that are signed in right now.'],
-    ['remote', 'Phones & TVs', 'tv', 'How to watch on phones, tablets and TVs, at home and away.'],
-    ['dlna', 'DLNA', 'castic', 'Let smart TVs, consoles and VLC find Aurora without the app.']]],
-  ['Advanced', [
+    ['activity', 'History', 'info', 'What happened on this server. Things that happen many times are grouped.'],
+    ['logs', 'Server log', 'logs', 'A running record of what the server is doing. Useful when something goes wrong.']]],
+  ['Account & more', [
+    ['pass', 'Aurora Pass', 'key', 'Your key for live TV and recording, watching away from home and faster conversion.'],
+    ['general', 'Name & posters', 'gear', 'The server\'s name, and the posters and descriptions for your movies and shows.'],
     ['apikeys', 'Access keys', 'key', 'Let scripts and other programs talk to Aurora.'],
-    ['metadata', 'Fix titles & artwork', 'edit', 'Check and correct titles, posters and descriptions in one place.']]]];
+    ['metadata', 'Fix titles & artwork', 'edit', 'Check and correct titles, posters and descriptions in one place.'],
+    ['database', 'Database', 'db', 'Where Aurora keeps its records, and how big they are.']]], mine];
+}
+// Find a setting: [title, what it does, page, field to point at, admins only]
+const SETTING_INDEX = [
+  ['Server name', 'The name shown at the top of the Overview', 'general', '#sn', 1],
+  ['Posters and descriptions', 'Artwork and descriptions from The Movie Database (TMDb), with your own key', 'general', '#tm', 1],
+  ['Add a library', 'A folder of movies, shows or music', 'libraries', '#ln', 1],
+  ['Library folders', 'Add or remove folders, or look for new files', 'libraries', '', 1],
+  ['How often Aurora looks for new files', 'Scan all libraries every hour, or at a time of day', 'tasks', '', 1],
+  ['Add a person', 'Accounts for the people who watch', 'users', '', 1],
+  ['Reset someone\'s password', 'Give a person a new password', 'users', '', 1],
+  ['Change your password', 'Your own sign-in', 'profile', '', 0],
+  ['Home screen rows', 'Which rows your home screen shows', 'home', '', 0],
+  ['Sound language', 'Which language plays first', 'playback', '#pa', 0],
+  ['Subtitle language', 'Which language Aurora turns on by itself', 'playback', '#pl', 0],
+  ['Play the next episode automatically', 'For TV shows', 'playback', '#pn', 0],
+  ['How subtitles look', 'Size, colour and background in a web browser', 'subtitles', '', 0],
+  ['Graphics card for converting video', 'Faster and quieter conversion with NVIDIA, Intel or AMD graphics', 'transcoding', '', 1],
+  ['ffmpeg', 'The converter Aurora uses for sound and video', 'transcoding', '#ff', 1],
+  ['Temporary files', 'Clear converted video', 'transcoding', '', 1],
+  ['Watch away from home', 'Reach Aurora from the internet (remote access)', 'remote', '#ra', 1],
+  ['Android app', 'The app for phones, tablets and Android TV', 'remote', '', 1],
+  ['Chromecast', 'Cast from Chrome or Edge to a TV', 'remote', '', 1],
+  ['DLNA', 'Let smart TVs, consoles and VLC find Aurora', 'dlna', '', 1],
+  ['Ports and secure connection (https)', 'The secure port and your own certificate', 'network', '#hp', 1],
+  ['Signed-in devices', 'See and sign out phones, TVs and browsers', 'devices', '', 1],
+  ['Live TV sources', 'M3U playlist, Xtream account or HDHomeRun tuner', 'livetv', '', 1],
+  ['TV guide', 'Programme listings (XMLTV) for your channels', 'livetv', '', 1],
+  ['Recordings folder', 'Where recordings go, and starting early or ending late', 'livetv', '#dvf', 1],
+  ['Aurora Pass key', 'Live TV, recording, away from home and faster conversion', 'pass', '', 1],
+  ['Aurora Requests', 'Show Discover and Requests inside Aurora', 'requestserver', '', 1],
+  ['Back up now', 'Save users, watch history and settings', 'backup', '', 1],
+  ['Restore a backup', 'Bring back an earlier copy', 'backup', '', 1],
+  ['Automatic updates', 'Install new versions by itself', 'updates', '', 1],
+  ['Automations', 'Scans, backups and clean-ups, and when they run', 'tasks', '', 1],
+  ['History', 'Sign-ins, playback and problems', 'activity', '', 1],
+  ['Failed sign-ins', 'Wrong passwords, and where they came from', 'activity/alert', '', 1],
+  ['Server log', 'What the server is doing, for troubleshooting', 'logs', '', 1],
+  ['Access keys (API)', 'Let scripts and other programs talk to Aurora', 'apikeys', '', 1],
+  ['Fix titles and artwork', 'Correct a wrong match, poster or description', 'metadata', '', 1],
+  ['Database size', 'Tidy up the database', 'database', '', 1],
+  ['Restart the server', 'From the Overview', 'overview', '#dashrestart', 1],
+];
+const HELP_INDEX = [
+  ['Why are posters missing?', 'Check the artwork key, then choose “Refresh posters” on the Libraries page', 'general', 1],
+  ['Why does a film play without sound?', 'Aurora needs ffmpeg to convert Dolby and DTS sound', 'transcoding', 1],
+  ['How do I watch on my TV?', 'The Android TV app, Chromecast, or DLNA for other smart TVs', 'remote', 1],
+  ['Why are subtitles missing?', 'Name the subtitle file like the film: Film (2020).en.srt', 'libraries', 1],
+  ['How do I watch away from home?', 'Turn on “Let me reach Aurora from the internet”', 'remote', 1],
+];
+let setFocusNext = ''; // a field to point at once the next settings page is drawn
+function setNav(groups, tab) {
+  const cur = groups.flatMap(g => g[1]).find(t => t[0] === tab);
+  return `<button class="setnavbtn" type="button" aria-expanded="false">${ic('menu', 20)}<span>${esc(cur ? cur[1] : 'Settings')}</span>${ic('down', 18)}</button>
+    <div class="setnav" role="navigation" aria-label="Settings">
+      <div class="setfind">${ic('search', 18)}<input id="setfind" type="search" placeholder="Find a setting" autocomplete="off" spellcheck="false" aria-label="Find a setting"><kbd>/</kbd><div class="setres" id="setres" hidden></div></div>
+      ${groups.map(([cap, list]) => `<h4>${esc(cap)}</h4>` + list.map(([k, n, i]) => `<a href="#/admin/${k}" class="${k === tab ? 'on' : ''}" ${k === tab ? 'aria-current="page"' : ''}>${ic(i, 18)}<span>${esc(n)}</span><i class="nb" data-nb="${k}"></i></a>`).join('')).join('')}
+    </div>`;
+}
+// The menu's little badges: an update to install, a job that failed, a live TV source with a problem.
+let navCache = { at: 0, v: null }, updCache = { at: 0, r: null };
+async function updateInfo(fresh) {
+  if (fresh || !updCache.r || Date.now() - updCache.at > 10 * 60000) updCache = { at: Date.now(), r: await api('/update/check').catch(() => null) };
+  return updCache.r;
+}
+async function navBadges() {
+  if (!me.admin || !$('.setnav')) return;
+  if (!navCache.v || Date.now() - navCache.at > 60000) {
+    const [u, tasks, srcs] = await Promise.all([updateInfo(), api('/tasks').catch(() => []), api('/live/sources').catch(() => [])]);
+    navCache = { at: Date.now(), v: { updates: u && u.available ? 1 : 0, tasks: tasks.filter(t => t.lastAt && !t.ok && !t.running).length, livetv: (srcs || []).filter(x => x.lastError).length } };
+  }
+  const v = navCache.v, set = (k, text, cls, title) => { const el = $(`.setnav [data-nb="${k}"]`); if (el) { el.textContent = text; el.className = 'nb ' + cls; el.title = title || ''; } };
+  if (v.updates) set('updates', '1', 'warn', 'A new version is ready');
+  if (v.tasks) set('tasks', String(v.tasks), 'bad', v.tasks === 1 ? 'A job did not work' : v.tasks + ' jobs did not work');
+  if (v.livetv) set('livetv', '', 'dot', 'A source could not refresh');
+}
+// A settings menu taller than the screen cannot stay put beside the page: its last entries would
+// be out of sight for good (an administrator's menu on a TV). It then scrolls with the page.
+const fitSetNav = () => { const nav = $('.setnav'); if (nav) nav.classList.toggle('tall', nav.scrollHeight > innerHeight - 100); };
+addEventListener('resize', fitSetNav);
+// When the tabs do not all fit in the bar across the top, the last ones move into a "More" menu.
+// (The menu along the bottom of a phone scrolls instead, and the side menu has room.)
+function fitNav() {
+  const nav = $('#nav'), more = $('#navmore'); if (!nav || !more) return;
+  const tabs = $$('#nav a:not(#navmore)');
+  tabs.forEach(a => { a.hidden = false; }); more.hidden = true;
+  const r = nav.getBoundingClientRect();
+  if (!r.width || r.height >= r.width || r.top > innerHeight / 2 || nav.scrollWidth <= nav.clientWidth + 1) { more.classList.remove('on'); return; }
+  more.hidden = false;
+  const shown = tabs.filter(a => getComputedStyle(a).display !== 'none');
+  for (let i = shown.length - 1; i > 1 && nav.scrollWidth > nav.clientWidth + 1; i--) shown[i].hidden = true;
+  more.classList.toggle('on', shown.some(a => a.hidden && a.classList.contains('on')));
+}
+addEventListener('resize', () => { clearTimeout(fitNav.t); fitNav.t = setTimeout(fitNav, 150); });
+function wireSetNav() {
+  const nav = $('.setnav'); if (!nav) return;
+  fitSetNav();
+  const btn = $('.setnavbtn');
+  btn.onclick = () => { const open = nav.classList.toggle('open'); btn.setAttribute('aria-expanded', open); if (open) $('a.on', nav)?.focus({ preventScroll: true }); };
+  const q = $('#setfind'), box = $('#setres');
+  let sel = 0, hits = [];
+  const mark = (t, w) => { const i = t.toLowerCase().indexOf(w); return i < 0 ? esc(t) : esc(t.slice(0, i)) + '<mark>' + esc(t.slice(i, i + w.length)) + '</mark>' + esc(t.slice(i + w.length)); };
+  const pages = Object.fromEntries(adminGroups().flatMap(([cap, list]) => list.map(([k, n, i]) => [k, { n, i, cap }])));
+  const where = tab => { const p = pages[tab.split('/')[0]]; return p ? (p.cap === 'My preferences' ? 'My preferences › ' : '') + p.n : ''; };
+  const go = h => { if (!h) return; setFocusNext = h.field || ''; q.value = ''; box.hidden = true; nav.classList.remove('open'); location.hash = '/admin/' + h.tab; };
+  const draw = () => {
+    const t = q.value.trim().toLowerCase(), words = t.split(/\s+/).filter(Boolean);
+    if (!words.length) { box.hidden = true; return; }
+    const ok = (title, hint, tab) => words.every(w => (title + ' ' + hint + ' ' + where(tab)).toLowerCase().includes(w));
+    const pageHits = Object.entries(pages).filter(([k, p]) => ok(p.n, '', k)).map(([k, p]) => ({ title: p.n, hint: 'Settings page', tab: k, icon: p.i, kind: 'Pages' }));
+    const setHits = SETTING_INDEX.filter(([t, h, tab, , adm]) => (me.admin || !adm) && pages[tab.split('/')[0]] && ok(t, h, tab)).map(([title, hint, tab, field]) => ({ title, hint, tab, field, icon: pages[tab.split('/')[0]].i, kind: 'Settings' }));
+    const helpHits = HELP_INDEX.filter(([t, h, tab, adm]) => (me.admin || !adm) && ok(t, h, tab)).map(([title, hint, tab]) => ({ title, hint, tab, icon: 'info', kind: 'Help' }));
+    hits = [...setHits.slice(0, 7), ...pageHits.filter(p => !setHits.some(s => s.tab === p.tab)).slice(0, 3), ...helpHits.slice(0, 3)];
+    sel = Math.min(sel, Math.max(0, hits.length - 1));
+    let last = '';
+    box.innerHTML = hits.length ? hits.map((h, i) => { const head = h.kind !== last ? `<div class="sh">${h.kind}</div>` : ''; last = h.kind; return head + `<a class="sr${i === sel ? ' sel' : ''}" data-i="${i}" href="#/admin/${esc(h.tab)}" tabindex="-1"><span class="si">${ic(h.icon, 17)}</span><span class="st"><b>${mark(h.title, words[0])}</b><small>${esc(h.hint)}</small></span><em>${esc(h.kind === 'Help' ? 'Answer' : where(h.tab))}</em></a>`; }).join('')
+      : `<div class="snone">No setting matches “${esc(q.value.trim())}”.</div>`;
+    box.hidden = false;
+    $$('.sr', box).forEach(a => a.onmousedown = e => { e.preventDefault(); go(hits[+a.dataset.i]); });
+  };
+  q.oninput = () => { sel = 0; draw(); };
+  q.onfocus = () => { $('.setfind').classList.add('on'); if (q.value.trim()) draw(); };
+  q.onblur = () => { $('.setfind')?.classList.remove('on'); setTimeout(() => { if (document.activeElement !== q) box.hidden = true; }, 150); };
+  q.onkeydown = e => {
+    if (box.hidden || !hits.length) { if (e.key === 'Escape') { q.value = ''; q.blur(); } return; }
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); e.stopPropagation(); sel = (sel + (e.key === 'ArrowDown' ? 1 : hits.length - 1)) % hits.length; draw(); }
+    else if (e.key === 'Enter') { e.preventDefault(); go(hits[sel]); }
+    else if (e.key === 'Escape') { e.stopPropagation(); box.hidden = true; }
+  };
+  if (setFocusNext) { // arrived from Find a setting: point at the field
+    const el = $(setFocusNext); setFocusNext = '';
+    if (el) { el.scrollIntoView({ block: 'center' }); el.classList.add('pulse'); setTimeout(() => el.classList.remove('pulse'), 2200); if (el.matches('input,select,textarea')) el.focus({ preventScroll: true }); }
+  }
+  navBadges().catch(() => { });
+}
+// Unsaved changes: the pages' own Save buttons give way to one bar that appears as soon as something
+// changes, with Undo, and a warning before leaving the page.
+const fieldVal = f => f.type === 'checkbox' || f.type === 'radio' ? String(f.checked) : f.value;
+const SaveBar = {
+  dirty: false, scopes: [],
+  attach() {
+    this.scopes = []; this.dirty = false; this.hide();
+    const btns = [...$$('.admbody .savebar > button'), ...$$('#dvsave')];
+    for (const b of btns) {
+      const scope = b.id === 'dvsave' ? b.closest('.panel') : b.closest('.admbody'); if (!scope) continue;
+      b.classList.add('barhid');
+      const fields = () => $$('input, select, textarea', scope).filter(f => !f.dataset.nobar && f.type !== 'file' && f.type !== 'search' && !f.closest('.setnav'));
+      const s = { b, fields, snap: new Map() }; s.snap = new Map(fields().map(f => [f, fieldVal(f)]));
+      this.scopes.push(s);
+      ['input', 'change'].forEach(ev => scope.addEventListener(ev, () => this.check()));
+    }
+  },
+  changed(s) { return s.fields().filter(f => s.snap.has(f) && fieldVal(f) !== s.snap.get(f)); },
+  check() {
+    const names = new Set();
+    for (const s of this.scopes) for (const f of this.changed(s)) names.add(f.type === 'radio' ? 'r:' + f.name : f);
+    this.dirty = names.size > 0;
+    this.dirty ? this.show(`You changed ${names.size} ${names.size === 1 ? 'setting' : 'settings'}`) : this.hide();
+  },
+  show(msg, err) {
+    let bar = $('.unsaved');
+    if (!bar) {
+      bar = document.createElement('div'); bar.className = 'unsaved'; bar.setAttribute('role', 'status');
+      bar.innerHTML = '<i class="dot"></i><span class="um"></span><button class="ghost sm" data-u="undo">Undo</button><button class="sm" data-u="save">Save changes</button>';
+      $('#app').appendChild(bar);
+      $('[data-u=undo]', bar).onclick = () => this.undo();
+      $('[data-u=save]', bar).onclick = () => this.save();
+    }
+    bar.classList.toggle('err', !!err); $('.um', bar).textContent = msg;
+  },
+  hide() { $('.unsaved')?.remove(); },
+  save() { const b = $('.unsaved [data-u=save]'); if (b) b.disabled = true; for (const s of this.scopes) if (this.changed(s).length) s.b.click(); },
+  saved() { for (const s of this.scopes) s.snap = new Map(s.fields().map(f => [f, fieldVal(f)])); this.check(); if (!this.dirty) toast('Saved'); },
+  failed(msg) { this.show('Not saved: ' + msg, true); const b = $('.unsaved [data-u=save]'); if (b) b.disabled = false; },
+  undo() { this.dirty = false; this.hide(); route(); },
+};
+addEventListener('beforeunload', e => { if (SaveBar.dirty) { e.preventDefault(); e.returnValue = ''; } });
+// History, grouped: the same thing happening again and again shows once, with how many times.
+const EV_ICON = { signin: 'person', signin_failed: 'lock', play: 'play', stop: 'pause', finish: 'check', library: 'folder', update: 'update', server: 'gear', issue: 'info', request: 'bookmark', setup: 'gear', key: 'key', user: 'users' };
+const dayOf = t => { const d = new Date(t * 1000), n = new Date(), k = x => new Date(n.getFullYear(), n.getMonth(), n.getDate() - x).toDateString(); return d.toDateString() === k(0) ? 'Today' : d.toDateString() === k(1) ? 'Yesterday' : d.toLocaleDateString([], { weekday: 'long', month: 'long', day: 'numeric' }); };
+const hm = t => new Date(t * 1000).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+function groupEvents(list) { // newest first in, newest first out; the same thing on the same day is one group
+  const out = [], seen = new Map();
+  for (const e of list) {
+    const key = e.kind === 'signin' ? 'signin|' + e.user : e.kind + '|' + e.user + '|' + e.text, k = dayOf(e.at) + '#' + key, g = seen.get(k);
+    if (g) g.items.push(e);
+    else { const n = { key, items: [e] }; seen.set(k, n); out.push(n); }
+  }
+  return out;
+}
+function groupTitle(g) {
+  const e = g.items[0], n = g.items.length;
+  if (n === 1) return e.text;
+  if (e.kind === 'signin') return `${e.user || 'Someone'} signed in ${n} times`;
+  if (e.kind === 'signin_failed') return `${n} failed sign-ins for ${e.text.replace(/^Failed sign-in attempt for /, '')}`;
+  const rep = e.text.match(/^(.+) reported a problem with (.+)$/); if (rep) return `${rep[1]} reported ${n} problems with ${rep[2]}`;
+  return `${e.text} · ${n} times`;
+}
+function eventRows(groups, opts = {}) {
+  return groups.map((g, gi) => {
+    const e = g.items[0], n = g.items.length, first = g.items[n - 1];
+    const when = n > 1 && dayOf(first.at) === dayOf(e.at) && hm(first.at) !== hm(e.at) ? `${hm(first.at)} – ${hm(e.at)}` : opts.dated ? new Date(e.at * 1000).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : hm(e.at);
+    const more = n > 1 && opts.expand ? ` <button class="linkb" data-more="${gi}">Show all ${n}</button>` : '';
+    const sub = n > 1 && opts.expand ? `<div class="evmore" id="evm${gi}" hidden>${g.items.map(x => `<div><span>${hm(x.at)}</span>${esc(x.text)}${x.detail ? ' · ' + esc(x.detail) : ''}</div>`).join('')}</div>` : '';
+    return `<div class="fx ${e.level === 'alert' ? 'bad' : 'info'}"><span class="fi">${ic(EV_ICON[e.kind] || 'info', 18)}</span><div class="fg"><b>${esc(groupTitle(g))}</b><span>${esc(e.detail || '')}${more}</span>${sub}</div><span class="fw">${when}</span></div>`;
+  }).join('');
+}
+function wireEventRows() { $$('[data-more]').forEach(b => b.onclick = () => { const m = $('#evm' + b.dataset.more); m.hidden = !m.hidden; b.textContent = m.hidden ? b.textContent.replace('Hide', 'Show all') : b.textContent.replace('Show all', 'Hide'); }); }
+const encTested = {}; // graphics card tests, once per visit
+async function pageAdmin(tab, nid) {
+  const html = await adminPage(tab, nid);
+  const inner = afterRender;
+  afterRender = () => { inner(); wireSetNav(); SaveBar.attach(); };
+  return html;
+}
+async function adminPage(tab, nid) {
+  if (tab === 'casting') tab = 'remote';
+  if (tab === 'settings') tab = 'general';
+  const groups = adminGroups();
   const tabs = groups.flatMap(g => g[1]);
-  if (!tab || !tabs.some(t => t[0] === tab)) return adminHub(groups);
+  if (!tab || !tabs.some(t => t[0] === tab)) { location.replace('#/admin/' + (me.admin ? 'overview' : 'home')); return null; }
   const cur = tabs.find(t => t[0] === tab);
   document.title = cur[1] + ' · Settings · Aurora';
   const grp = groups.find(g => g[1].includes(cur));
-  const head = `<div class="admp"><div class="admtop"><a class="admback" href="#/admin">${ic('left', 18)}<span>Settings</span></a><span class="admcrumb">${esc(grp[0])}</span></div>
-    <div class="admpills" role="tablist">${grp[1].map(([k, n, i]) => `<a href="#/admin/${k}" class="${k === tab ? 'on' : ''}" ${k === tab ? 'aria-current="page"' : ''}>${ic(i, 16)}<span>${n}</span></a>`).join('')}</div>
-    <div class="admbody"><div class="admhead"><span class="hubic" style="--h:${GROUP_HUE[grp[0]] || 170}">${ic(cur[2], 26)}</span><div><h1>${cur[1]}</h1><p class="mut">${cur[3] || ADMIN_BLURB[cur[0]] || ''}</p></div></div>`, foot = '</div></div>';
+  const head = `<div class="setwrap">${setNav(groups, tab)}<div class="admbody"><div class="admhead"><span class="hubic" style="--h:${GROUP_HUE[grp[0]] || 170}">${ic(cur[2], 26)}</span><div><h1>${cur[1]}</h1><p class="mut">${cur[3] || ADMIN_BLURB[cur[0]] || ''}</p></div></div>`, foot = '</div></div>';
   const ago = t => { if (!t) return 'never'; const d = Date.now() / 1000 - t; return d < 90 ? 'just now' : d < 5400 ? Math.round(d / 60) + ' minutes ago' : d < 86400 * 2 ? Math.round(d / 3600) + ' hours ago' : Math.round(d / 86400) + ' days ago'; };
   const bytes = b => b >= 2 ** 30 ? (b / 2 ** 30).toFixed(1) + ' GB' : b >= 2 ** 20 ? (b / 2 ** 20).toFixed(1) + ' MB' : Math.max(b ? 1 : 0, Math.round(b / 1024)) + ' KB';
   const ini = n => n.trim().split(/\s+/).map(w => w[0]).join('').slice(0, 2).toUpperCase();
@@ -1124,78 +1491,132 @@ async function pageAdmin(tab, nid) {
   }
 
   if (tab === 'overview') {
-    const [d, ls, s] = await Promise.all([api('/dashboard'), api('/libraries'), api('/settings')]); libs = ls;
+    const [d, ls, s, ulist, tasks, srcs, bk, devs] = await Promise.all([api('/dashboard'), api('/libraries'), api('/settings'), api('/users').catch(() => []),
+      api('/tasks').catch(() => []), api('/live/sources').catch(() => []), api('/backups').catch(() => ({ backups: [] })), api('/devices').catch(() => [])]);
+    libs = ls;
+    const hidden = store.get('fixhide', {}), hide = k => { hidden[k] = Date.now(); for (const [x, t] of Object.entries(hidden)) if (Date.now() - t > 60 * 86400e3) delete hidden[x]; store.set('fixhide', hidden); };
+    // What needs the owner: each one in plain words, with a button that sorts it out.
+    const items = [];
+    const add = (key, tone, icon, title, text, acts, keep) => { if (!hidden[key]) items.push({ key, tone, icon, title, text, acts, keep }); };
     const dl = (s.ffmpegState || '').startsWith('downloading');
-    const notices = [];
-    if (!s.ffmpegFound) notices.push([dl ? 'warn' : 'bad', dl ? 'The sound and video converter is downloading. Until it finishes, some films play without sound.' : 'The sound and video converter is missing, so some films play without sound. Aurora retries the download by itself.', 'transcoding', 'Transcoding']);
-    if (!ls.length) notices.push(['warn', 'No libraries yet. Add a folder of movies, shows or music to get started.', 'libraries', 'Add a library']);
-    if (!(s.tmdbKey || s.tmdbBuiltin)) notices.push(['warn', 'Posters and descriptions are off, because no artwork key is set.', 'general', 'General']);
-    if (d.remote.enabled && d.remote.state === 'error') notices.push(['bad', 'Watching away from home is not working: ' + esc(d.remote.message || ''), 'remote', 'Fix']);
-    const when = t => new Date(t * 1000).toLocaleString([], { month: 'numeric', day: 'numeric', year: '2-digit', hour: 'numeric', minute: '2-digit' });
-    const evIcon = { signin: 'users', signin_failed: 'lock', play: 'play', stop: 'pause', library: 'folder', update: 'update', server: 'gear' };
-    const evRow = e => `<div class="ev ${e.level}"><i>${ic(evIcon[e.kind] || 'info', 20)}</i><div class="g"><b>${esc(e.text)}</b><span>${when(e.at)}${e.detail ? ' · ' + esc(e.detail) : ''}</span></div></div>`;
+    if (!s.ffmpegFound) add('ffmpeg', dl ? 'warn' : 'bad', 'tune', dl ? 'The sound and video converter is downloading' : 'The sound and video converter is missing', dl ? 'Until it finishes, some films play without sound.' : 'Some films play without sound until it is installed. Aurora retries the download by itself.', [['See details', '#/admin/transcoding']], true);
+    if (d.remote.enabled && d.remote.state === 'error') add('remote:' + d.remote.message, 'bad', 'net', 'Watching away from home is not working', d.remote.message || '', [['Try again', 'remote-retry', 1], ['See details', '#/admin/remote']]);
+    for (const x of srcs || []) if (x.lastError) add(`src:${x.id}:${x.lastAt}`, 'bad', 'livetv', `Live TV could not refresh “${x.name}”`, x.lastError.charAt(0).toUpperCase() + x.lastError.slice(1) + (x.channels ? '. Its channels still play, but the guide may be out of date.' : '.'), [['Try again', 'src:' + x.id, 1], ['Check the source', '#/admin/livetv']]);
+    for (const t of tasks) if (t.lastAt && !t.ok && !t.running && !(t.id === 'livetv' && (srcs || []).some(x => x.lastError))) add(`task:${t.id}:${t.lastAt}`, 'bad', 'clock', `“${t.name}” did not work`, (t.result || '') + ' · ' + ago(t.lastAt), [['Try again', 'task:' + t.id, 1], ['Details', '#/admin/tasks']]);
+    // Alerts from the last two weeks, the same kind grouped, the ones above left out.
+    const groups = groupEvents(d.alerts.filter(e => !(e.kind === 'server' && /^The task /.test(e.text))));
+    for (const g of groups) {
+      const e = g.items[0], top = Math.max(...g.items.map(x => x.id)), key = 'ev:' + g.key + ':' + top;
+      const act = e.kind === 'signin_failed' ? [['See them', '#/admin/activity/alert']] : e.kind === 'issue' ? [[reqOn() ? 'Look at it' : 'See history', reqOn() ? '#/issues' : '#/admin/activity/alert', 1]]
+        : e.kind === 'library' ? [['Look again', 'scan', 1], ['Libraries', '#/admin/libraries']] : e.kind === 'request' ? [['Open requests', '#/requests', 1]]
+          : /Aurora Pass/.test(e.text) ? [['Check your key', '#/admin/pass', 1]] : /^Recording/.test(e.text) ? [['Recordings', '#/live/recordings', 1]] : [['See history', '#/admin/activity/alert']];
+      add(key, e.kind === 'issue' ? 'warn' : 'bad', EV_ICON[e.kind] || 'info', groupTitle(g), (e.detail ? e.detail + ' · ' : '') + ago(e.at), act);
+    }
+    const draw = () => items.map((x, i) => x.gone ? '' : `<div class="fx ${x.tone}" data-fx="${i}"><span class="fi">${ic(x.icon, 20)}</span><div class="fg"><b>${esc(x.title)}</b><span>${esc(x.text)}</span></div>
+      <div class="fa">${x.acts.map(([l, a, pri]) => a.startsWith('#') ? `<a href="${esc(a)}"><button class="${pri ? '' : 'ghost '}sm">${esc(l)}</button></a>` : `<button class="${pri ? '' : 'ghost '}sm" data-do="${esc(a)}">${esc(l)}</button>`).join('')}${x.keep ? '' : `<button class="fxx" data-hide="${i}" title="Hide this" aria-label="Hide this">${ic('close', 18)}</button>`}</div></div>`).join('');
+    // Getting set up: what a new server still needs, each with the way to do it.
+    const phones = devs.some(x => !/PC|Mac|Chromebook|^$/.test(x.device || ''));
+    const backupTask = tasks.find(t => t.id === 'backup');
+    const steps = [
+      [ls.length > 0, 'Add your movies and shows', '#/admin/libraries', 'Add a library'],
+      [ulist.length > 1 || hidden['step:people'], 'Add the people who watch', '#/admin/users', 'Add people', 'people'],
+      [!!(s.tmdbKey || s.tmdbBuiltin), 'Posters and descriptions', '#/admin/general', 'Turn on'],
+      [!backupTask || (backupTask.schedule && backupTask.schedule.mode !== 'off'), 'Daily backups', '#/admin/tasks', 'Turn on'],
+      [phones || hidden['step:phones'], 'Phones and TVs', '#/admin/remote', 'Show me', 'phones'],
+      [(d.remote.enabled && d.remote.state === 'ok') || hidden['step:away'], 'Watch away from home', '#/admin/remote', 'Set up', 'away'],
+    ];
+    const done = steps.filter(x => x[0]).length, showSetup = done < steps.length && !hidden.setup;
+    // At a glance
+    const kinds = {}; ls.forEach(l => kinds[l.kind] = (kinds[l.kind] || 0) + (l.items || 0));
+    const what = [['movie', 'movie', 'movies'], ['show', 'episode', 'episodes'], ['music', 'song', 'songs']].filter(([k]) => kinds[k]).map(([k, a, b]) => `${kinds[k].toLocaleString()} ${kinds[k] === 1 ? a : b}`).join(' · ');
+    const newest = (bk.backups || []).reduce((a, b) => !a || b.at > a.at ? b : a, null);
+    const names = ulist.map(u => u.name), people = names.slice(0, 3).join(', ') + (names.length > 3 ? ` and ${names.length - 3} more` : '');
+    const watchers = [...new Set(d.nowPlaying.map(n => n.user))];
+    const glance = (to, big, label, sub) => `<a class="gl" href="#/admin/${to}"><span class="ga">${ic('chev', 18)}</span><b>${big}</b><span>${label}</span><em>${sub}</em></a>`;
     const how = h => `<span class="how ${/^Convert/.test(h) ? 'conv' : ''}">→ ${esc(h)}</span>`;
-    const live = x => `
-      <div class="sec"><h2><a href="#/admin/activity/alert">Recent alerts ${ic('chev', 18)}</a></h2>
-      ${x.alerts.length ? `<div class="panel flush">${x.alerts.map(evRow).join('')}</div>` : '<div class="panel quiet">All clear. Failed sign-ins and problems will show up here.</div>'}</div>
-      <div class="sec"><h2>Watching now${x.nowPlaying.length ? ` <span class="count">${x.nowPlaying.length}</span>` : ''}</h2>
-      ${x.nowPlaying.length ? `<div class="nplist">${x.nowPlaying.map(n => `<div class="np">
+    const live = x => (x.nowPlaying.length ? `<div class="sech"><h2>Watching now <span class="count">${x.nowPlaying.length}</span></h2></div><div class="nplist">${x.nowPlaying.map(n => `<div class="np">
         <div class="nptop"><img src="${esc(n.poster || `/api/media/${n.mediaId}/thumb`)}" alt="" onerror="this.style.visibility='hidden'"><div class="g"><b>${esc(n.title)}</b>${n.sub ? `<span>${esc(n.sub)}</span>` : ''}<span>${clock(n.position)} / ${clock(n.duration)}${n.paused ? ' · Paused' : ''}</span></div></div>
         <div class="npbar"><i style="width:${n.duration ? Math.min(100, n.position / n.duration * 100) : 0}%"></i></div>
         <div class="npdev">${ic('tv', 26)}<div><b>${esc(n.app)}</b><span>${esc(n.device)}</span><span>${esc(n.ip)}</span></div></div>
         ${[['Stream', n.stream, n.streamHow], ['Video', n.video, n.videoHow], ['Audio', n.audio, n.audioHow]].filter(r => r[1] || r[2]).map(r => `<div class="nprow"><label>${r[0]}</label><div><span>${esc(r[1] || '')}</span>${r[2] ? how(r[2]) : ''}</div></div>`).join('')}
-        <div class="npuser">${esc(n.user)}</div></div>`).join('')}</div>` : '<div class="panel quiet">Nobody is watching right now.</div>'}</div>
-      <div class="sec"><h2><a href="#/admin/activity">Recent events ${ic('chev', 18)}</a></h2>
-      ${x.activity.length ? `<div class="panel flush">${x.activity.map(evRow).join('')}</div>` : '<div class="panel quiet">Nothing has happened yet.</div>'}</div>`;
+        <div class="npuser">${esc(n.user)}</div></div>`).join('')}</div>` : '')
+      + `<div class="sech"><h2>Lately</h2><a href="#/admin/activity">All history ${ic('chev', 16)}</a></div>`
+      + (x.activity.length ? `<div class="fxlist feed">${eventRows(groupEvents(x.activity).slice(0, 6), { dated: true })}</div>` : '<div class="panel quiet">Nothing has happened yet.</div>');
+    const copyAddr = t => `<button class="crchip" data-copy="${esc(t)}" title="Copy this address">${esc(t.replace(/^https?:\/\//, ''))}${ic('copy', 14)}</button>`;
+    const ra = d.remote, n0 = items.length;
+    const heroLine = n => n ? `${n} ${n === 1 ? 'thing needs' : 'things need'} you` : 'Everything is running smoothly';
+    const recount = () => {
+      const n = items.filter(x => !x.gone).length, tone = n ? items.some(x => !x.gone && x.tone === 'bad') ? 'bad' : 'warn' : 'ok';
+      $('#herot').textContent = heroLine(n); $('#hero').className = 'ovhero ' + tone; $('#heroic').innerHTML = ic(n ? 'warn' : 'check', 30);
+      $('#herop').textContent = n ? 'Everything else is running normally. Each one has a button that sorts it out.' : 'Nothing needs you right now.';
+    };
+    const wire = () => {
+      $$('[data-hide]').forEach(b => b.onclick = () => { const x = items[+b.dataset.hide]; hide(x.key); x.gone = true; b.closest('.fx').remove(); recount(); });
+      $$('[data-do]').forEach(b => b.onclick = async () => {
+        const a = b.dataset.do; b.disabled = true;
+        try {
+          if (a === 'install') { if (!confirm('Install the update now? Aurora restarts, and anyone watching is paused for a moment.')) { b.disabled = false; return; } toast('Downloading and checking the update…', { ms: 9000 }); await api('/update/apply', 'POST'); updCache.r = null; toast('Updated. Restarting…'); setTimeout(() => location.reload(), 6000); return; }
+          if (a === 'scan') { await Promise.all(ls.map(l => api(`/libraries/${l.id}/scan`, 'POST'))); toast('Looking for new files…'); }
+          else if (a === 'remote-retry') { await api('/remote', 'POST', { enabled: true }); toast('Trying again…'); }
+          else if (a.startsWith('src:')) { await api(`/live/sources/${a.slice(4)}/refresh`, 'POST'); toast('Refreshing the source…'); }
+          else if (a.startsWith('task:')) { await api(`/tasks/${a.slice(5)}/run`, 'POST'); toast('Started. It shows here again if it does not work.'); }
+          navCache.v = null;
+          const it = b.closest('.fx'); if (it && it.dataset.fx) { items[+it.dataset.fx].gone = true; it.remove(); recount(); }
+        } catch (e) { toast(e.message, { type: 'error' }); b.disabled = false; }
+      });
+    };
     afterRender = () => {
       const t = setInterval(async () => {
         if (nid !== navId || !$('#dashlive')) return clearInterval(t);
         if (document.hidden) return;
         try { $('#dashlive').innerHTML = live(await api('/dashboard')); } catch { }
       }, 5000);
-      api('/update/check').then(r => { const el = $('#dashup'); if (!el) return; el.innerHTML = r.available ? `<span class="tick warn">!</span> Version ${esc(r.tag)} is available. <a href="#/admin/updates"><u>Update</u></a>` : '<span class="tick">✓</span> Aurora Server is up to date'; }).catch(() => { const el = $('#dashup'); if (el) el.innerHTML = '<span class="mut">Could not check for updates right now.</span>'; });
-      const rb = $('#dashrestart'); if (rb) rb.onclick = async () => { if (!confirm('Restart the Aurora server now? Anything playing stops for a few seconds.')) return; try { await api('/restart', 'POST'); toast('Restarting…'); setTimeout(() => location.reload(), 6000); } catch (e) { toast(e.message, { type: 'error' }); } };
-    };
-    const ra = d.remote, ulist = await api('/users').catch(() => []);
-    const hr = new Date().getHours(), greet = hr < 5 ? 'Still up' : hr < 12 ? 'Good morning' : hr < 18 ? 'Good afternoon' : 'Good evening';
-    const bad = notices.length + d.alerts.length, state = notices.some(n => n[0] === 'bad') ? 'bad' : bad ? 'warn' : 'ok';
-    const line = state === 'ok' ? 'Everything is running smoothly.' : bad + (bad === 1 ? ' thing needs' : ' things need') + ' your attention.';
-    const tile = (n, l, to) => `<a class="crt" href="#/admin/${to}"><b>${n}</b><span>${l}</span></a>`;
-    const copyAddr = t => `<button class="crchip" data-copy="${esc(t)}" title="Copy this address">${esc(t.replace(/^https?:\/\//, ''))}${ic('copy', 14)}</button>`;
-    afterRender = ((prev) => () => {
-      prev();
+      wire();
+      $$('[data-step]').forEach(b => b.onclick = e => { e.preventDefault(); hide('step:' + b.dataset.step); route(); });
+      if ($('#setuphide')) $('#setuphide').onclick = () => { hide('setup'); $('#setup').remove(); };
       $$('[data-copy]').forEach(b => b.onclick = async () => { try { await navigator.clipboard.writeText(b.dataset.copy); toast('Address copied'); } catch { toast(b.dataset.copy); } });
-      $$('[data-act]').forEach(b => b.onclick = async () => {
-        if (b.dataset.act === 'scan') { try { await Promise.all(ls.map(l => api(`/libraries/${l.id}/scan`, 'POST'))); toast(ls.length ? 'Looking for new files…' : 'Add a library first'); } catch (e) { toast(e.message, { type: 'error' }); } }
-      });
-    })(afterRender);
-    return head.replace(/<div class="admhead">.*$/s, '') + `<div class="crhero ${state}">
-      <div class="crtxt"><span class="crkick">Control room</span><h1>${esc(d.name)}</h1>
-        <p class="crline"><i class="crdot"></i>${greet}. ${line}</p>
-        <div class="crmeta"><span>Version <b>${esc(d.version)}</b></span><span id="dashup"><span class="mut">Checking for updates…</span></span></div></div>
-      <div class="cract">
-        <a href="#/admin/libraries"><button class="ghost">${ic('folder', 16)}&nbsp; Add a library</button></a>
-        <button class="ghost" data-act="scan">${ic('update', 16)}&nbsp; Look for new files</button>
-        ${d.canRestart ? `<button class="ghost" id="dashrestart" title="Restart the server">${ic('power', 16)}&nbsp; Restart</button>` : ''}
-      </div></div>
-    <div class="crtiles">${tile(d.nowPlaying.length, 'watching now', 'devices')}${tile(ls.length, ls.length === 1 ? 'library' : 'libraries', 'libraries')}${tile(ulist.length || 1, ulist.length === 1 ? 'person' : 'people', 'users')}${tile(d.alerts.length, 'alerts this fortnight', 'activity/alert')}</div>
-    ${notices.length ? `<div class="crneed"><h2>Needs attention</h2>${notices.map(([st, t, to, btn]) => `<div class="crn ${st}"><i></i><span>${t}</span><a href="#/admin/${to}"><button class="ghost sm">${btn}</button></a></div>`).join('')}</div>` : ''}
-    <div class="crgrid"><div class="crmain"><div id="dashlive">${live(d)}</div></div>
-      <aside class="crside"><div class="crcard"><h2>Ways to connect</h2>
-        <div class="crway"><label>At home, on Wi-Fi</label>${d.lan.length ? d.lan.map(copyAddr).join('') : '<span class="err">No home-network address found</span>'}</div>
-        <div class="crway"><label>Away from home</label>${!ra.enabled ? '<span class="mut">Switched off</span>' : ra.state === 'ok' ? copyAddr(ra.url) : ra.state === 'error' ? '<span class="err">Not working</span>' : '<span class="mut">Setting up…</span>'}</div>
-        <div class="crway"><label>Ports</label><span>Web ${d.httpPort}${d.httpsPort ? ' · Secure ' + d.httpsPort : ''}</span></div>
-        <a href="#/admin/remote"><button class="ghost sm">${ic('devices', 15)}&nbsp; Set up phones and TVs</button></a></div></aside></div>` + foot;
+      const rb = $('#dashrestart'); if (rb) rb.onclick = async () => { if (!confirm('Restart the Aurora server now? Anything playing stops for a few seconds.')) return; try { await api('/restart', 'POST'); toast('Restarting…'); setTimeout(() => location.reload(), 6000); } catch (e) { toast(e.message, { type: 'error' }); } };
+      const sb = $('#dashscan'); if (sb) sb.onclick = async () => { try { await Promise.all(ls.map(l => api(`/libraries/${l.id}/scan`, 'POST'))); toast(ls.length ? 'Looking for new files…' : 'Add a library first'); } catch (e) { toast(e.message, { type: 'error' }); } };
+      // The update check asks GitHub, so it comes in after the page is drawn.
+      updateInfo().then(r => {
+        if (!r || !$('#fixes0') || nid !== navId) return;
+        $('#upline').innerHTML = r.available ? `version <b>${esc(r.tag.replace(/^v/, ''))}</b> is ready` : 'up to date';
+        if (!r.available || hidden['update:' + r.tag]) return;
+        items.unshift({ key: 'update:' + r.tag, tone: 'up', icon: 'update', title: `Aurora ${r.tag.replace(/^v/, '')} is ready to install${r.required ? ' (required)' : ''}`, text: r.manual || 'It takes about a minute. Anyone watching is paused for a moment and carries on.', acts: r.manual ? [['How to update', '#/admin/updates', 1]] : [['Install now', 'install', 1], ['What is new', '#/admin/updates']] });
+        $('#fixes0').innerHTML = draw(); wire(); recount();
+      }).catch(() => { });
+    };
+    const page = head.replace(/<div class="admhead">.*$/s, '') + `<div class="ovhero ${n0 ? items.some(x => x.tone === 'bad') ? 'bad' : 'warn' : 'ok'}" id="hero">
+        <span class="ovic" id="heroic">${ic(n0 ? 'warn' : 'check', 30)}</span>
+        <div class="ovt"><h1 id="herot">${heroLine(n0)}</h1><p id="herop">${n0 ? 'Everything else is running normally. Each one has a button that sorts it out.' : 'Nothing needs you right now.'}</p></div>
+        <div class="ovmeta"><b>${esc(d.name)}</b><span>Version ${esc(d.version)} · <span id="upline">checking for updates…</span></span>
+          <span class="ovbtns"><button class="ghost sm" id="dashscan">${ic('update', 15)}&nbsp; Look for new files</button>${d.canRestart ? `<button class="ghost sm" id="dashrestart">${ic('power', 15)}&nbsp; Restart</button>` : ''}</span></div></div>
+      <div id="fixes0" class="fxlist">${draw()}</div>
+      ${showSetup ? `<div id="setup"><div class="sech"><h2>Getting set up</h2><span class="mut">${done} of ${steps.length} done</span><button class="linkb" id="setuphide">Hide</button></div>
+        <div class="setup"><p class="mut">Finish these and Aurora is ready for everyone in the house.</p><div class="sbar"><i style="width:${Math.round(done / steps.length * 100)}%"></i></div>
+        <div class="steps3">${steps.map(([ok, t, href, act, skip]) => `<div class="stp ${ok ? 'done' : ''}"><span class="sc">${ok ? ic('check', 14) : ''}</span><span class="stt">${esc(t)}</span>${ok ? '' : `<a href="${href}">${esc(act)}</a>${skip ? `<button class="linkb skip" data-step="${skip}" title="Mark as done">Skip</button>` : ''}`}</div>`).join('')}</div></div></div>` : ''}
+      <div class="sech"><h2>At a glance</h2></div>
+      <div class="glance">${glance('devices', d.nowPlaying.length, 'watching now', watchers.length ? esc(watchers.join(', ')) : 'Nobody right now')}${glance('libraries', ls.length, ls.length === 1 ? 'library' : 'libraries', what || 'Add one to start')}${glance('users', ulist.length || 1, ulist.length === 1 ? 'person' : 'people', esc(people))}${glance('backup', newest ? esc(dayOf(newest.at)) : 'None', 'last backup', newest ? `${hm(newest.at)} · ${(bk.backups || []).length} kept` : 'Make one now')}</div>
+      <div class="crgrid"><div class="crmain"><div id="dashlive">${live(d)}</div></div>
+        <aside class="crside"><div class="crcard"><h2>Ways to connect</h2>
+          <div class="crway"><label>At home, on Wi-Fi</label>${d.lan.length ? d.lan.map(copyAddr).join('') : '<span class="err">No home-network address found</span>'}</div>
+          <div class="crway"><label>Away from home</label>${!ra.enabled ? '<span class="mut">Switched off</span>' : ra.state === 'ok' ? copyAddr(ra.url) : ra.state === 'error' ? '<span class="err">Not working</span>' : '<span class="mut">Setting up…</span>'}</div>
+          <div class="crway"><label>Ports</label><span>Web ${d.httpPort}${d.httpsPort ? ' · Secure ' + d.httpsPort : ''}</span></div>
+          <a href="#/admin/remote"><button class="ghost sm">${ic('devices', 15)}&nbsp; Set up phones and TVs</button></a></div></aside></div>` + foot;
+    return page;
   }
 
   if (tab === 'activity') {
-    const only = location.hash.endsWith('/alert') ? 'alert' : '';
-    const list = await api('/activity?limit=300' + (only ? '&level=alert' : ''));
-    const when = t => new Date(t * 1000).toLocaleString([], { month: 'numeric', day: 'numeric', year: '2-digit', hour: 'numeric', minute: '2-digit' });
-    const evIcon = { signin: 'users', signin_failed: 'lock', play: 'play', stop: 'pause', library: 'folder', update: 'update', server: 'gear' };
-    afterRender = () => { };
-    return head + `<div class="seg"><a href="#/admin/activity" class="${only ? '' : 'on'}">All events</a><a href="#/admin/activity/alert" class="${only ? 'on' : ''}">Needs attention</a></div>
-    ${list.length ? `<div class="panel flush">${list.map(e => `<div class="ev ${e.level}"><i>${ic(evIcon[e.kind] || 'info', 20)}</i><div class="g"><b>${esc(e.text)}</b><span>${when(e.at)}${e.detail ? ' · ' + esc(e.detail) : ''}</span></div></div>`).join('')}</div>` : `<div class="panel quiet">${only ? 'No alerts.' : 'Nothing has happened yet.'}</div>`}` + foot;
+    const f = (location.hash.match(/\/activity\/(\w+)/) || [])[1] || 'all';
+    const FILTERS = [['all', 'Everything'], ['alert', 'Needs attention'], ['signins', 'Sign-ins'], ['watching', 'Watching'], ['changes', 'Changes'], ['problems', 'Problems reported']];
+    const kindsOf = { signins: ['signin', 'signin_failed'], watching: ['play', 'stop', 'finish'], changes: ['library', 'update', 'server', 'setup', 'key', 'user', 'request'], problems: ['issue'] };
+    const all = await api('/activity?limit=500' + (f === 'alert' ? '&level=alert' : ''));
+    const list = kindsOf[f] ? all.filter(e => kindsOf[f].includes(e.kind)) : all;
+    const alerts = f === 'alert' ? all.length : (await api('/activity?limit=500&level=alert').catch(() => [])).filter(e => Date.now() / 1000 - e.at < 14 * 86400).length;
+    const days = []; for (const g of groupEvents(list)) { const d = dayOf(g.items[0].at); if (!days.length || days[days.length - 1][0] !== d) days.push([d, []]); days[days.length - 1][1].push(g); }
+    afterRender = () => wireEventRows();
+    return head + `<div class="chips">${FILTERS.map(([k, n]) => `<a href="#/admin/activity${k === 'all' ? '' : '/' + k}" class="${k === f ? 'on' : ''}">${n}${k === 'alert' && alerts ? `<em>${alerts}</em>` : ''}</a>`).join('')}</div>
+    ${days.length ? days.map(([d, gs]) => `<div class="sech"><h2>${esc(d)}</h2></div><div class="fxlist feed">${eventRows(gs, { expand: true })}</div>`).join('') : `<div class="panel quiet">${f === 'all' ? 'Nothing has happened yet.' : 'Nothing like that has happened.'}</div>`}` + foot;
   }
 
   if (tab === 'libraries') {
@@ -1210,7 +1631,7 @@ async function pageAdmin(tab, nid) {
         modal(`<h2 style="margin-top:0">Add a folder to ${esc(b.dataset.name)}</h2><p class="mut">A library can hold several folders, for example one on each drive. Everything in them shows up together.</p>
           <div class="frow"><input id="ap" type="text" placeholder="E:&#92;More Movies" style="flex:1"><button class="ghost" id="apbrowse">Browse…</button></div><div id="apbox"></div>
           <div class="frow"><button id="apgo">Add folder</button><button class="ghost" data-close>Cancel</button><span id="apm" class="err"></span></div>`);
-        $('#apbrowse').onclick = () => browse(val('#ap'), '#ap', '#apbox'); $('#ap').focus();
+        $('#apbrowse').onclick = () => browse(val('#ap'), '#ap', '#apbox'); focusBox($('#ap'));
         $('#apgo').onclick = async () => { try { await api(`/libraries/${b.dataset.addpath}/paths`, 'POST', { path: val('#ap') }); closeModal(); toast('Folder added. Scanning…'); route(); } catch (e) { $('#apm').textContent = e.message; } };
       });
       $$('[data-delpath]').forEach(b => b.onclick = async () => { if (!confirm('Take this folder out of the library?  ' + b.dataset.path + '  Its titles leave Aurora, along with their watch history. The files stay on the disk.')) return; try { await api(`/libraries/${b.dataset.delpath}/paths?path=${enc(b.dataset.path)}`, 'DELETE'); toast('Folder taken out'); route(); } catch (e) { toast(e.message, { type: 'error' }); } });
@@ -1231,7 +1652,7 @@ async function pageAdmin(tab, nid) {
       $('#adduser').onclick = async () => { try { await api('/users', 'POST', { name: val('#nu'), password: val('#np'), admin: $('#na').checked }); toast('User added'); route(); } catch (e) { flash($('#ue'), e.message, 'err'); } };
       $$('[data-resetpw]').forEach(b => b.onclick = () => {
         modal(`<h2 style="margin-top:0">New password for ${esc(b.dataset.name)}</h2><p class="mut">Their devices are signed out and must sign in with the new password.</p><div class="frow"><input id="rp" type="password" placeholder="At least 6 characters" autocomplete="new-password" style="flex:1"></div><div class="frow"><button id="rpgo">Set password</button><button class="ghost" data-close>Cancel</button><span id="rpm" class="err"></span></div>`);
-        $('#rp').focus(); $('#rpgo').onclick = async () => { try { await api(`/users/${b.dataset.resetpw}/password`, 'POST', { password: val('#rp') }); closeModal(); toast('Password changed'); } catch (e) { $('#rpm').textContent = e.message; } };
+        focusBox($('#rp')); $('#rpgo').onclick = async () => { try { await api(`/users/${b.dataset.resetpw}/password`, 'POST', { password: val('#rp') }); closeModal(); toast('Password changed'); } catch (e) { $('#rpm').textContent = e.message; } };
       });
       $$('[data-deluser]').forEach(b => b.onclick = async () => { if (confirm('Delete this user and their watch history?')) { await api('/users/' + b.dataset.deluser, 'DELETE'); route(); } });
     };
@@ -1302,7 +1723,7 @@ async function pageAdmin(tab, nid) {
   /* ----- server ----- */
   if (tab === 'general') {
     const s = await api('/settings');
-    afterRender = () => { $('#save').onclick = async () => { try { await api('/settings', 'PUT', { ...s, serverName: val('#sn').trim(), tmdbKey: val('#tm') }); flash($('#sv'), 'Saved.'); } catch (e) { flash($('#sv'), e.message, 'err'); } }; };
+    afterRender = () => { $('#save').onclick = async () => { try { await api('/settings', 'PUT', { ...s, serverName: val('#sn').trim(), tmdbKey: val('#tm') }); flash($('#sv'), ''); SaveBar.saved(); } catch (e) { flash($('#sv'), e.message, 'err'); SaveBar.failed(e.message); } }; };
     return head + `<div class="panel"><h2>Server name</h2>
     <div class="frow"><label>Name</label><input id="sn" type="text" maxlength="40" value="${esc(s.serverName)}" placeholder="This ${PC}'s name"></div>
     <p class="mut">Shown at the top of the dashboard. Leave it empty to use this ${PC}'s name.</p></div>
@@ -1318,7 +1739,7 @@ async function pageAdmin(tab, nid) {
   if (tab === 'network') {
     const [s, d] = await Promise.all([api('/settings'), api('/dashboard')]);
     const ra = d.remote;
-    afterRender = () => { $('#save').onclick = async () => { try { await api('/settings', 'PUT', { ...s, httpsPort: +val('#hp') || 0, tlsCert: val('#tc'), tlsKey: val('#tk') }); flash($('#sv'), 'Saved. Restart the server (the power button on the Overview page) to apply.'); } catch (e) { flash($('#sv'), e.message, 'err'); } }; };
+    afterRender = () => { $('#save').onclick = async () => { try { await api('/settings', 'PUT', { ...s, httpsPort: +val('#hp') || 0, tlsCert: val('#tc'), tlsKey: val('#tk') }); flash($('#sv'), 'Saved. Restart the server (Restart, on the Overview) to use the new settings.', 'mut'); SaveBar.saved(); } catch (e) { flash($('#sv'), e.message, 'err'); SaveBar.failed(e.message); } }; };
     return head + `<div class="panel"><h2>Addresses</h2>
     <div class="frow"><label>At home (Wi-Fi)</label><div class="addr">${d.lan.map(t => `<code>${esc(t)}</code>`).join('') || '<span class="err">No home-network address found on this ' + PC + '.</span>'}</div></div>
     <div class="frow"><label>Away from home</label>${!ra.enabled ? pill('off', 'Off') : ra.state === 'ok' ? pill('ok', 'Working') + `<code>${esc(ra.url)}</code>` : ra.state === 'error' ? pill('bad', 'Not working') : pill('warn', 'Setting up…')}<a href="#/admin/remote"><button class="ghost sm">${ra.enabled ? 'Details' : 'Turn on'}</button></a></div>
@@ -1334,24 +1755,38 @@ async function pageAdmin(tab, nid) {
   if (tab === 'transcoding') {
     const [s, encs, d] = await Promise.all([api('/settings'), api('/encoders').catch(() => []), api('/dashboard')]);
     const busy = d.nowPlaying.filter(n => /^Convert/.test(n.streamHow || '') || /^Convert/.test(n.videoHow || '') || /^Convert/.test(n.audioHow || '')).length;
+    const names = { h264_nvenc: ['NVIDIA graphics card', 'NVENC'], h264_qsv: ['Intel graphics', 'Quick Sync'], h264_amf: ['AMD graphics card', 'AMF'], h264_vaapi: ['Intel or AMD graphics', 'VA-API'] };
+    const cur = s.hwEncoder || '', locked = passLocked(), list = [...encs, ...(cur && !encs.includes(cur) ? [cur] : [])];
     afterRender = () => {
-      $('#save').onclick = async () => { try { await api('/settings', 'PUT', { ...s, ffmpegPath: val('#ff'), hwEncoder: val('#hw') }); flash($('#sv'), 'Saved.'); } catch (e) { flash($('#sv'), e.message, 'err'); } };
-      $('#hwtest').onclick = async () => { const enc = val('#hw'); if (!enc) return flash($('#hwr'), 'The processor is selected. That always works.', 'mut'); flash($('#hwr'), 'Testing…', 'mut'); const r = await api('/encoders/test', 'POST', { encoder: enc }).catch(e => ({ ok: false, error: e.message })); r.ok ? flash($('#hwr'), '✓ Works on this ' + PC) : flash($('#hwr'), '✗ Does not work on this ' + PC + ': ' + (r.error || 'failed').slice(0, 200), 'err'); };
+      $('#save').onclick = async () => { try { await api('/settings', 'PUT', { ...s, ffmpegPath: val('#ff'), hwEncoder: val('#hw') }); flash($('#sv'), ''); SaveBar.saved(); } catch (e) { flash($('#sv'), e.message, 'err'); SaveBar.failed(e.message); } };
       $('#clean').onclick = async () => { try { await api('/tasks/cleanup/run', 'POST'); toast('Clearing temporary files…'); } catch (e) { toast(e.message, { type: 'error' }); } };
+      $$('.encs input').forEach(r => r.onchange = () => { $('#hw').value = r.value; $$('.enc').forEach(c => c.classList.toggle('on', c.contains(r))); });
+      // Test each graphics card choice on this computer once, so only working ones can be picked.
+      (async () => {
+        for (const e of list) {
+          const out = $(`[data-et="${e}"]`); if (!out || locked) continue;
+          let r = encTested[e];
+          if (!r) { out.textContent = 'Testing on this ' + PC + '…'; r = encTested[e] = await api('/encoders/test', 'POST', { encoder: e }).catch(x => ({ ok: false, error: x.message })); }
+          if (nid !== navId) return;
+          out.className = 'et ' + (r.ok ? 'ok' : 'bad');
+          out.innerHTML = r.ok ? `${ic('check', 15)} Tested: works on this ${PC}` : `Does not work on this ${PC}`;
+          if (!r.ok) { const c = out.closest('.enc'); c.classList.add('no'); c.title = (r.error || '').slice(0, 300); if (e !== cur) $('input', c).disabled = true; }
+        }
+      })();
     };
-    const names = { h264_nvenc: 'NVIDIA graphics card', h264_qsv: 'Intel graphics', h264_amf: 'AMD graphics card', h264_vaapi: 'Intel or AMD graphics (VA-API)' }, encName = e => names[e] ? `${names[e]} (${e})` : e;
     const dl = (s.ffmpegState || '').startsWith('downloading');
-    return head + `<div class="panel"><h2>Converter</h2>
-    <p class="mut">When a device cannot play a file as it is, Aurora converts it while you watch. This needs a helper program called ffmpeg, which Aurora installs for you.</p>
-    <div class="frow"><label>Converter</label>${s.ffmpegFound ? pill('ok', 'Installed') : dl ? pill('warn', 'Downloading…') : pill('bad', 'Missing')}<span class="mut">${s.ffmpegFound ? '' : dl ? 'Until it finishes, some films play without sound.' : 'Some films play without sound. Aurora retries the download by itself' + (s.ffmpegState ? ' (last attempt: ' + esc(s.ffmpegState) + ')' : '') + '.'}</span></div>
-    <div class="frow"><label>Converting right now</label><b>${busy}</b><span class="mut">${busy === 1 ? 'stream' : 'streams'}. See the <a class="acc" href="#/admin/overview">Overview</a> for details.</span></div>
+    const card = (v, title, text, extra = '') => `<label class="enc ${cur === v ? 'on' : ''}"><input type="radio" name="enc" value="${esc(v)}" ${cur === v ? 'checked' : ''} ${locked && v ? 'disabled' : ''}><b><i class="rb"></i>${title}</b><span>${text}</span>${extra}</label>`;
+    return head + `<div class="panel"><h2>Convert using</h2>
+    ${locked ? `<div class="note warn">Converting with the graphics card is part of Aurora Pass, so Aurora is using the processor. <a class="acc" href="#/admin/pass">Enter your key</a></div>` : `<p class="mut">A graphics card converts faster and keeps the ${PC} quieter. Aurora tests each choice on this ${PC}, so you only pick one that works.</p>`}
+    <div class="encs">${card('', 'The processor', 'Works on every ' + PC + '. Slower with 4K films.')}${list.map(e => card(e, esc((names[e] || [e])[0]), esc((names[e] || ['', e])[1] || e) + (names[e] ? '' : ''), `<em class="et" data-et="${esc(e)}"></em>`)).join('')}</div>
+    ${list.length ? '' : `<p class="mut">This ${PC}'s converter has no graphics card choices.</p>`}
+    <select id="hw" hidden data-nobar>${['', ...list].map(e => `<option value="${esc(e)}" ${cur === e ? 'selected' : ''}>${esc(e)}</option>`).join('')}</select></div>
+    <div class="panel"><h2>Converter</h2>
+    <div class="row2"><div class="g"><b>ffmpeg</b><span>${s.ffmpegFound ? 'Installed and working' : dl ? 'Downloading. Until it finishes, some films play without sound.' : 'Missing, so some films play without sound. Aurora retries the download by itself' + (s.ffmpegState ? ' (last attempt: ' + esc(s.ffmpegState) + ')' : '') + '.'}</span></div>${s.ffmpegFound ? pill('ok', 'Ready') : dl ? pill('warn', 'Downloading…') : pill('bad', 'Missing')}</div>
+    <div class="row2"><div class="g"><b>Converting right now</b><span>${busy ? `${busy} ${busy === 1 ? 'stream' : 'streams'}. See who is watching on the <a class="acc" href="#/admin/overview">Overview</a>.` : 'Nobody is watching a converted file.'}</span></div><b class="big">${busy}</b></div>
     <div class="frow"><label>ffmpeg location</label><input id="ff" type="text" value="${esc(s.ffmpegPath)}" placeholder="Found automatically"></div></div>
-    <div class="panel"><h2>Speed</h2>
-    ${passLocked() ? `<div class="note warn">Converting with the graphics card is part of Aurora Pass, so Aurora is using the processor. <a class="acc" href="#/admin/pass">Enter your key</a></div>` : ''}
-    <div class="frow"><label>Convert video using</label><select id="hw" ${passLocked() ? 'disabled' : ''}><option value="">The processor (works on every ${PC})</option>${encs.map(e => `<option value="${esc(e)}" ${s.hwEncoder === e ? 'selected' : ''}>${esc(encName(e))}</option>`).join('')}${s.hwEncoder && !encs.includes(s.hwEncoder) ? `<option selected>${esc(s.hwEncoder)}</option>` : ''}</select><button class="ghost" id="hwtest">Test</button></div>
-    <div class="frow"><label></label><span id="hwr" class="mut">${encs.length ? 'A graphics card converts faster and keeps the ' + PC + ' quieter. Press Test before saving.' : 'No graphics card option is available on this ' + PC + '.'}</span></div></div>
     <div class="savebar"><button id="save">Save</button><span id="sv"></span></div>
-    <div class="panel"><h2>Temporary files</h2><p class="mut">Converted video is kept for a short while so that skipping back is instant. Aurora clears it every day by itself.</p><button class="ghost" id="clean">Clear now</button></div>` + foot;
+    <div class="panel"><h2>Temporary files</h2><div class="row2"><div class="g"><b>Converted video</b><span>Kept for a short while so that skipping back is instant. Aurora clears it every day by itself.</span></div><button class="ghost" id="clean">Clear now</button></div></div>` + foot;
   }
 
   if (tab === 'database') {
@@ -1441,7 +1876,7 @@ async function pageAdmin(tab, nid) {
     afterRender = () => $$('[data-deldev]').forEach(b => b.onclick = async () => { if (confirm('Sign this device out? It has to sign in again to keep watching.')) { await api('/devices/' + b.dataset.deldev, 'DELETE'); route(); } });
     return head + `<div class="panel flush">${list.map(d => `<div class="hrow"><div class="libic">${ic(/TV/i.test(d.app + d.device) ? 'tv' : 'devices', 24)}</div><div class="g"><b>${esc(d.device || 'Unknown device')}</b><span>${esc(d.app || 'Unknown app')} · signed in as ${esc(d.user)}</span><span>Last used ${ago(d.lastSeen)}${d.ip ? ' · ' + esc(d.ip) : ''}</span></div>
       ${d.current ? pill('off', 'This device') : `<button class="danger sm" data-deldev="${d.id}">Sign out</button>`}</div>`).join('')}</div>
-    <p class="mut">Every browser, phone and TV that is signed in. Signing a device out does not change the password; to keep someone out for good, also change the user's password on the Users page.</p>` + foot;
+    <p class="mut">Every browser, phone and TV that is signed in. Signing a device out does not change the password; to keep someone out for good, also change the user's password on the People page.</p>` + foot;
   }
 
   if (tab === 'dlna') {
@@ -1535,7 +1970,7 @@ async function pageAdmin(tab, nid) {
     if (passLocked()) { afterRender = () => { }; return head + passWall('Live TV and recording are') + foot; }
     const list = await api('/live/sources'), dv = await api('/live/dvr');
     const kinds = { m3u: 'M3U playlist', xtream: 'Xtream Codes account', hdhr: 'HDHomeRun tuner' }, kicon = { m3u: 'logs', xtream: 'key', hdhr: 'livetv' };
-    if (list.some(x => x.busy)) setTimeout(() => { if (nid === navId && location.hash === '#/admin/livetv' && !val('#lu')) route(); }, 3000);
+    if (list.some(x => x.busy)) setTimeout(() => { if (nid === navId && location.hash === '#/admin/livetv' && !editing()) route(); }, 3000);
     afterRender = () => {
       const show = () => { const k = val('#lkind'); $$('[data-for]').forEach(r => r.hidden = !r.dataset.for.split(' ').includes(k)); $('#lu').placeholder = { m3u: 'http://provider.example/playlist.m3u  or  ' + egPath('D:\\TV\\channels.m3u', '/srv/tv/channels.m3u'), xtream: 'http://provider.example:8080', hdhr: '192.168.1.50  or  hdhomerun.local' }[k]; $('#lulabel').textContent = { m3u: 'Playlist address or file', xtream: 'Server address', hdhr: 'Tuner address' }[k]; };
       $('#lkind').onchange = show; show();
@@ -1550,7 +1985,7 @@ async function pageAdmin(tab, nid) {
         catch (e) { flash($('#lfound'), e.message, 'err'); }
       };
       $('#dvbrowse').onclick = () => browse(val('#dvf') || dv.folder, '#dvf', '#dvbox');
-      $('#dvsave').onclick = async () => { try { await api('/live/dvr', 'PUT', { folder: val('#dvf'), before: +val('#dvb'), after: +val('#dva'), allUsers: $('#dvall').checked }); toast('Saved'); flash($('#dvmsg'), '', ''); } catch (e) { flash($('#dvmsg'), e.message, 'err'); } };
+      $('#dvsave').onclick = async () => { try { await api('/live/dvr', 'PUT', { folder: val('#dvf'), before: +val('#dvb'), after: +val('#dva'), allUsers: $('#dvall').checked }); flash($('#dvmsg'), '', ''); SaveBar.saved(); } catch (e) { flash($('#dvmsg'), e.message, 'err'); SaveBar.failed(e.message); } };
       $$('[data-lref]').forEach(b => b.onclick = async () => { await api(`/live/sources/${b.dataset.lref}/refresh`, 'POST'); toast('Refreshing channels and guide…'); setTimeout(route, 600); });
       $$('[data-ldel]').forEach(b => b.onclick = async () => { if (confirm('Remove this source and all of its channels?')) { await api('/live/sources/' + b.dataset.ldel, 'DELETE'); boot(); } });
     };
@@ -1632,9 +2067,9 @@ document.addEventListener('DOMContentLoaded', async () => {
 function modal(html) {
   if ($('#modal').hidden) modal.from = document.activeElement;
   $('.mbox').className = 'mbox'; $('#mbody').innerHTML = html; $('#modal').hidden = false;
-  if (dpad) setTimeout(() => { const f = visibleFocusables().find(el => !el.matches('[data-close]')); f?.focus(); }, 60);
+  if (dpad) setTimeout(() => { const f = visibleFocusables().find(el => !el.matches('[data-close]')); if (f) dpadFocus(f); }, 60);
 }
-const closeModal = () => { $('#modal').hidden = true; const f = modal.from; modal.from = null; if (f && f.isConnected && dpad) f.focus({ preventScroll: true }); };
+const closeModal = () => { $('#modal').hidden = true; const f = modal.from; modal.from = null; if (f && f.isConnected && dpad) dpadFocus(f); };
 $('#modal').addEventListener('click', e => { if (e.target.id === 'modal' || e.target.closest('[data-close]')) closeModal(); });
 function fixMatch(id, kind, name) {
   modal(`<h2 style="margin-top:0">Fix match</h2><div class="frow"><input id="mq" type="text" value="${esc(name)}" style="flex:1"><button id="mgo">Search TMDb</button></div><div id="mres" class="mut">Search for the correct title.</div><div class="frow"><button class="ghost" data-close>Cancel</button></div>`);
@@ -1645,15 +2080,15 @@ function fixMatch(id, kind, name) {
       $('#mres').innerHTML = r.length ? `<div class="mlist">${r.map((c, i) => `<div data-pick="${i}">${c.poster ? `<img src="${esc(c.poster)}" alt="">` : '<span class="ph2"></span>'}<div><b>${esc(c.title)}</b> <span class="mut">${c.year || ''}</span><div class="mut" style="font-size:13px">${esc((c.overview || '').slice(0, 160))}</div></div></div>`).join('')}</div>` : 'No results.';
       $$('[data-pick]').forEach(el => el.onclick = async () => {
         const c = r[+el.dataset.pick];
-        await api(`/media/${id}/match`, 'POST', { tmdbId: c.id || 0, title: c.title, year: c.year, overview: c.overview, poster: c.poster, backdrop: c.backdrop, scope: kind === 'show' ? 'show' : 'item' });
+        await api(`/media/${id}/match`, 'POST', { tmdbId: c.id || 0, title: c.title, year: c.year, overview: c.overview, poster: c.poster, backdrop: c.backdrop, genres: c.genres || '', rating: c.rating || 0, scope: kind === 'show' ? 'show' : 'item' });
         closeModal(); toast('Match updated'); route();
       });
     } catch (e) { $('#mres').innerHTML = `<span class="err">${esc(e.message)}</span>`; }
   };
-  $('#mgo').onclick = go; $('#mq').onkeydown = e => e.key === 'Enter' && go(); $('#mq').focus();
+  $('#mgo').onclick = go; $('#mq').onkeydown = e => { if (e.key === 'Enter') go(); }; focusBox($('#mq'));
 }
 
-/* ---------- Settings → Request server ---------- */
+/* ---------- Settings → Aurora Requests ---------- */
 const RQ_DOWNLOAD = 'https://github.com/johnny4091-allstar/Aurora-Media-server/releases/latest';
 async function requestServerPage(head, foot, { sw, val, flash }) {
   const c = await api('/requestserver');
@@ -1700,9 +2135,13 @@ window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); instal
 if ('serviceWorker' in navigator && isSecureContext) navigator.serviceWorker.register('/sw.js').catch(() => { });
 
 /* ---------- remote-control / D-pad navigation (TV browsers, keyboards) ---------- */
-const FOCUSABLE = 'a.card, a[href], button:not([disabled]), input:not([type=hidden]):not([disabled]), select:not([disabled]), textarea:not([disabled]), [data-play], .chip[data-s], .mlist [data-pick], .tracks>div, .eplist>div, .chan, .sr[tabindex], .popup>div';
-function visibleFocusables() {
-  const box = $('.popup') || (!$('#modal').hidden ? $('#modal') : $('#bellpanel')); // an open menu or dialog keeps the remote inside it
+const FOCUSABLE = 'a.card, a[href], button:not([disabled]), input:not([type=hidden]):not([disabled]), select:not([disabled]), textarea:not([disabled]), [data-play], .chip[data-s], .mlist [data-pick], .tracks>div, .eplist>div, .chan, .sr[tabindex], .popup>div, [data-fs], summary, #sres [data-all], label.enc';
+// Stops inside another stop that the remote still reaches (right from the row they are in).
+const INNER = '.eplist>div button';
+// Plain things a remote presses with OK.
+const PRESS = '[data-play]:not(button):not(a[href]), .tracks>div, .eplist>div, .chip[data-s], [data-pick], .chan, .popup>div, input[type=checkbox], input[type=radio], [data-fs], #sres [data-all], label.enc';
+function visibleFocusables(free) {
+  const box = free ? null : $('.popup') || (!$('#modal').hidden ? $('#modal') : $('#bellpanel')); // an open menu or dialog keeps the remote inside it
   const list = $$(FOCUSABLE).filter(el => {
     if (box && !box.contains(el)) return false;
     if (el.closest('[hidden]') || el.closest('#player') && $('#player').hidden) return false;
@@ -1712,46 +2151,114 @@ function visibleFocusables() {
     if (el.checkVisibility) return el.checkVisibility({ opacityProperty: true, visibilityProperty: true });
     const cs = getComputedStyle(el); return cs.visibility !== 'hidden' && cs.opacity !== '0';
   });
+  if (box && !list.length) return visibleFocusables(true); // a menu or dialog left behind with nothing in it must not trap the remote
   const set = new Set(list);
   // one stop per thing: a button inside a card is reached by opening the card
-  return list.filter(el => { for (let p = el.parentElement; p; p = p.parentElement) if (set.has(p)) return false; return true; });
+  return list.filter(el => { if (el.matches(INNER)) return true; for (let p = el.parentElement; p; p = p.parentElement) if (set.has(p)) return false; return true; });
 }
-let dpad = false;
-const firstStop = all => all.find(el => el.closest('#app') && el.matches('a.card, .tracks>div, .eplist>div, .chan, .hubtile, #app button')) || all.find(el => el.closest('#app')) || all[0];
+// A TV: no mouse or touch, or a TV browser by name. There the remote is the only way around.
+const TV = matchMedia('(pointer: none)').matches || /\b(Android TV|GoogleTV|AFT[A-Z]\w*|BRAVIA|SMART-TV|SmartTV|Tizen|Web0S|webOS|HbbTV|CrKey|Philips|NetCast|AndroidTV|AuroraTV)\b/i.test(navigator.userAgent);
+let dpad = TV;
+document.documentElement.classList.toggle('tv', TV); // thicker highlights, seen from across the room
+// Remote buttons usually arrive with names, but some TV browsers give only a number.
+// On Samsung (Tizen) and LG (webOS) TVs 19 is Pause; elsewhere it can be the Android code for Up.
+const TVOS = /\b(Tizen|Web0S|webOS|HbbTV|NetCast)\b/i.test(navigator.userAgent);
+const KEYCODES = { 37: 'ArrowLeft', 38: 'ArrowUp', 39: 'ArrowRight', 40: 'ArrowDown', 19: TVOS ? 'MediaPause' : 'ArrowUp', 20: 'ArrowDown', 21: 'ArrowLeft', 22: 'ArrowRight', 13: 'Enter', 23: 'Enter', 66: 'Enter', 27: 'Escape', 4: 'GoBack', 10009: 'GoBack', 461: 'GoBack', 8: 'Backspace',
+  415: 'MediaPlay', 413: 'MediaStop', 417: 'MediaFastForward', 412: 'MediaRewind', 10252: 'MediaPlayPause', 179: 'MediaPlayPause', 85: 'MediaPlayPause', 126: 'MediaPlay', 127: 'MediaPause', 86: 'MediaStop', 90: 'MediaFastForward', 89: 'MediaRewind' };
+const KEYNAMES = { Up: 'ArrowUp', Down: 'ArrowDown', Left: 'ArrowLeft', Right: 'ArrowRight', Esc: 'Escape', OK: 'Enter', Select: 'Enter', Accept: 'Enter', XF86Back: 'GoBack', Back: 'GoBack', Pause: 'MediaPause', Play: 'MediaPlay', XF86PlayBack: 'MediaPlayPause' };
+// The Back of TV browsers comes as a number whatever name it has, so those numbers win.
+const keyOf = e => (e.keyCode === 10009 || e.keyCode === 461) ? 'GoBack' : e.key && e.key !== 'Unidentified' ? (KEYNAMES[e.key] || e.key) : KEYCODES[e.keyCode] || '';
+const BACKKEYS = ['Escape', 'Backspace', 'BrowserBack', 'GoBack'];
+// On a TV, landing on a text box must not open the on-screen keyboard: it would take over the
+// remote. The box becomes typeable when OK is pressed on it, and reverts when the remote moves on.
+const textBox = el => el.matches?.('input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=button]):not([type=submit]):not([type=file]), textarea');
+function dpadFocus(el, opts = { preventScroll: true }) {
+  if (dpad && textBox(el) && !el.readOnly) { el.readOnly = true; el.dataset.tvro = '1'; }
+  el.focus(opts);
+}
+document.addEventListener('focusout', e => { const t = e.target; if (t.dataset && t.dataset.tvro) { t.readOnly = false; delete t.dataset.tvro; } }, true);
+// A box that a page focuses for typing: on a TV the remote lands on it first, and OK opens the keyboard.
+window.focusBox = el => { if (!el) return; if (dpad && textBox(el)) dpadFocus(el, {}); else el.focus(); };
+document.addEventListener('keydown', e => {
+  const t = e.target, k = keyOf(e);
+  if (k !== 'Enter' || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (t.dataset && t.dataset.tvro) {
+    e.preventDefault(); e.stopImmediatePropagation();
+    t.readOnly = false; delete t.dataset.tvro; t.blur(); t.focus({ preventScroll: true });
+    try { t.select(); } catch { } // typing replaces what was there, such as the last search
+    return;
+  }
+  if (t.tagName === 'SELECT' && dpad && !t.disabled && !e.repeat) {
+    e.preventDefault(); e.stopImmediatePropagation();
+    popup(t, [...t.options].filter(o => !o.disabled && !o.hidden).map(o => ({ label: o.textContent, on: o.selected, fn: () => {
+      if (t.value === o.value) return;
+      t.value = o.value; t.dispatchEvent(new Event('input', { bubbles: true })); t.dispatchEvent(new Event('change', { bubbles: true }));
+    } })), t.closest('.frow, .livebar, .panel, .rqbar, div') || t.parentElement);
+  }
+}, true);
+// The Android app asks this before handling Back itself: a menu, a dialog or the keyboard closes
+// first, and only then does Back leave the page.
+window.auroraBack = () => {
+  const a = document.activeElement;
+  if ($('.popup')) { const p = $('.popup'), an = p.anchor; p.remove(); an?.focus({ preventScroll: true }); return true; }
+  if ($('#bellpanel')) { $('#bellpanel').remove(); $('#bell').focus(); return true; }
+  if (!$('#modal').hidden) { closeModal(); return true; }
+  if (a && textBox(a) && !a.readOnly && dpad) { a.blur(); dpadFocus(a); return true; }
+  return false;
+};
+// Where the remote starts on a new page: a programme on now in the TV guide, else the first card,
+// track, episode, channel, settings menu item or button, else anything in the page, else the
+// menu item for this page (an empty page), so the first press always lands somewhere useful.
+const firstStop = all => all.find(el => el.matches('.gp.live')) || all.find(el => el.matches('.gp:not(.past):not(.none)')) || all.find(el => el.matches('.chan')) ||
+  all.find(el => el.matches('#a-play, .feat button.big')) ||
+  all.find(el => el.closest('#app') && el.matches('a.card, .tracks>div, .eplist>div, .chan, .setnav a.on')) || all.find(el => el.closest('#app') && el.matches('button')) ||
+  all.find(el => el.closest('#app')) || all.find(el => el.matches('#nav a.on')) || all[0];
 const mark = () => {
   // every stop must be able to take focus, or the remote would get stuck in front of it
-  $$(FOCUSABLE).forEach(el => { if (el.tabIndex < 0 && !el.hasAttribute('tabindex')) el.tabIndex = 0; });
+  // (a link with no address reports 0 but cannot take focus either)
+  $$(FOCUSABLE).forEach(el => { if (!el.hasAttribute('tabindex') && (el.tabIndex < 0 || el.matches('a:not([href])'))) el.tabIndex = 0; });
   // on a TV a new page starts with something already chosen, so the first press does something
   if (!dpad) return;
   clearTimeout(mark.t); mark.t = setTimeout(() => {
     const a = document.activeElement;
     if (a && a !== document.body && a.isConnected) return;
-    const f = firstStop(visibleFocusables()); if (f) f.focus({ preventScroll: true });
+    if ($('#app > .sk')) return; // still loading: wait for the page itself
+    const all = visibleFocusables(), was = lastStop.hash === location.hash && lastStop.key && $(lastStop.key);
+    const f = was && all.includes(was) ? was : firstStop(all); if (f) dpadFocus(f);
   }, 150);
 };
+// The last thing the remote was on, by a name that survives the page being drawn again.
+const lastStop = { hash: '', key: null };
+document.addEventListener('focusin', e => { const k = focusKey(e.target); if (k) { lastStop.hash = location.hash; lastStop.key = k; } });
 new MutationObserver(mark).observe($('#app'), { childList: true, subtree: true });
 new MutationObserver(mark).observe($('#modal'), { childList: true, subtree: true });
 document.addEventListener('mousedown', () => { dpad = false; }, true);
 document.addEventListener('touchstart', () => { dpad = false; }, { capture: true, passive: true });
 document.addEventListener('keydown', e => {
   if (!$('#player').hidden || e.ctrlKey || e.metaKey || e.altKey) return;
-  const t = e.target, typing = /INPUT|TEXTAREA|SELECT/.test(t.tagName) && t.type !== 'range' && t.type !== 'checkbox';
-  if (e.key === 'Enter' && t.matches?.('[data-play]:not(a):not(button), .tracks>div, .eplist>div, .chip[data-s], [data-pick], .chan, .popup>div, input[type=checkbox], input[type=radio]')) { e.preventDefault(); t.click(); return; }
+  const k = keyOf(e), t = e.target, typing = /INPUT|TEXTAREA|SELECT/.test(t.tagName) && t.type !== 'range' && t.type !== 'checkbox' && !t.readOnly;
+  if (k === 'Enter' && t.matches?.(PRESS)) { e.preventDefault(); t.click(); return; }
   if (typing) {
-    if (e.key === 'Escape') t.blur();
+    if (k === 'Escape') t.blur();
     // the arrows still leave a text box or list at its edge, so a remote never gets stuck in one
-    if (!leaves(t, e.key)) return;
+    if (!leaves(t, k)) return;
   }
-  if (['Escape', 'Backspace', 'BrowserBack', 'GoBack'].includes(e.key) && $('.popup') && !typing) { e.preventDefault(); const p = $('.popup'), a = p.anchor; p.remove(); a?.focus({ preventScroll: true }); return; }
-  if (['Escape', 'Backspace', 'BrowserBack', 'GoBack'].includes(e.key) && (!$('#modal').hidden || $('#bellpanel'))) { e.preventDefault(); if ($('#bellpanel')) { $('#bellpanel').remove(); $('#bell').focus(); } else closeModal(); return; }
-  if ((e.key === 'Backspace' || e.key === 'BrowserBack' || e.key === 'GoBack') && location.hash.length > 2) { e.preventDefault(); history.back(); return; }
-  const d = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key]; if (!d || t.type === 'range' && d[0]) return; // left and right move a slider
+  if (BACKKEYS.includes(k) && $('.popup') && !typing) { e.preventDefault(); const p = $('.popup'), a = p.anchor; p.remove(); a?.focus({ preventScroll: true }); return; }
+  if (BACKKEYS.includes(k) && (!$('#modal').hidden || $('#bellpanel'))) { e.preventDefault(); if ($('#bellpanel')) { $('#bellpanel').remove(); $('#bell').focus(); } else closeModal(); return; }
+  if ((k === 'Backspace' || k === 'BrowserBack' || k === 'GoBack') && location.hash.length > 2) { e.preventDefault(); history.back(); return; }
+  const d = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[k]; if (!d || t.type === 'range' && d[0]) return; // left and right move a slider
   dpad = true;
   const all = visibleFocusables(), cur = all.includes(t) ? t : (all.find(el => el.contains(t)) || null);
   e.preventDefault();
-  if (!cur) { const f = firstStop(all); if (f) { f.focus({ preventScroll: true }); f.scrollIntoView({ block: 'nearest', inline: 'nearest' }); } return; }
+  if (!cur) { const f = firstStop(all); if (f) { dpadFocus(f); f.scrollIntoView({ block: 'nearest', inline: 'nearest' }); } return; }
   const best = nextStop(cur, all, d);
-  if (best) { best.focus({ preventScroll: true }); best.scrollIntoView({ block: d[1] ? 'center' : 'nearest', inline: 'nearest', behavior: 'smooth' }); }
+  // in the TV guide the grid moves at once: a smooth scroll still under way would move the next press
+  if (best) {
+    dpadFocus(best); best.scrollIntoView({ block: d[1] ? 'center' : 'nearest', inline: 'nearest', behavior: best.closest('#gwrap') ? 'auto' : 'smooth' });
+    // a programme longer than the visible guide: its start (and its title) beside the channel names
+    const names = best.matches('.gp') && best.closest('.grow')?.querySelector('.gch');
+    if (names && best.getBoundingClientRect().left < names.getBoundingClientRect().right - 2) best.scrollIntoView({ block: 'nearest', inline: 'start', behavior: 'auto' });
+  }
 });
 // leaves tells whether an arrow key moves on from a text box or list. A list is opened with OK;
 // in text, the arrows move the cursor until it reaches the start or the end.
@@ -1765,20 +2272,61 @@ function leaves(t, key) {
 // nextStop picks where the remote goes: things straight ahead, in line with the current one,
 // win over things off to the side, and among those the nearest edge wins, as in TV apps.
 function nextStop(cur, all, d) {
-  const c = cur.getBoundingClientRect(); let best = null, bs = Infinity;
-  const mid = r => [r.left + r.width / 2, r.top + r.height / 2], cm = mid(c), inRail = !!cur.closest('#nav');
+  const c = cur.getBoundingClientRect();
+  const mid = r => [r.left + r.width / 2, r.top + r.height / 2], cm = mid(c);
+  // Where the menu is: in the bar across the top (big screens and TVs), along the bottom (narrow
+  // screens), or down the left side. The bar at the top also holds the logo, search and account.
+  const nr = $('#nav').getBoundingClientRect(), menuAt = nr.height >= nr.width ? 'side' : nr.top < innerHeight / 2 ? 'top' : 'bottom';
+  const zone = el => el.closest('.popup') ? 'page' : el.closest('#side') ? menuAt : el.closest('#bar') ? 'top' : 'page';
+  const zc = zone(cur);
+  if (zc === 'bottom' && d[1] > 0) return null; // nothing is below a menu along the bottom
+  if (zc === 'top' && d[1] < 0) return null; // nor above the bar at the top
+  // The menus stay where they are while the page scrolls under them, so the page comes first:
+  // the bar at the top is reached going up from the start of the page, the menu along the bottom
+  // going down from its end, the menu down the side going left; never the other way round.
+  // The settings menu stays put beside a long settings page, like the main menu: up and down move
+  // along it (and up from its top reaches the bar), left and right go into the page.
+  const setnav = cur.closest('.setnav'), alongSet = !!setnav && !!d[1] && getComputedStyle(setnav).position === 'sticky';
+  const topEdge = Math.max($('#bar').getBoundingClientRect().bottom, menuAt === 'top' ? nr.bottom : 0); // above it, the page is under the bar
+  const best = { page: null, chrome: null };
+  // In the TV guide, left goes through the earlier programmes of the row (some may be under the
+  // channel names, which stay put while the grid scrolls) before reaching the channel's name.
+  const earlier = cur.matches('.gp') && d[0] < 0 && [...cur.parentElement.children].some(x => x !== cur && x.matches('.gp') && x.getBoundingClientRect().right <= c.left + 2);
   for (const el of all) {
     if (el === cur || el.contains(cur)) continue;
-    if (d[1] && !inRail && el.closest('#nav')) continue; // up and down stay in the page; left reaches the menu
+    const ze = zone(el);
+    if (zc === 'page') {
+      if (ze === 'side' && !(d[0] < 0)) continue;
+      if (ze === 'top' && !(d[1] < 0)) continue;
+      if (ze === 'bottom' && !(d[1] > 0)) continue;
+    } else if (zc === 'side') {
+      if (d[1] && ze !== 'side') continue; // up and down stay in the menu
+    } else if (zc === 'bottom') {
+      if (d[0] && ze !== 'bottom') continue; // along the menu stays in it
+    } else { // the bar at the top
+      if (d[0] && ze !== 'top' && ze !== 'side') continue; // along the bar stays in it (or reaches a menu down the side)
+      if (d[1] > 0 && ze === 'page' && el.getBoundingClientRect().top < topEdge - 4) continue; // not what has scrolled under it
+    }
+    if (alongSet && !el.closest('.setnav') && !(ze === 'top' && d[1] < 0)) continue;
+    if (earlier && !el.matches('.gp')) continue;
     const r = el.getBoundingClientRect(), m = mid(r);
     const ahead = d[0] ? (m[0] - cm[0]) * d[0] > 2 : (m[1] - cm[1]) * d[1] > 2;
     if (!ahead) continue;
     const gap = d[0] > 0 ? r.left - c.right : d[0] < 0 ? c.left - r.right : d[1] > 0 ? r.top - c.bottom : c.top - r.bottom;
     const lo = d[0] ? Math.max(c.top, r.top) : Math.max(c.left, r.left), hi = d[0] ? Math.min(c.bottom, r.bottom) : Math.min(c.right, r.right);
-    const side = hi > lo ? 0 : lo - hi; // how far off the straight line it is
+    const off = hi > lo ? 0 : lo - hi; // how far off the straight line it is
     const centre = d[0] ? Math.abs(m[1] - cm[1]) : Math.abs(m[0] - cm[0]);
-    const sc = (side ? 100000 + side * 4 : 0) + Math.max(0, gap) * 2 + centre * (d[1] ? 1 : 0.5);
-    if (sc < bs) { bs = sc; best = el; }
+    const sc = (off ? 100000 + off * 4 : 0) + Math.max(0, gap) * 2 + centre * (d[1] ? 1 : 0.5);
+    const group = zc === 'page' && ze !== 'page' ? 'chrome' : 'page';
+    if (!best[group] || sc < best[group].sc) best[group] = { el, sc, inline: !off };
   }
-  return best;
+  const p = best.page, ch = best.chrome;
+  // A menu item straight ahead beats a page item off to one side (left from a row's first card).
+  if (menuAt === 'side' && ch && ch.inline && p && !p.inline && ch.el.closest('#side')) return ch.el;
+  const to = (p || ch)?.el || null;
+  // Up into the bar at the top lands on the menu's choice for this page, as on other TV apps.
+  if (to && zc === 'page' && menuAt === 'top' && zone(to) === 'top') {
+    const on = $$('#nav a.on').find(a => all.includes(a)); if (on) return on;
+  }
+  return to;
 }

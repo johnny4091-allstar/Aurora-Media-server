@@ -1,6 +1,7 @@
 package com.auroramediaserver.app;
 
 import android.app.Activity;
+import android.app.AlertDialog;
 import android.graphics.Color;
 import android.media.MediaCodecInfo;
 import android.media.MediaCodecList;
@@ -10,10 +11,12 @@ import android.os.Handler;
 import android.os.Looper;
 import android.util.Log;
 import android.view.Gravity;
+import android.view.KeyEvent;
 import android.view.View;
 import android.view.WindowManager;
 import android.webkit.CookieManager;
 import android.widget.FrameLayout;
+import android.widget.ProgressBar;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -68,6 +71,12 @@ public class PlayerActivity extends Activity {
     private volatile boolean autoNext = true;
     private double serverDuration;
     private boolean direct, converted, ready, closed;
+    private boolean keepVideo;      // the conversion asked for is for the sound only
+    private ProgressBar spinner;    // shown until the picture starts
+    private int autoPlayed;         // episodes started by themselves since the remote was last used
+    private int netRetries;         // tries after the network dropped, before giving up
+    private boolean backHides;      // Back pressed while the controls showed: it only hides them
+    private double startAt;
     private String clientName = "Aurora for Android";
 
     @Override
@@ -99,6 +108,11 @@ public class PlayerActivity extends Activity {
         int pad = (int) (20 * getResources().getDisplayMetrics().density);
         titleView.setPadding(pad, pad, pad, pad);
         root.addView(titleView, new FrameLayout.LayoutParams(-1, -2, Gravity.TOP));
+        // Something on screen while the server gets the video ready, and while it buffers.
+        view.setShowBuffering(PlayerView.SHOW_BUFFERING_ALWAYS);
+        spinner = new ProgressBar(this);
+        root.addView(spinner, new FrameLayout.LayoutParams(-2, -2, Gravity.CENTER));
+        titleView.setText("Starting…");
         view.setControllerVisibilityListener((PlayerView.ControllerVisibilityListener) v -> titleView.setVisibility(v));
         setContentView(root);
         root.setSystemUiVisibility(View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
@@ -121,8 +135,11 @@ public class PlayerActivity extends Activity {
         player.addListener(new Player.Listener() {
             @Override
             public void onPlaybackStateChanged(int state) {
+                keepOn();
+                if (state == Player.STATE_READY) netRetries = 0;
                 if (state == Player.STATE_READY && !ready) {
                     ready = true;
+                    spinner.setVisibility(View.GONE);
                     Log.i(TAG, "playing id=" + id + " mode=" + (direct ? "direct" : "converted") + " video=" + player.getVideoFormat() + " audio=" + player.getAudioFormat());
                 }
                 if (state == Player.STATE_ENDED) ended();
@@ -134,11 +151,17 @@ public class PlayerActivity extends Activity {
             }
 
             @Override
+            public void onPlayWhenReadyChanged(boolean playWhenReady, int reason) {
+                keepOn();
+            }
+
+            @Override
             public void onTracksChanged(Tracks tracks) {
                 // A file can open fine and still have a picture or sound this device cannot decode.
                 for (Tracks.Group g : tracks.getGroups()) {
                     if ((g.getType() == C.TRACK_TYPE_VIDEO || g.getType() == C.TRACK_TYPE_AUDIO) && !g.isSupported() && !anySupported(tracks, g.getType())) {
-                        fallback("this device cannot decode " + g.getMediaTrackGroup().getFormat(0).sampleMimeType);
+                        // only the sound: the server repackages it and leaves the picture alone
+                        fallback("this device cannot decode " + g.getMediaTrackGroup().getFormat(0).sampleMimeType, g.getType() == C.TRACK_TYPE_AUDIO);
                         return;
                     }
                 }
@@ -146,11 +169,62 @@ public class PlayerActivity extends Activity {
 
             @Override
             public void onPlayerError(PlaybackException e) {
-                fallback(e.getErrorCodeName());
+                // the Wi-Fi dropped for a moment: carry on in the same way rather than converting
+                if (network(e) && netRetries < 3 && !closed) {
+                    netRetries++;
+                    Log.w(TAG, "network problem, trying again: " + e.getErrorCodeName());
+                    ui.postDelayed(() -> { if (!closed) { player.prepare(); player.play(); } }, 2000L * netRetries);
+                    return;
+                }
+                fallback(e.getErrorCodeName(), false);
             }
         });
         open(start, false);
         ui.postDelayed(ticker, 10000);
+    }
+
+    private static boolean network(PlaybackException e) {
+        return e.errorCode == PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED
+                || e.errorCode == PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT
+                || e.errorCode == PlaybackException.ERROR_CODE_IO_UNSPECIFIED;
+    }
+
+    /** The screen stays on while a video plays or loads, not while it is paused or over. */
+    private void keepOn() {
+        if (player == null) return;
+        int st = player.getPlaybackState();
+        boolean on = player.getPlayWhenReady() && st != Player.STATE_ENDED && st != Player.STATE_IDLE;
+        if (on) getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        else getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+    }
+
+    // ---- remote control ----
+
+    @Override
+    public boolean dispatchKeyEvent(KeyEvent e) {
+        int k = e.getKeyCode();
+        if (e.getAction() == KeyEvent.ACTION_DOWN) {
+            autoPlayed = 0;
+            // Back first hides the controls, as on other TV apps; pressed again, it leaves.
+            if (k == KeyEvent.KEYCODE_BACK && view.isControllerFullyVisible()) {
+                backHides = true;
+                view.hideController();
+                return true;
+            }
+            // With the controls hidden, left and right skip back and forward.
+            if (ready && !view.isControllerFullyVisible() && (k == KeyEvent.KEYCODE_DPAD_LEFT || k == KeyEvent.KEYCODE_DPAD_RIGHT)) {
+                if (k == KeyEvent.KEYCODE_DPAD_LEFT) player.seekBack();
+                else player.seekForward();
+                view.showController();
+                return true;
+            }
+        } else if (e.getAction() == KeyEvent.ACTION_UP && k == KeyEvent.KEYCODE_BACK && backHides) {
+            backHides = false;
+            return true;
+        }
+        // The player gets every key even when nothing on screen has focus, which happens on
+        // older Android TVs once the controls hide: OK, play/pause and the arrows keep working.
+        return view.dispatchKeyEvent(e) || super.dispatchKeyEvent(e);
     }
 
     private static boolean anySupported(Tracks tracks, int type) {
@@ -252,6 +326,8 @@ public class PlayerActivity extends Activity {
     /** Looks the item up and starts it. start < 0 means "where I left off". */
     private void open(final double start, final boolean convert) {
         ready = false;
+        startAt = start;
+        spinner.setVisibility(View.VISIBLE);
         final long item = id;
         io.execute(() -> {
             try {
@@ -269,7 +345,7 @@ public class PlayerActivity extends Activity {
                 for (int i = 1; !audioLang.isEmpty() && tracks != null && i < tracks.length(); i++) {
                     if (audioLang.equals(tracks.getJSONObject(i).optString("lang"))) { pick = "&a=" + i; break; }
                 }
-                JSONObject play = new JSONObject(request("GET", "/api/media/" + item + "/play?" + capsQuery() + pick + (convert ? "&transcode=1" : ""), null));
+                JSONObject play = new JSONObject(request("GET", "/api/media/" + item + "/play?" + capsQuery() + pick + (convert ? "&transcode=1" + (keepVideo ? "&keep=video" : "") : ""), null));
                 final boolean isDirect = play.optBoolean("direct");
                 String title = m.optString("title");
                 if ("show".equals(m.optString("kind"))) title = m.optString("show") + " — S" + m.optInt("season") + "E" + m.optInt("episode");
@@ -307,30 +383,43 @@ public class PlayerActivity extends Activity {
                     player.play();
                 });
             } catch (final Exception e) {
-                ui.post(() -> fail("Could not start playback: " + e.getMessage()));
+                ui.post(() -> fail("Aurora could not get this video ready (" + e.getMessage() + "). Check that the PC with Aurora is on and connected."));
             }
         });
     }
 
-    private void fallback(String why) {
+    private void fallback(String why, boolean soundOnly) {
         if (closed) return;
         Log.w(TAG, "playback problem: " + why + " direct=" + direct + " converted=" + converted);
         if (direct && !converted) {
             converted = true;
+            keepVideo = soundOnly;
             double at = Math.max(0, player.getCurrentPosition() / 1000.0);
             player.stop();
             Toast.makeText(this, "This device cannot play the file as it is. The server is converting it.", Toast.LENGTH_LONG).show();
             open(at, true);
         } else {
-            fail("This video could not be played (" + why + ").");
+            fail("This device could not play it, even converted (" + why + ").");
         }
     }
 
+    /** A problem the person can see and act on with the remote: try again, or close. */
     private void fail(String msg) {
-        if (closed) return;
+        if (closed || isFinishing()) return;
         Log.e(TAG, msg);
-        Toast.makeText(this, msg, Toast.LENGTH_LONG).show();
-        finish();
+        spinner.setVisibility(View.GONE);
+        final double at = ready ? Math.max(0, player.getCurrentPosition() / 1000.0) : startAt;
+        new AlertDialog.Builder(this)
+                .setTitle("This video could not be played")
+                .setMessage(msg)
+                .setPositiveButton("Try again", (d, w) -> {
+                    netRetries = 0;
+                    player.stop();
+                    open(at, converted);
+                })
+                .setNegativeButton("Close", (d, w) -> finish())
+                .setOnCancelListener(d -> finish())
+                .show();
     }
 
     private void save(final boolean watched) {
@@ -371,12 +460,35 @@ public class PlayerActivity extends Activity {
     private void ended() {
         save(true);
         if (nextId > 0 && autoNext) {
-            id = nextId;
-            converted = false;
-            open(0, false);
+            // After three episodes in a row with nobody touching the remote, ask before playing
+            // on: the TV may be off, and the rest of the season would be marked as watched.
+            if (++autoPlayed >= 3) askStillWatching();
+            else playNext();
         } else {
             finish();
         }
+    }
+
+    private void playNext() {
+        id = nextId;
+        converted = keepVideo = false;
+        netRetries = 0;
+        titleView.setText("Starting…");
+        open(0, false);
+    }
+
+    private void askStillWatching() {
+        if (closed || isFinishing()) return;
+        new AlertDialog.Builder(this)
+                .setTitle("Still watching?")
+                .setMessage("The next episode is ready.")
+                .setPositiveButton("Keep watching", (d, w) -> {
+                    autoPlayed = 0;
+                    playNext();
+                })
+                .setNegativeButton("Stop", (d, w) -> finish())
+                .setOnCancelListener(d -> finish())
+                .show();
     }
 
     @Override

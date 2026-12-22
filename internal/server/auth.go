@@ -36,6 +36,7 @@ func (s *Server) auth(admin bool, h http.HandlerFunc) http.Handler {
 		}
 		u.Admin = admInt == 1
 		s.seen(c.Value, r)
+		s.extend(w, c.Value, exp)
 		if admin && !u.Admin {
 			fail(w, 403, "admin only")
 			return
@@ -130,7 +131,7 @@ func (s *Server) login(w http.ResponseWriter, r *http.Request) {
 	s.limiter.undo("ip|" + ip)
 	u.Admin = adm == 1
 	tok := randToken()
-	exp := time.Now().Add(30 * 24 * time.Hour)
+	exp := time.Now().Add(sessionDays * 24 * time.Hour)
 	s.DB.Exec(`DELETE FROM sessions WHERE expires<?`, time.Now().Unix())
 	app0, device0 := clientOf(r)
 	s.DB.Exec(`INSERT INTO sessions(token,user_id,expires,app,device,ip,created_at,last_seen) VALUES(?,?,?,?,?,?,?,?)`, tok, u.ID, exp.Unix(), app0, device0, ip, time.Now().Unix(), time.Now().Unix())
@@ -138,6 +139,23 @@ func (s *Server) login(w http.ResponseWriter, r *http.Request) {
 	app, device := clientOf(r)
 	s.logEvent("signin", "info", u.Name, fmt.Sprintf("%s signed in on %s", u.Name, device), app+" · "+ip)
 	writeJSON(w, 200, u)
+}
+
+// sessionDays is how long a sign-in lasts without being used. Every day it is used, it is
+// renewed for that long again, so a TV or phone in daily use is never signed out.
+const sessionDays = 30
+
+// extend renews a session that is in use, at most once a day.
+func (s *Server) extend(w http.ResponseWriter, token string, exp int64) {
+	now := time.Now()
+	if time.Unix(exp, 0).Sub(now) > (sessionDays-1)*24*time.Hour {
+		return
+	}
+	nexp := now.Add(sessionDays * 24 * time.Hour)
+	if _, err := s.DB.Exec(`UPDATE sessions SET expires=? WHERE token=?`, nexp.Unix(), token); err != nil {
+		return
+	}
+	http.SetCookie(w, &http.Cookie{Name: "aurora_session", Value: token, Path: "/", Expires: nexp, HttpOnly: true, SameSite: http.SameSiteLaxMode})
 }
 
 type credsCtx int

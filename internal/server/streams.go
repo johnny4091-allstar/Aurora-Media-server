@@ -94,7 +94,12 @@ func (s *Server) streams(w http.ResponseWriter, r *http.Request) {
 	audio, subs := s.tracks(pathID(r), p)
 	resp := map[string]any{"audio": audio, "subs": subs}
 	if in := s.probeInfo(p); in != nil {
-		resp["video"] = map[string]any{"codec": probe.VideoName(in.VCodec), "width": in.Width, "height": in.Height, "container": in.Container, "directPlayable": in.DirectPlayable()}
+		atmos := false // Dolby Atmos rides on TrueHD or Dolby Digital Plus; ffprobe names it in the profile
+		for _, a := range in.Audio {
+			atmos = atmos || strings.Contains(a.Profile, "Atmos")
+		}
+		resp["video"] = map[string]any{"codec": probe.VideoName(in.VCodec), "width": in.Width, "height": in.Height, "container": in.Container,
+			"directPlayable": in.DirectPlayable(), "hdr": in.HDR, "atmos": atmos}
 	}
 	writeJSON(w, 200, resp)
 }

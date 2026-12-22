@@ -29,13 +29,15 @@ func (s *Server) matchSearch(w http.ResponseWriter, r *http.Request) {
 // applyMatch stores a chosen TMDb result on one item, or on every episode of its show.
 func (s *Server) applyMatch(w http.ResponseWriter, r *http.Request) {
 	var b struct {
-		TMDBID   int64  `json:"tmdbId"`
-		Title    string `json:"title"`
-		Year     int    `json:"year"`
-		Overview string `json:"overview"`
-		Poster   string `json:"poster"`
-		Backdrop string `json:"backdrop"`
-		Scope    string `json:"scope"` // "show" applies overview+poster to all episodes
+		TMDBID   int64   `json:"tmdbId"`
+		Title    string  `json:"title"`
+		Year     int     `json:"year"`
+		Overview string  `json:"overview"`
+		Poster   string  `json:"poster"`
+		Backdrop string  `json:"backdrop"`
+		Genres   string  `json:"genres"`
+		Rating   float64 `json:"rating"`
+		Scope    string  `json:"scope"` // "show" applies overview+poster to all episodes
 	}
 	if !readJSON(r, &b) {
 		fail(w, 400, "bad request")
@@ -48,11 +50,11 @@ func (s *Server) applyMatch(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if kind == "show" && b.Scope == "show" && show != "" {
-		s.DB.Exec(`UPDATE media SET overview=?,poster=?,backdrop=?,tmdb_id=?,manual=1 WHERE kind='show' AND show=?`, b.Overview, b.Poster, b.Backdrop, b.TMDBID, show)
+		s.DB.Exec(`UPDATE media SET overview=?,poster=?,backdrop=?,tmdb_id=?,genres=?,rating=?,manual=1 WHERE kind='show' AND show=?`, b.Overview, b.Poster, b.Backdrop, b.TMDBID, b.Genres, b.Rating, show)
 	} else if kind == "movie" && strings.TrimSpace(b.Title) != "" {
-		s.DB.Exec(`UPDATE media SET title=?,year=?,overview=?,poster=?,backdrop=?,tmdb_id=?,manual=1 WHERE id=?`, strings.TrimSpace(b.Title), nz(b.Year), b.Overview, b.Poster, b.Backdrop, b.TMDBID, id)
+		s.DB.Exec(`UPDATE media SET title=?,year=?,overview=?,poster=?,backdrop=?,tmdb_id=?,genres=?,rating=?,manual=1 WHERE id=?`, strings.TrimSpace(b.Title), nz(b.Year), b.Overview, b.Poster, b.Backdrop, b.TMDBID, b.Genres, b.Rating, id)
 	} else {
-		s.DB.Exec(`UPDATE media SET overview=?,poster=?,backdrop=?,manual=1 WHERE id=?`, b.Overview, b.Poster, b.Backdrop, id)
+		s.DB.Exec(`UPDATE media SET overview=?,poster=?,backdrop=?,genres=?,rating=?,manual=1 WHERE id=?`, b.Overview, b.Poster, b.Backdrop, b.Genres, b.Rating, id)
 	}
 	writeJSON(w, 200, map[string]bool{"ok": true})
 }

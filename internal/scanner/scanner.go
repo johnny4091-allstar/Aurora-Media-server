@@ -227,11 +227,11 @@ func (s *Scanner) Match(ctx context.Context, libID int64, all bool) (matched int
 		}
 		switch {
 		case j.show != "" && found:
-			s.DB.Exec(`UPDATE media SET overview=?,poster=?,backdrop=?,tmdb_id=?,match_at=? WHERE library_id=? AND kind='show' AND show=? AND manual=0`, f.Overview, f.Poster, f.Backdrop, f.ID, now, libID, j.show)
+			s.DB.Exec(`UPDATE media SET overview=?,poster=?,backdrop=?,tmdb_id=?,genres=?,rating=?,match_at=? WHERE library_id=? AND kind='show' AND show=? AND manual=0`, f.Overview, f.Poster, f.Backdrop, f.ID, f.Genres, f.Rating, now, libID, j.show)
 		case j.show != "":
 			s.DB.Exec(`UPDATE media SET match_at=? WHERE library_id=? AND kind='show' AND show=? AND manual=0`, now, libID, j.show)
 		case found:
-			s.DB.Exec(`UPDATE media SET overview=?,poster=?,backdrop=?,tmdb_id=?,match_at=? WHERE id=?`, f.Overview, f.Poster, f.Backdrop, f.ID, now, j.id)
+			s.DB.Exec(`UPDATE media SET overview=?,poster=?,backdrop=?,tmdb_id=?,genres=?,rating=?,match_at=? WHERE id=?`, f.Overview, f.Poster, f.Backdrop, f.ID, f.Genres, f.Rating, now, j.id)
 		default:
 			s.DB.Exec(`UPDATE media SET match_at=? WHERE id=?`, now, j.id)
 		}

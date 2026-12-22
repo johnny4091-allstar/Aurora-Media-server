@@ -8,3 +8,14 @@
   [headers.values]
     Content-Type = "text/plain; charset=utf-8"
     Cache-Control = "public, max-age=300"
+
+# A short address for the Android and Android TV app, easy to type with a TV remote.
+[[redirects]]
+  from = "/android"
+  to = "https://github.com/johnny4091-allstar/Aurora-Media-server/releases/latest/download/Aurora-android.apk"
+  status = 302
+
+[[redirects]]
+  from = "/android.apk"
+  to = "https://github.com/johnny4091-allstar/Aurora-Media-server/releases/latest/download/Aurora-android.apk"
+  status = 302

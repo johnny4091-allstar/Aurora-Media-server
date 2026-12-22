@@ -32,17 +32,19 @@ type mediaItem struct {
 	Poster   string  `json:"poster,omitempty"`
 	Backdrop string  `json:"backdrop,omitempty"`
 	TMDB     int64   `json:"tmdbId,omitempty"`
+	Genres   string  `json:"genres,omitempty"`
+	Rating   float64 `json:"rating,omitempty"`
 	Position float64 `json:"position"`
 	Watched  bool    `json:"watched"`
 }
 
 const mediaCols = `m.id,m.library_id,m.kind,m.title,COALESCE(m.year,0),COALESCE(m.show,''),COALESCE(m.season,0),COALESCE(m.episode,0),
- COALESCE(m.artist,''),COALESCE(m.album,''),m.duration,m.overview,m.poster,m.backdrop,m.tmdb_id,COALESCE(p.position,0),COALESCE(p.watched,0)`
+ COALESCE(m.artist,''),COALESCE(m.album,''),m.duration,m.overview,m.poster,m.backdrop,m.tmdb_id,m.genres,m.rating,COALESCE(p.position,0),COALESCE(p.watched,0)`
 
-func scanItem(sc interface{ Scan(...any) error }) (mediaItem, error) {
+func scanItem(sc interface{ Scan(...any) error }, more ...any) (mediaItem, error) {
 	var m mediaItem
 	var w int
-	err := sc.Scan(&m.ID, &m.Library, &m.Kind, &m.Title, &m.Year, &m.Show, &m.Season, &m.Episode, &m.Artist, &m.Album, &m.Duration, &m.Overview, &m.Poster, &m.Backdrop, &m.TMDB, &m.Position, &w)
+	err := sc.Scan(append([]any{&m.ID, &m.Library, &m.Kind, &m.Title, &m.Year, &m.Show, &m.Season, &m.Episode, &m.Artist, &m.Album, &m.Duration, &m.Overview, &m.Poster, &m.Backdrop, &m.TMDB, &m.Genres, &m.Rating, &m.Position, &w}, more...)...)
 	m.Watched = w == 1
 	return m, err
 }
@@ -114,27 +116,31 @@ func (s *Server) listMedia(w http.ResponseWriter, r *http.Request) {
 	s.queryItems(w, userFrom(r).ID, strings.Join(where, " AND "), args, order, limit, offset)
 }
 
+// showCard is a show as the app draws it: one card for all its episodes.
+type showCard struct {
+	Name     string  `json:"name"`
+	Episodes int     `json:"episodes"`
+	Poster   string  `json:"poster"`
+	Overview string  `json:"overview"`
+	ThumbID  int64   `json:"thumbId"`
+	Backdrop string  `json:"backdrop"`
+	Seasons  int     `json:"seasons"`
+	Year     int     `json:"year,omitempty"`
+	Genres   string  `json:"genres,omitempty"`
+	Rating   float64 `json:"rating,omitempty"`
+}
+
 func (s *Server) listShows(w http.ResponseWriter, r *http.Request) {
-	rows, err := s.DB.Query(`SELECT show, COUNT(*), MAX(poster), MAX(overview), MIN(id), MAX(backdrop), COUNT(DISTINCT season), COALESCE(MIN(year),0) FROM media WHERE kind='show' AND show IS NOT NULL GROUP BY show ORDER BY show COLLATE NOCASE`)
+	rows, err := s.DB.Query(`SELECT show, COUNT(*), MAX(poster), MAX(overview), MIN(id), MAX(backdrop), COUNT(DISTINCT season), COALESCE(MIN(year),0), MAX(genres), MAX(rating) FROM media WHERE kind='show' AND show IS NOT NULL GROUP BY show ORDER BY show COLLATE NOCASE`)
 	if err != nil {
 		fail(w, 500, err.Error())
 		return
 	}
 	defer rows.Close()
-	type show struct {
-		Name     string `json:"name"`
-		Episodes int    `json:"episodes"`
-		Poster   string `json:"poster"`
-		Overview string `json:"overview"`
-		ThumbID  int64  `json:"thumbId"`
-		Backdrop string `json:"backdrop"`
-		Seasons  int    `json:"seasons"`
-		Year     int    `json:"year,omitempty"`
-	}
-	out := []show{}
+	out := []showCard{}
 	for rows.Next() {
-		var sh show
-		rows.Scan(&sh.Name, &sh.Episodes, &sh.Poster, &sh.Overview, &sh.ThumbID, &sh.Backdrop, &sh.Seasons, &sh.Year)
+		var sh showCard
+		rows.Scan(&sh.Name, &sh.Episodes, &sh.Poster, &sh.Overview, &sh.ThumbID, &sh.Backdrop, &sh.Seasons, &sh.Year, &sh.Genres, &sh.Rating)
 		out = append(out, sh)
 	}
 	writeJSON(w, 200, out)
@@ -264,18 +270,25 @@ func (s *Server) playInfo(w http.ResponseWriter, r *http.Request) {
 		}
 		mode := "transcode"
 		in := s.probeInfo(p)
+		// Asked to convert because playing the file as it is failed (or "Always convert"): the
+		// picture is converted too, unless the player says only the sound was the problem. A
+		// 4K or 10-bit picture its decoder turned down must not be sent back unchanged.
+		force := q.Get("transcode") == "1" && q.Get("keep") != "video"
 		if c, ok := readCaps(r); ok && in != nil {
 			a, _ := strconv.Atoi(q.Get("a"))
 			v, au := in.CopyFor(c, max(a, 0))
-			qs.Set("v", map[bool]string{true: "copy", false: "enc"}[v && q.Get("s") == ""])
+			v = v && q.Get("s") == "" && !force
+			qs.Set("v", map[bool]string{true: "copy", false: "enc"}[v])
 			if au {
 				qs.Set("au", "copy")
 			}
-			if v && q.Get("s") == "" && in.VCodec != "" {
+			if v && in.VCodec != "" {
 				mode = "remux"
 			}
-		} else if in != nil && in.CanCopyVideo() && q.Get("s") == "" {
+		} else if in != nil && in.CanCopyVideo() && q.Get("s") == "" && !force {
 			mode = "remux"
+		} else if force {
+			qs.Set("v", "enc")
 		}
 		resp["mode"] = mode
 		resp["url"] = fmt.Sprintf("/api/media/%d/hls/index.m3u8", id)

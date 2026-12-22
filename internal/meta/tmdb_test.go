@@ -90,3 +90,26 @@ func TestPicksTheRightResult(t *testing.T) {
 		t.Error("a rejected key must be an error, not \"no match\"")
 	}
 }
+
+// Genres and the audience rating come with the match; a rating from a handful of votes is left out.
+func TestGenresAndRating(t *testing.T) {
+	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Query().Get("query") {
+		case "Dune":
+			fmt.Fprint(w, `{"results":[{"title":"Dune","release_date":"2021-09-15","overview":"o","genre_ids":[878,12,18],"vote_average":7.84,"vote_count":12000}]}`)
+		default:
+			fmt.Fprint(w, `{"results":[{"title":"Tiny","release_date":"2020-01-01","overview":"o","genre_ids":[99999,35],"vote_average":9.5,"vote_count":3}]}`)
+		}
+	}))
+	defer ts.Close()
+	tm := New(func() string { return "k" })
+	tm.Base = ts.URL
+	f, err := tm.Find(context.Background(), "movie", "Dune", 2021)
+	if err != nil || f.Genres != "Science Fiction, Adventure" || f.Rating != 7.8 {
+		t.Fatalf("Dune: %+v %v", f, err)
+	}
+	f, _ = tm.Find(context.Background(), "movie", "Tiny", 2020)
+	if f.Genres != "Comedy" || f.Rating != 0 {
+		t.Fatalf("Tiny: %+v", f)
+	}
+}

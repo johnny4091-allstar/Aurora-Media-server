@@ -117,6 +117,8 @@ func (s *Server) Handler() http.Handler {
 	usr("DELETE /api/mylist", s.setMyList)
 	usr("GET /api/continue", s.continueWatching)
 	usr("GET /api/nextup", s.nextUp)
+	usr("GET /api/foryou", s.forYou)
+	usr("GET /api/calendar", s.calendar)
 	usr("POST /api/me/password", s.changePassword)
 	usr("GET /api/media/{id}", s.getMedia)
 	usr("GET /api/media/{id}/play", s.playInfo)

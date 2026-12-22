@@ -33,6 +33,8 @@ I = {
     "heart": svg('<path d="M12 20s-7.500-4.600-7.500-10.200A4.300 4.300 0 0 1 12 7.300a4.300 4.300 0 0 1 7.500 2.500C19.500 15.400 12 20 12 20z"/>'),
     "menu": svg('<path d="M4 7h16M4 12h16M4 17h16"/>'),
     "term": svg('<rect x="3" y="4" width="18" height="16" rx="2.500"/><path d="M7 9l3 3-3 3M12.500 15H17"/>'),
+    "spark": svg('<path d="M10 3l1.900 5.600 5.600 1.900-5.600 1.900L10 18l-1.900-5.600-5.600-1.900 5.600-1.900zM18 14l.800 2.200 2.200.800-2.200.800L18 20l-.800-2.200-2.200-.800 2.200-.800z"/>'),
+    "cal": svg('<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4M7.500 14h3v3h-3z"/>'),
     "copy": svg('<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/>'),
 }
 SITE = "https://aurora-media-server.org"
@@ -40,9 +42,10 @@ INSTALL = "curl -fsSL aurora-media-server.org/install.sh | sudo sh"
 PASS = '<span class="pass">Aurora Pass</span>'
 
 
-def page(name, title, desc, body, active=""):
+def page(name, title, desc, body, active="", root="", head="", js=""):
+    """Writes one page. root is the way back to the top folder ("../" for pages in guide/)."""
     def nav(href, label):
-        return '<a href="%s"%s>%s</a>' % (href, ' class="on"' if active == href else "", label)
+        return '<a href="%s%s"%s>%s</a>' % (root, href, ' class="on"' if active == href else "", label)
     html = """<!doctype html>
 <html lang="en">
 <head>
@@ -53,17 +56,17 @@ def page(name, title, desc, body, active=""):
 <meta property="og:title" content="{title}">
 <meta property="og:description" content="{desc}">
 <meta property="og:type" content="website">
-<meta property="og:image" content="img/social.png">
+<meta property="og:image" content="{site}/img/social.png">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#07070d">
-<link rel="icon" href="img/icon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="site.css">
+<link rel="icon" href="{r}img/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="{r}site.css">{head}
 </head>
 <body>
 <header class="top"><div class="wrap">
-  <a class="brand" href="./"><img class="wm" src="img/wordmark.svg" alt="Aurora Media Server" height="30"></a>
+  <a class="brand" href="{home}"><img class="wm" src="{r}img/wordmark.svg" alt="Aurora Media Server" height="30"></a>
   <nav class="nav" id="nav">{nav}</nav>
-  <a class="btn pri sm" href="download.html">Download free</a>
+  <a class="btn pri sm" href="{r}download.html">Download free</a>
   <button class="menu" aria-label="Menu" aria-controls="nav" aria-expanded="false">{menu}</button>
 </div></header>
 <main>
@@ -72,23 +75,25 @@ def page(name, title, desc, body, active=""):
 <footer><div class="wrap">
   <div class="cols">
     <div>
-      <a class="brand" href="./"><img class="wm" src="img/wordmark.svg" alt="Aurora Media Server" height="30"></a>
+      <a class="brand" href="{home}"><img class="wm" src="{r}img/wordmark.svg" alt="Aurora Media Server" height="30"></a>
       <p>Your movies, shows, music and live TV, streamed from your own computer to every screen you own.</p>
     </div>
-    <div><h4>Product</h4><a href="features.html">Features</a><a href="features.html#live">Live TV &amp; recording</a><a href="pricing.html">Pricing</a><a href="download.html">Download</a></div>
-    <div><h4>Help</h4><a href="support.html">Getting started</a><a href="support.html#faq">Questions</a><a href="{repo}/issues">Report a problem</a><a href="{repo}/releases">Release notes</a></div>
-    <div><h4>Company</h4><a href="terms.html">Terms of service</a><a href="privacy.html">Privacy</a><a href="{repo}">Source code</a></div>
+    <div><h4>Product</h4><a href="{r}features.html">Features</a><a href="{r}features.html#live">Live TV &amp; recording</a><a href="{r}pricing.html">Pricing</a><a href="{r}download.html">Download</a></div>
+    <div><h4>Help</h4><a href="{r}guide/">Aurora Guide</a><a href="{r}support.html">Getting started</a><a href="{r}support.html#faq">Questions</a><a href="{repo}/issues">Report a problem</a><a href="{repo}/releases">Release notes</a></div>
+    <div><h4>Company</h4><a href="{r}terms.html">Terms of service</a><a href="{r}privacy.html">Privacy</a><a href="{repo}">Source code</a></div>
   </div>
   <div class="legal"><span>&copy; 2026 Aurora Media Server</span><span>Aurora plays media you already own. It does not provide any films, shows or channels.</span></div>
 </div></footer>
-<script src="config.js"></script>
-<script src="site.js"></script>
+<script src="{r}config.js"></script>
+<script src="{r}site.js"></script>{js}
 </body>
 </html>
-""".format(title=title, desc=desc, body=body, repo=REPO, menu=I["menu"],
+""".format(title=title, desc=desc, body=body, repo=REPO, menu=I["menu"], site=SITE, r=root, home=root or "./", head=head, js=js,
            nav=nav("features.html", "Features") + nav("features.html#live", "Live TV") +
-           nav("pricing.html", "Pricing") + nav("download.html", "Download") + nav("support.html", "Support"))
-    with open(os.path.join(OUT, name), "w") as f:
+           nav("pricing.html", "Pricing") + nav("download.html", "Download") + nav("guide/", "Guide") + nav("support.html", "Support"))
+    path = os.path.join(OUT, name)
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "w") as f:
         f.write(html)
 
 
@@ -255,6 +260,8 @@ features = """<section class="pagehero"><div class="glow"></div><div class="wrap
     cards=card("bolt", "Smart conversion", "Aurora checks each file against what your device can play and converts only what it must.") +
     card("bolt", "Graphics card speed-up", "Use your NVIDIA, Intel or AMD graphics card to convert video faster, with a built-in test button.", True) +
     card("globe", "Watch away from home", "Turn on one switch and Aurora sets up your router so you can reach it from anywhere.", True) +
+    card("spark", "For You", "Picks for each person from the kinds of films and shows they watch, worked out on your own server.") +
+    card("cal", "Calendar", "When new episodes of your shows air, the recordings you planned, and what was added this week.") +
     card("cast", "Chromecast", "Send a video to the TV from your browser and use the page as the remote.") +
     card("tv", "Smart TVs and consoles", "Aurora appears as a source on TVs, consoles and players that support DLNA.") +
     card("music", "Music", "Albums, a play queue and shuffle, with music that keeps playing while you browse.") +
@@ -350,8 +357,8 @@ download = """<section class="pagehero"><div class="glow"></div><div class="wrap
   <div class="dl four">
     <div class="card"><div class="ico">{win}</div><h3>Aurora for Windows</h3><p>The server, with everything it needs included. Installs as a background service and starts with your PC.</p><a class="btn pri wide" href="{dl}AuroraSetup.exe">{down} Download installer</a><small data-version>Latest version</small><small>Windows 10 or 11, 64-bit</small></div>
     <div class="card"><div class="ico">{term}</div><h3>Aurora for Linux</h3><p>The same server as a background service that starts with the computer. One command installs it, with ffmpeg from your system's own software store.</p><a class="btn pri wide" href="#linux">{term} How to install</a><small data-version>Latest version</small><small>Ubuntu, Debian, Fedora, Raspberry Pi OS and most others &middot; 64-bit PC or ARM</small></div>
-    <div class="card"><div class="ico">{phone}</div><h3>Android and Android TV</h3><p>One app for phones, tablets and TVs. Open the file on your device to install it, then type your server's address.</p><a class="btn sec wide" href="{dl}Aurora-android.apk">{down} Download app (APK)</a><small data-version>Latest version</small><small>Android 7 or newer</small></div>
-    <div class="card"><div class="ico">{globe}</div><h3>Everything else</h3><p>iPhone, iPad, Mac, smart TV browser: open your server's address in the browser. No download needed.</p><a class="btn sec wide" href="support.html">How to connect</a><small>Works in Chrome, Edge, Safari and Firefox</small></div>
+    <div class="card"><div class="ico">{phone}</div><h3>Android and Android TV</h3><p>One app for phones, tablets and TVs. On a TV, type <b>aurora-media-server.org/android</b> into the Downloader app. <a href="guide/android-app.html" style="color:#b9a2ff">Step by step</a></p><a class="btn sec wide" href="{dl}Aurora-android.apk">{down} Download app (APK)</a><small data-version>Latest version</small><small>Android 7 or newer</small></div>
+    <div class="card"><div class="ico">{globe}</div><h3>Everything else</h3><p>iPhone, iPad, Mac, smart TV browser: open your server's address in the browser. No download needed.</p><a class="btn sec wide" href="guide/web-player.html">How to connect</a><small>Works in Chrome, Edge, Safari and Firefox</small></div>
   </div>
 </div></section>
 
@@ -390,7 +397,7 @@ download = """<section class="pagehero"><div class="glow"></div><div class="wrap
 
 <section id="requests" style="padding-top:10px"><div class="wrap">
   <div class="card reqdl"><div class="ico">{down}</div><div><span class="eyebrow">Optional</span><h3>Aurora Requests</h3>
-  <p>A separate server where the people who use your Aurora find new movies and series and ask for the ones you do not have yet. It runs on its own address (port 2028), on the same computer or another one, and people sign in with their Aurora accounts. Connect it to Aurora under Settings → Request server to show it inside Aurora too.</p>
+  <p>A separate server where the people who use your Aurora find new movies and series and ask for the ones you do not have yet. It runs on its own address (port 2028), on the same computer or another one, and people sign in with their Aurora accounts. Connect it to Aurora under Settings → Aurora Requests to show it inside Aurora too.</p>
   <a class="btn sec" href="{dl}AuroraRequestsSetup.exe">{down} Download for Windows</a> <a class="btn sec" href="#linux">{term} Linux</a> <small data-version>Latest version</small></div></div>
 </div></section>
 {band}
@@ -408,8 +415,8 @@ support = """<section class="pagehero"><div class="glow"></div><div class="wrap"
 
 <section style="padding-top:20px"><div class="wrap">
   <div class="grid">
-    <div class="card"><div class="ico">{down}</div><h3>Getting started</h3><p>Install Aurora on Windows or Linux, create your login and add your first library. <a href="download.html" style="color:#b9a2ff">Go to downloads</a></p></div>
-    <div class="card"><div class="ico">{phone}</div><h3>Connecting a device</h3><p>On the same Wi-Fi, open <b>http://your-pc-address:2026</b> in a browser, or type the same address into the Android app.</p></div>
+    <div class="card"><div class="ico">{down}</div><h3>The Aurora Guide</h3><p>Step-by-step help with a picture for every step: installing, libraries, TVs and phones, live TV and fixing problems. <a href="guide/" style="color:#b9a2ff">Open the guide</a></p></div>
+    <div class="card"><div class="ico">{phone}</div><h3>Connecting a device</h3><p>On the same Wi-Fi, open <b>http://your-pc-address:2026</b> in a browser, or type the same address into the Android app. <a href="guide/android-app.html" style="color:#b9a2ff">Install the app</a></p></div>
     <div class="card"><div class="ico">{heart}</div><h3>Something not working?</h3><p>Tell us what happened and we will look into it. <a href="{repo}/issues" style="color:#b9a2ff">Report a problem</a></p></div>
   </div>
 
@@ -420,7 +427,7 @@ support = """<section class="pagehero"><div class="glow"></div><div class="wrap"
     <details><summary>How should I name my files?</summary><p>Movies: <b>Name (Year).mkv</b>. Shows: <b>Show Name S01E02.mkv</b>, ideally in a folder per show. Music: <b>Artist / Album / 01 - Track</b>. Aurora handles most other naming too.</p></details>
     <details><summary>Why are some posters missing?</summary><p>Posters and descriptions come from an online film database. Add the free key in Settings, then run "Refresh posters". If one title is wrong, open it and choose "Fix match".</p></details>
     <details><summary>How do I watch on my TV?</summary><p>On Android TV, install the Aurora app. On other TVs, use Chromecast from your browser, turn on DLNA in Settings so the TV sees Aurora as a source, or open Aurora in the TV's web browser.</p></details>
-    <details><summary>Can I watch when I am not at home?</summary><p>Yes. In Settings, open "Phone &amp; remote" and switch on "Let me reach Aurora from the internet". Aurora sets up your router and shows you the address to use. Your router needs UPnP switched on.</p></details>
+    <details><summary>Can I watch when I am not at home?</summary><p>Yes. In Settings, open "Phones &amp; TVs" and switch on "Let me reach Aurora from the internet". Aurora sets up your router and shows you the address to use. Your router needs UPnP switched on.</p></details>
     <details><summary>How do I add live TV?</summary><p>In Settings, open "Live TV" and add a source: a channel list address (M3U), an Xtream login from your provider, or an HDHomeRun tuner on your network. Aurora does not come with channels of its own.</p></details>
     <details><summary>A video keeps stopping to load. What can I do?</summary><p>That usually means your PC is converting the video and cannot keep up. Try the Android app, which plays most files without conversion, or switch on graphics card conversion in Settings.</p></details>
     <details><summary>How do I update?</summary><p>Aurora checks for updates by itself. You can also press "Check now" under Settings, Updates. The Android app offers new versions when it starts.</p></details>
@@ -505,6 +512,13 @@ with open(os.path.join(OUT, "admin.html"), "w") as f:
 <body><div id="app"></div><script src="admin.js"></script></body></html>
 """)
 print("built", sorted(f for f in os.listdir(OUT) if f.endswith(".html")))
+
+# ---------------------------------------------------------------- the Aurora Guide
+import sys
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "guide"))
+sys.dont_write_bytecode = True  # no __pycache__ next to the articles
+import guidebuild
+guidebuild.build(page, OUT)
 
 # ---------------------------------------------------------------- Linux install script
 # Served at /install.sh: "curl -fsSL aurora-media-server.org/install.sh | sudo sh"

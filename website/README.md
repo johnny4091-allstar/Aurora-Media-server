@@ -47,6 +47,22 @@ Mark the first two as secret, and publish the site again after changing them.
 3. Put the webhook's signing secret in `STRIPE_WEBHOOK_SECRET`.
 4. Paste the three payment link addresses into `public/config.js`.
 
+## The Aurora Guide
+
+The help pages at `/guide/` are built by `build.py` from the articles in `guide/articles/*.md`
+(the format is described at the top of `guide/guidebuild.py`). `npm test` checks every link,
+picture and mark in the built guide.
+
+The pictures come from a real Aurora with demo files. After the app changes, take them again:
+
+```
+guide/make-shots.sh        # needs Go, ffmpeg, Python 3 and Node with Playwright
+python3 build.py
+```
+
+Each picture and the buttons marked on it are listed in `guide/shots.json`; marks are found by
+their selector, so the arrows follow the buttons when the layout moves.
+
 ## Server API
 
 | Call | Body | Answer |

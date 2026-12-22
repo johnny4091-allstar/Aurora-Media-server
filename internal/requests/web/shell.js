@@ -93,7 +93,7 @@ function renderLogin() {
     <div class="frow"><input id="p" type="password" placeholder="Password" autocomplete="current-password" style="flex:1"></div>
     <div class="frow"><button id="go" style="flex:1">Sign in</button></div><div id="e" class="err"></div>`);
   const go = async () => { $('#e').textContent = ''; try { await api('/login', 'POST', { name: $('#u').value, password: $('#p').value }); boot(); } catch (e) { $('#e').textContent = e.message; } };
-  $('#go').onclick = go; $('#p').onkeydown = e => e.key === 'Enter' && go(); $('#u').onkeydown = e => e.key === 'Enter' && $('#p').focus();
+  $('#go').onclick = go; $('#p').onkeydown = e => { if (e.key === 'Enter') go(); }; $('#u').onkeydown = e => { if (e.key === 'Enter') $('#p').focus(); };
 }
 function renderSetup() {
   document.title = 'Set up · Aurora Requests';
@@ -115,7 +115,7 @@ function renderSetup() {
       const body = { url: $('#su').value }; if (how === 'login') { body.name = $('#sn').value; body.password = $('#sp').value; } else body.key = $('#sk').value;
       try { await api('/setup', 'POST', body); boot(); } catch (e) { $('#se').textContent = e.message; $('#sgo').disabled = false; $('#sgo').textContent = 'Connect'; }
     };
-    $('#sgo').onclick = go; $$('#app input').forEach(i => i.onkeydown = e => e.key === 'Enter' && go());
+    $('#sgo').onclick = go; $$('#app input').forEach(i => i.onkeydown = e => { if (e.key === 'Enter') go(); });
   };
   paint();
 }
@@ -221,7 +221,7 @@ async function pageSettings(tab) {
       <div class="frow"><label>Administrator</label><input id="cname" type="text" placeholder="Aurora administrator's username" autocomplete="off"><input id="cpass" type="password" placeholder="Password" autocomplete="new-password"></div>
       <div class="frow"><label>Or an access key</label><input id="ckey" type="text" placeholder="aur_…" autocomplete="off" spellcheck="false"></div></details>
       <div class="frow"><button id="cgo">Save</button><span id="cm"></span></div></div>
-      <div class="panel"><h2>This server's API key</h2><p class="mut">To show Discover and Requests inside Aurora's own app, enter this server's address and this key in Aurora under Settings → Request server. Other programs can use it too. Keep it private.</p>
+      <div class="panel"><h2>This server's API key</h2><p class="mut">To show Discover and Requests inside Aurora's own app, enter this server's address and this key in Aurora under Settings → Aurora Requests. Other programs can use it too. Keep it private.</p>
       <div class="frow"><label>Address</label><code>${esc(location.origin)}</code></div>
       <div class="frow"><label>API key</label><code class="apikey">${esc(c.apiKey)}</code><button class="ghost sm" id="kcopy">${ic('copy', 16)}&nbsp;Copy</button><button class="ghost sm" id="knew">Make a new key</button></div></div>
       <div class="panel"><h2>Posters and details</h2><p class="mut">${c.tmdbBuiltin ? 'This version comes with a TMDb key, so Discover works without one of your own.' : c.tmdbFromAurora ? 'Discover uses the same TMDb key as Aurora Media Server. You only need your own to use a different one.' : 'Discover needs a free TMDb key. Make one at themoviedb.org under Settings → API, or add one to Aurora Media Server.'}</p>

@@ -60,6 +60,12 @@ func Open(dataDir string) (*sql.DB, error) {
 		d.Exec("UPDATE media SET match_at=0 WHERE manual=0 AND kind IN('movie','show')")
 	}
 	d.Exec("CREATE INDEX IF NOT EXISTS media_tmdb ON media(tmdb_id)")
+	// Genres and audience rating, shown under each title. When the columns are new, existing
+	// movies and shows are looked up once more to get theirs.
+	d.Exec("ALTER TABLE media ADD COLUMN rating REAL NOT NULL DEFAULT 0")
+	if _, err := d.Exec("ALTER TABLE media ADD COLUMN genres TEXT NOT NULL DEFAULT ''"); err == nil {
+		d.Exec("UPDATE media SET match_at=0 WHERE manual=0 AND kind IN('movie','show')")
+	}
 	return d, nil
 }
 

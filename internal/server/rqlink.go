@@ -20,7 +20,7 @@ import (
 
 // Aurora Requests is a separate server. It asks Aurora what is in the libraries and checks
 // sign-ins with Aurora's accounts. Aurora can in turn show its Discover and requests inside
-// Aurora's own app, once an administrator connects it under Settings → Request server.
+// Aurora's own app, once an administrator connects it under Settings → Aurora Requests.
 
 func (s *Server) me(w http.ResponseWriter, r *http.Request) {
 	u := userFrom(r)
