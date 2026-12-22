@@ -261,6 +261,7 @@ public class MainActivity extends Activity {
             splashGoing = false;
             hideSplash();
         }
+        if (state == IDLE) focusForm();
     }
 
     private class IntroBridge {
@@ -397,6 +398,10 @@ public class MainActivity extends Activity {
             errorBox.setText(error);
             errorBox.setVisibility(View.VISIBLE);
         }
+        if (intro == null) focusForm(); // while the robot plays, no keyboard over it: the form gets focus after
+    }
+
+    private void focusForm() {
         if (serverBox.getText().length() == 0) serverBox.requestFocus();
         else if (userBox.getText().length() == 0) userBox.requestFocus();
         else passBox.requestFocus();
