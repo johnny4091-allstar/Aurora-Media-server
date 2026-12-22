@@ -211,13 +211,29 @@ start = sessions()
 print("server sessions at start:", start)
 
 # 0. The app's own opening animation: the robot plays at launch, and a press of the remote skips it.
+# (uiautomator waits for a still screen before it reads one, and the robot never keeps still, so
+# the app's view list from dumpsys says whether its view is showing: V visible, G gone.)
+def intro_view():
+    m = re.search(r"\{[0-9a-f]+ ([VGI])[^}]*id/intro\}", adb("shell", "dumpsys", "activity", "top", check=False))
+    return m.group(1) if m else ""
+
+
 adb("shell", "am", "start", "-n", PKG + "/.MainActivity")
-wait_for("intro", timeout=15)
+for _ in range(20):
+    if intro_view() == "V":
+        break
+    time.sleep(0.5)
 shot("0-intro")
-time.sleep(2)
-assert node(dump(), "intro") is not None, "the opening animation ended by itself within 2 seconds"
+assert intro_view() == "V", "the opening animation is not showing at launch (%r)" % intro_view()
+time.sleep(3)
+shot("0-intro-3s")
+assert intro_view() == "V", "the opening animation ended by itself within 3 seconds (%r)" % intro_view()
 key(DPAD_CENTER)
-wait_for("intro", timeout=8, gone=True)
+for _ in range(16):
+    if intro_view() != "V":
+        break
+    time.sleep(0.5)
+assert intro_view() != "V", "a press of the remote did not skip the opening animation"
 wait_for("server")
 print("ok: the opening animation plays at launch, and a press skips it")
 adb("shell", "am", "force-stop", PKG)
