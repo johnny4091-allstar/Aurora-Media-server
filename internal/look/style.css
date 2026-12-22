@@ -1102,3 +1102,30 @@ html.tv *,html.tv *::before,html.tv *::after{-webkit-backdrop-filter:none!import
 :where(html.tv) #nav{background:#171a24f2}
 :where(html.tv) button.ghost,:where(html.tv) a.btn.ghost,:where(html.tv) .chip{background-color:#262a36e6}
 :where(html.tv) .pbtn,:where(html.tv) .epb{background-color:#000c}
+/* Phones: a smaller top picture, title and buttons, so the first row shows above the menu along
+   the bottom; and room for an iPhone's home bar and notch (the page reaches under them). */
+@media(max-width:600px){
+  .feat{height:min(52vh,460px);min-height:330px}
+  .fin{bottom:30px}
+  .ftag{font-size:10.5px;letter-spacing:.22em;margin-bottom:8px}
+  .ftitle,.hero.big .info h1{font-size:clamp(26px,8.4vw,36px);margin-bottom:8px}
+  .fmeta{font-size:13px;gap:8px;margin-bottom:6px}
+  .fchips{margin-bottom:6px}
+  .fov{font-size:13.5px;line-height:1.4;-webkit-line-clamp:2;margin-bottom:12px}
+  .feat .actions,.hero.big .actions{gap:8px;flex-wrap:nowrap}
+  .feat .actions .big,.hero.big .actions .big{padding:9px 16px;font-size:14.5px;white-space:nowrap}
+  .feat .actions .round,.hero.big .actions .round{width:42px;height:42px}
+  .fdots{bottom:10px}
+  .rowhead{margin:18px 0 10px}.rowhead h2{font-size:18px}
+  .rowscroll .card.w{flex-basis:60vw}
+  .rowscroll .card{flex-basis:128px}
+  .hero.big{padding-top:calc(var(--barh) + 4vh);min-height:0}
+  .hero.big .overview{font-size:14px}
+  .hero.big.spot{min-height:0}
+  .eplist .ghost.sm{padding:6px 10px;font-size:12.5px}
+}
+@media(max-width:900px){
+  #side{height:64px;height:calc(64px + env(safe-area-inset-bottom,0px));padding-bottom:6px;padding-bottom:calc(6px + env(safe-area-inset-bottom,0px))}
+  body.in{padding-bottom:64px;padding-bottom:calc(64px + env(safe-area-inset-bottom,0px))}
+  header{padding-top:10px;padding-top:max(10px,env(safe-area-inset-top,0px))}
+}
