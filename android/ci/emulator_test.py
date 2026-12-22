@@ -107,7 +107,8 @@ def wait_sessions(n, timeout=40):
 
 
 def launch():
-    adb("shell", "am", "start", "-W", "-n", PKG + "/.MainActivity")
+    # without the opening animation (the robot), which the test of its own below checks
+    adb("shell", "am", "start", "-W", "-n", PKG + "/.MainActivity", "--ez", "intro", "false")
     time.sleep(3)
 
 
@@ -209,8 +210,20 @@ adb("install", "-r", APK)
 start = sessions()
 print("server sessions at start:", start)
 
-# 1. Phone: a first launch shows the splash (the wordmark), then the connect screen.
+# 0. The app's own opening animation: the robot plays at launch, and a press of the remote skips it.
 adb("shell", "am", "start", "-n", PKG + "/.MainActivity")
+wait_for("intro", timeout=15)
+shot("0-intro")
+time.sleep(2)
+assert node(dump(), "intro") is not None, "the opening animation ended by itself within 2 seconds"
+key(DPAD_CENTER)
+wait_for("intro", timeout=8, gone=True)
+wait_for("server")
+print("ok: the opening animation plays at launch, and a press skips it")
+adb("shell", "am", "force-stop", PKG)
+
+# 1. Phone: a first launch shows the splash (the wordmark), then the connect screen.
+adb("shell", "am", "start", "-n", PKG + "/.MainActivity", "--ez", "intro", "false")
 for i in range(6):  # a few pictures while it starts, so one catches the splash
     time.sleep(0.4)
     shot("0-splash-%d" % i)

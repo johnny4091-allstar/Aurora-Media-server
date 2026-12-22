@@ -1,4 +1,4 @@
-// Made by scripts/legacy-js.sh from app.js (sha256 d7fa7d270b81c6493051e2519750aec8b31aafad8b717f188fc6bba4f29bb5e1), for older TV browsers. Do not edit.
+// Made by scripts/legacy-js.sh from app.js (sha256 d8f5878f0b04256898ee64c934ee39278b8ba914d22946687182659ca26d759f), for older TV browsers. Do not edit.
 "use strict";
 var __defProp = Object.defineProperty;
 var __defProps = Object.defineProperties;
@@ -3075,8 +3075,17 @@ function adminPage(tab, nid) {
         $("#pm").onchange = () => savePrefs({ subMode: val("#pm") });
         $("#pl").onchange = () => savePrefs({ subLang: val("#pl") });
         $("#pn").onchange = () => savePrefs({ autoNext: $("#pn").checked });
-        $("#pi").onchange = () => store.set("intro", val("#pi"));
-        $("#pis").onchange = () => store.set("introSound", $("#pis").checked);
+        const toApp = () => {
+          if (window.AuroraApp && AuroraApp.setIntro) AuroraApp.setIntro(val("#pi"), $("#pis").checked);
+        };
+        $("#pi").onchange = () => {
+          store.set("intro", val("#pi"));
+          toApp();
+        };
+        $("#pis").onchange = () => {
+          store.set("introSound", $("#pis").checked);
+          toApp();
+        };
         $("#piplay").onclick = () => {
           if (!window.auroraIntro || !auroraIntro()) toast("This device shows the Aurora logo instead of the animation.");
         };

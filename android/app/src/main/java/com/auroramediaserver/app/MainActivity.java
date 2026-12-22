@@ -73,6 +73,9 @@ public class MainActivity extends Activity {
     private long splashAt;
     private boolean splashGoing;
     private long lastKeyAt;             // when the remote (or keyboard) was last used
+    private WebView intro;              // the opening animation, while it plays
+    private boolean splashWanted;       // the app is ready for its start screen to go
+    private int introKey = -1;          // the key that skipped the animation: its release is not passed on
     private boolean unreachable;        // the form shows "can't reach the server"
     /** The oldest web engine the interface runs on (its copy for older TV browsers needs Chrome 53). */
     static final int MIN_WEBVIEW = 53;
@@ -207,6 +210,7 @@ public class MainActivity extends Activity {
         word.setScaleY(0.965f);
         final View bar = findViewById(R.id.splash_bar);
         bar.setAlpha(0f);
+        startIntro();
         splash.post(() -> { // runs once the first frame is on screen
             splashAt = SystemClock.uptimeMillis();
             word.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(900).setInterpolator(new DecelerateInterpolator(2f)).start();
@@ -220,14 +224,66 @@ public class MainActivity extends Activity {
         });
     }
 
+    /**
+     * The opening animation: the robot that writes Aurora with a laser, with its sounds, from the
+     * app's own copy, so it plays each time the app opens whatever version the server runs. Any
+     * button or a tap skips it. The app menu (and My preferences, Playback, in the app) can make it
+     * play only after the app updates, or never, and turn its sounds off. Automated tests start the
+     * app with --ez intro false.
+     */
+    private void startIntro() {
+        String mode = prefs.getString("intro", "always");
+        if (!getIntent().getBooleanExtra("intro", true) || "off".equals(mode)) return;
+        if ("update".equals(mode) && Updater.installedVersion(this).equals(prefs.getString("introSeen", ""))) return;
+        intro = findViewById(R.id.intro);
+        WebSettings s = intro.getSettings();
+        s.setJavaScriptEnabled(true);
+        s.setMediaPlaybackRequiresUserGesture(false); // its sounds play without a tap first
+        if (isTv()) s.setUserAgentString(s.getUserAgentString() + " AuroraTV"); // "press any button", not "tap"
+        intro.setBackgroundColor(0xFF07080C);
+        intro.addJavascriptInterface(new IntroBridge(), "AuroraIntro");
+        intro.setVisibility(View.VISIBLE);
+        intro.loadUrl("file:///android_asset/intro.html");
+        prefs.edit().putString("introSeen", Updater.installedVersion(this)).apply();
+        root.postDelayed(this::endIntro, 15000); // never longer than this, whatever happens
+    }
+
+    /** The animation finished, or was skipped: the start screen goes once the app is ready. */
+    private void endIntro() {
+        if (intro == null) return;
+        final WebView v = intro;
+        intro = null;
+        v.animate().alpha(0f).setDuration(350).withEndAction(() -> {
+            v.setVisibility(View.GONE);
+            v.destroy(); // and its sounds stop
+        }).start();
+        if (splashWanted) {
+            splashGoing = false;
+            hideSplash();
+        }
+    }
+
+    private class IntroBridge {
+        @JavascriptInterface
+        public boolean sound() {
+            return prefs.getBoolean("introSound", true);
+        }
+
+        @JavascriptInterface
+        public void done() {
+            runOnUiThread(MainActivity.this::endIntro);
+        }
+    }
+
     /** Fades the splash out once the first screen is ready, after it has been seen for a moment. */
     private void hideSplash() {
+        splashWanted = true;
+        if (intro != null) return; // the robot finishes first (or a button skips it)
         if (splash == null || splashGoing) return;
         splashGoing = true;
         long shown = splashAt == 0 ? 0 : SystemClock.uptimeMillis() - splashAt; // 0: not drawn yet
         splash.postDelayed(() -> {
-            // the page's opening animation (the robot) starts as this start screen goes
-            if (web != null) web.evaluateJavascript("window.auroraSplash&&auroraSplash.go()", null);
+            quietServerIntro();
             splash.animate().alpha(0f).setDuration(400).withEndAction(() -> {
                 splash.setVisibility(View.GONE);
                 if (splashRun != null) splashRun.cancel();
@@ -359,6 +415,16 @@ public class MainActivity extends Activity {
         CookieManager.getInstance().flush();
     }
 
+    /**
+     * The app plays the opening animation itself: the server's page shows only the logo. A server
+     * from 1.0.29 on sees AuroraIntro in the app's user agent; 1.0.27 and 1.0.28 would play it
+     * again, so their animation is skipped as a key press would.
+     */
+    private void quietServerIntro() {
+        if (web != null) web.evaluateJavascript("(function(){var s=window.auroraSplash;if(s&&s.full&&!s.ended)"
+                + "document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}))})()", null);
+    }
+
     private void hideKeyboard() {
         InputMethodManager imm = (InputMethodManager) getSystemService(Context.INPUT_METHOD_SERVICE);
         if (imm != null) imm.hideSoftInputFromWindow(root.getWindowToken(), 0);
@@ -371,7 +437,7 @@ public class MainActivity extends Activity {
         ws.setJavaScriptEnabled(true);
         ws.setDomStorageEnabled(true);
         ws.setMediaPlaybackRequiresUserGesture(false);
-        ws.setUserAgentString(ws.getUserAgentString() + " AuroraAndroid/" + Updater.installedVersion(this) + (isTv() ? " AuroraTV" : ""));
+        ws.setUserAgentString(ws.getUserAgentString() + " AuroraAndroid/" + Updater.installedVersion(this) + " AuroraIntro/1" + (isTv() ? " AuroraTV" : ""));
         ws.setTextZoom(100); // a TV's large-text setting would break the page's layout; it is made for TVs already
         CookieManager.getInstance().setAcceptCookie(true);
         web.setBackgroundColor(0xFF07080C);
@@ -387,6 +453,7 @@ public class MainActivity extends Activity {
 
             @Override
             public void onPageFinished(WebView view, String url) {
+                quietServerIntro();
                 if (state == CONNECTING && !pageFailed) signIn();
             }
 
@@ -503,6 +570,13 @@ public class MainActivity extends Activity {
             });
         }
 
+        /** My preferences, Playback, changed inside the app: the app's own start screen follows it. */
+        @JavascriptInterface
+        public void setIntro(final String mode, final boolean sound) {
+            if ("always".equals(mode) || "update".equals(mode) || "off".equals(mode))
+                prefs.edit().putString("intro", mode).putBoolean("introSound", sound).apply();
+        }
+
         @JavascriptInterface
         public void result(final String r) {
             runOnUiThread(() -> {
@@ -611,13 +685,19 @@ public class MainActivity extends Activity {
         {
             AlertDialog menu = new AlertDialog.Builder(this)
                     .setTitle("Aurora")
-                    .setItems(new String[]{"Change server or user", "Check for app update", "Exit"}, (d, which) -> {
+                    .setItems(new String[]{"Change server or user", "Check for app update",
+                            "off".equals(prefs.getString("intro", "always")) ? "Opening animation: off (turn on)" : "Opening animation: on (turn off)",
+                            prefs.getBoolean("introSound", true) ? "Its sounds: on (turn off)" : "Its sounds: off (turn on)", "Exit"}, (d, which) -> {
                         if (which == 0) {
                             prefs.edit().remove("base").apply();
                             web.loadUrl("about:blank");
                             showForm(null);
                         } else if (which == 1) {
                             updater.checkNow();
+                        } else if (which == 2) {
+                            prefs.edit().putString("intro", "off".equals(prefs.getString("intro", "always")) ? "always" : "off").apply();
+                        } else if (which == 3) {
+                            prefs.edit().putBoolean("introSound", !prefs.getBoolean("introSound", true)).apply();
                         } else {
                             finish();
                         }
@@ -630,6 +710,15 @@ public class MainActivity extends Activity {
 
     @Override
     public boolean dispatchKeyEvent(KeyEvent e) {
+        if (intro != null && e.getAction() == KeyEvent.ACTION_DOWN) {
+            introKey = e.getKeyCode();
+            endIntro();
+            return true;
+        }
+        if (introKey == e.getKeyCode() && e.getAction() == KeyEvent.ACTION_UP) {
+            introKey = -1;
+            return true;
+        }
         if (e.getAction() == KeyEvent.ACTION_DOWN) {
             lastKeyAt = SystemClock.uptimeMillis();
             if (e.getKeyCode() == KeyEvent.KEYCODE_MENU && state == CONNECTED && e.getRepeatCount() == 0) {
@@ -698,6 +787,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onPause() {
         super.onPause();
+        if (intro != null) endIntro(); // leaving the app: the animation and its sounds stop
         CookieManager.getInstance().flush();
     }
 }

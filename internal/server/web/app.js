@@ -1707,8 +1707,9 @@ async function adminPage(tab, nid) {
       $('#pm').onchange = () => savePrefs({ subMode: val('#pm') });
       $('#pl').onchange = () => savePrefs({ subLang: val('#pl') });
       $('#pn').onchange = () => savePrefs({ autoNext: $('#pn').checked });
-      $('#pi').onchange = () => store.set('intro', val('#pi'));
-      $('#pis').onchange = () => store.set('introSound', $('#pis').checked);
+      const toApp = () => { if (window.AuroraApp && AuroraApp.setIntro) AuroraApp.setIntro(val('#pi'), $('#pis').checked); }; // the app's own start screen too
+      $('#pi').onchange = () => { store.set('intro', val('#pi')); toApp(); };
+      $('#pis').onchange = () => { store.set('introSound', $('#pis').checked); toApp(); };
       $('#piplay').onclick = () => { if (!window.auroraIntro || !auroraIntro()) toast('This device shows the Aurora logo instead of the animation.'); };
     };
     const intro = store.get('intro', document.documentElement.dataset.intro || 'always'), io = (v, n) => `<option value="${v}" ${intro === v ? 'selected' : ''}>${n}</option>`;
