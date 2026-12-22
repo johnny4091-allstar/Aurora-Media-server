@@ -16,7 +16,9 @@
   var appPlays = /\bAuroraIntro\//.test(navigator.userAgent); // the server's page, in an app that plays its own
   var get = function (k, d) { try { var v = JSON.parse(localStorage.getItem('aurora.' + k)); return v === null || v === undefined ? d : v; } catch (e) { return d; } };
   var put = function (k, v) { try { localStorage.setItem('aurora.' + k, JSON.stringify(v)); } catch (e) { } };
-  var modern = !!(window.CSS && CSS.supports && CSS.supports('transform-box', 'fill-box') && document.getAnimations);
+  // What the animation needs (Chrome 64 on). A TV's browser must also be a recent one (Chrome 84 on),
+  // to spare older TV sets; the Android app's own copy plays on Android's web engine from 64 on.
+  var modern = !!(window.CSS && CSS.supports && CSS.supports('transform-box', 'fill-box') && (document.getAnimations || window.auroraAppIntro));
   var calm = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
   // a phone's hint says tap; a TV's and a computer's say press
   var tv = /\b(Android TV|GoogleTV|AFT[A-Z]\w*|BRAVIA|SMART-TV|SmartTV|Tizen|Web0S|webOS|AuroraTV)\b/i.test(navigator.userAgent);
