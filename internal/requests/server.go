@@ -184,7 +184,7 @@ func (s *Server) autoUpdate(ctx context.Context) {
 		return
 	}
 	r, err := s.Upd.Check(ctx)
-	if err != nil || !r.Available || r.Manual != "" || !(s.Cfg.AutoUpdate || r.Required) {
+	if err != nil || !r.Available || r.Manual != "" || !(s.Cfg.AutoUpdate || r.Required) || version.Dev() { // a build from source does not replace itself
 		return
 	}
 	log.Printf("updating Aurora Requests to %s", r.Tag)

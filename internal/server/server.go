@@ -273,7 +273,7 @@ func (s *Server) StartBackground(ctx context.Context) {
 			}
 			// Every 6 hours: install the update when automatic updates are on, or when the
 			// update controller says this one is required.
-			if r, err := s.Upd.Check(ctx); err == nil && r.Available && r.Manual == "" && (s.Cfg.AutoUpdate || r.Required) {
+			if r, err := s.Upd.Check(ctx); err == nil && r.Available && r.Manual == "" && (s.Cfg.AutoUpdate || r.Required) && !version.Dev() {
 				why := "automatic update"
 				if r.Required && !s.Cfg.AutoUpdate {
 					why = "required update"
