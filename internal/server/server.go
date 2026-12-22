@@ -2,6 +2,7 @@
 package server
 
 import (
+	"bytes"
 	"context"
 	"crypto/rand"
 	"database/sql"
@@ -9,15 +10,12 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
-	"github.com/johnny4091-allstar/aurora-media-server/internal/dlna"
-	"github.com/johnny4091-allstar/aurora-media-server/internal/livetv"
-	"github.com/johnny4091-allstar/aurora-media-server/internal/look"
-	"github.com/johnny4091-allstar/aurora-media-server/internal/meta"
-	"github.com/johnny4091-allstar/aurora-media-server/internal/remote"
+	"html"
 	"io/fs"
 	"log"
 	"mime"
 	"net/http"
+	"os"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -25,9 +23,15 @@ import (
 	"time"
 
 	"github.com/johnny4091-allstar/aurora-media-server/internal/config"
+	"github.com/johnny4091-allstar/aurora-media-server/internal/dlna"
+	"github.com/johnny4091-allstar/aurora-media-server/internal/livetv"
+	"github.com/johnny4091-allstar/aurora-media-server/internal/look"
+	"github.com/johnny4091-allstar/aurora-media-server/internal/meta"
+	"github.com/johnny4091-allstar/aurora-media-server/internal/remote"
 	"github.com/johnny4091-allstar/aurora-media-server/internal/scanner"
 	"github.com/johnny4091-allstar/aurora-media-server/internal/transcode"
 	"github.com/johnny4091-allstar/aurora-media-server/internal/updater"
+	"github.com/johnny4091-allstar/aurora-media-server/internal/version"
 )
 
 //go:embed web
@@ -211,12 +215,27 @@ func (s *Server) Handler() http.Handler {
 	}
 	sub, _ := fs.Sub(webFS, "web")
 	static := http.FileServer(http.FS(sub))
+	// The page carries the running version, so the opening animation knows at once whether
+	// Aurora was updated since this device last saw it.
+	index, _ := fs.ReadFile(sub, "index.html")
+	// AURORA_INTRO=off makes "never" the starting choice (automated tests, shop demos); each device's
+	// own choice under My preferences still wins.
+	intro := ""
+	if os.Getenv("AURORA_INTRO") == "off" {
+		intro = ` data-intro="off"`
+	}
+	index = bytes.Replace(index, []byte(`<html lang="en">`), []byte(`<html lang="en" data-version="`+html.EscapeString(version.Current)+`"`+intro+`>`), 1)
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
 		if look.Serve(w, r) { // styles, artwork and request screens, shared with Aurora Requests
 			return
 		}
 		if r.URL.Path == "/sw.js" || r.URL.Path == "/" || r.URL.Path == "/index.html" {
 			w.Header().Set("Cache-Control", "no-cache") // always revalidate the shell and service worker
+		}
+		if r.URL.Path == "/" || r.URL.Path == "/index.html" {
+			w.Header().Set("Content-Type", "text/html; charset=utf-8")
+			http.ServeContent(w, r, "index.html", time.Time{}, bytes.NewReader(index))
+			return
 		}
 		static.ServeHTTP(w, r)
 	})
@@ -254,24 +273,48 @@ func (s *Server) StartBackground(ctx context.Context) {
 			}
 			// Every 6 hours: install the update when automatic updates are on, or when the
 			// update controller says this one is required.
-			if r, err := s.Upd.Check(ctx); err == nil && r.Available && r.Manual == "" && (s.Cfg.AutoUpdate || r.Required) {
+			if r, err := s.Upd.Check(ctx); err == nil && r.Available && r.Manual == "" && (s.Cfg.AutoUpdate || r.Required) && !version.Dev() {
 				why := "automatic update"
 				if r.Required && !s.Cfg.AutoUpdate {
 					why = "required update"
 				}
-				log.Printf("%s: applying %s", why, r.Tag)
-				if err := s.Upd.Apply(ctx, r); err != nil {
-					log.Printf("%s failed: %v", why, err)
+				// Applied a moment ago and still running the old version: the new one did not
+				// start. Trying again at once would download it again and again.
+				tried := filepath.Join(s.Cfg.DataDir, "update-tried")
+				var last struct {
+					Tag string
+					At  int64
+				}
+				if b, err := os.ReadFile(tried); err == nil {
+					json.Unmarshal(b, &last)
+				}
+				if last.Tag == r.Tag && time.Since(time.Unix(last.At, 0)) < 6*time.Hour {
+					log.Printf("%s: %s was installed at %s but Aurora is still %s; not installing it again for now. Restart Aurora to start the new version.",
+						why, r.Tag, time.Unix(last.At, 0).Format(time.Kitchen), r.Current)
 				} else {
-					s.logEvent("update", "info", "", "Aurora was updated to "+r.Tag+" ("+why+")", r.Message)
-					if s.Restart != nil {
-						s.Restart()
-					}
+					s.applyUpdate(ctx, r, why, tried)
 				}
 			}
 			t.Reset(6 * time.Hour)
 		}
 	}()
+}
+
+// applyUpdate installs an update the loop above decided on, notes it (so a version that does not
+// start is not downloaded again and again), and restarts Aurora on it.
+func (s *Server) applyUpdate(ctx context.Context, r *updater.Release, why, tried string) {
+	log.Printf("%s: applying %s", why, r.Tag)
+	if err := s.Upd.Apply(ctx, r); err != nil {
+		log.Printf("%s failed: %v", why, err)
+		return
+	}
+	if b, err := json.Marshal(map[string]any{"Tag": r.Tag, "At": time.Now().Unix()}); err == nil {
+		os.WriteFile(tried, b, 0o644)
+	}
+	s.logEvent("update", "info", "", "Aurora was updated to "+r.Tag+" ("+why+")", r.Message)
+	if s.Restart != nil {
+		s.Restart()
+	}
 }
 
 func (s *Server) scanAll() {

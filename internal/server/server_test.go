@@ -29,6 +29,7 @@ import (
 	"github.com/johnny4091-allstar/aurora-media-server/internal/server"
 	"github.com/johnny4091-allstar/aurora-media-server/internal/transcode"
 	"github.com/johnny4091-allstar/aurora-media-server/internal/updater"
+	"github.com/johnny4091-allstar/aurora-media-server/internal/version"
 )
 
 type env struct {
@@ -1414,6 +1415,9 @@ func TestLegacyApp(t *testing.T) {
 	if err := look.CheckLegacy("web/app.js", "web/app.legacy.js"); err != nil {
 		t.Fatal(err)
 	}
+	if err := look.CheckCompat("../look/compat.js", "web/app.js"); err != nil {
+		t.Fatal(err)
+	}
 }
 
 // A key handler written "el.onkeydown = e => e.key === 'Enter' && go()" returns false for every
@@ -1430,6 +1434,31 @@ func TestKeyHandlersLetTyping(t *testing.T) {
 			if bad.MatchString(line) {
 				t.Errorf("%s:%d: a key handler without braces blocks typing: %s", f, i+1, strings.TrimSpace(line))
 			}
+		}
+	}
+}
+
+// The page carries the running version (the opening animation plays once after each update),
+// and the animation's script is one that older TV browsers can read.
+func TestIndexAndIntro(t *testing.T) {
+	e := setup(t)
+	resp, err := e.c.Get(e.ts.URL + "/")
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, _ := io.ReadAll(resp.Body)
+	resp.Body.Close()
+	if resp.StatusCode != 200 || !strings.Contains(resp.Header.Get("Content-Type"), "text/html") ||
+		!strings.Contains(string(b), `<html lang="en" data-version="`+version.Current+`"`) || !strings.Contains(string(b), `<script src="intro.js"></script>`) {
+		t.Fatalf("index: %d %q %.200s", resp.StatusCode, resp.Header.Get("Content-Type"), b)
+	}
+	js, err := os.ReadFile("web/intro.js")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, re := range []string{"=>", "`", `\bconst\s`, `\blet\s`, `\?\.`, `\?\?`, `\bclass\s+\w`, `\basync\s`, `\.\.\.\w`} {
+		if loc := regexp.MustCompile(re).FindIndex(js); loc != nil {
+			t.Fatalf("intro.js uses %q, which older TV browsers cannot read", js[loc[0]:loc[1]])
 		}
 	}
 }

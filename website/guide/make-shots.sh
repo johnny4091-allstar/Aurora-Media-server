@@ -49,7 +49,7 @@ LIST
 echo "Starting Aurora and a stand-in TV provider…"
 mkdir -p "$W/data"
 printf '{"port":%d,"httpsPort":2027,"serverName":"Living room PC","dlnaEnabled":true}\n' "$PORT" > "$W/data/config.json"
-AURORA_PASS_REQUIRED=0 "$W/aurora" -data "$W/data" > "$W/aurora.log" 2>&1 &
+AURORA_PASS_REQUIRED=0 AURORA_INTRO=off "$W/aurora" -data "$W/data" > "$W/aurora.log" 2>&1 &
 python3 "$ROOT/android/ci/live_provider.py" "$LIVE" > "$W/live.log" 2>&1 &
 for _ in $(seq 1 30); do curl -sf "http://127.0.0.1:$PORT/api/status" > /dev/null && break; sleep 1; done
 

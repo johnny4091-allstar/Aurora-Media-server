@@ -74,8 +74,8 @@ public class MainActivity extends Activity {
     private boolean splashGoing;
     private long lastKeyAt;             // when the remote (or keyboard) was last used
     private boolean unreachable;        // the form shows "can't reach the server"
-    /** The oldest web engine the interface runs on (its copy for older TV browsers needs Chrome 56). */
-    static final int MIN_WEBVIEW = 56;
+    /** The oldest web engine the interface runs on (its copy for older TV browsers needs Chrome 53). */
+    static final int MIN_WEBVIEW = 53;
 
     @Override
     protected void onCreate(Bundle saved) {
@@ -225,10 +225,14 @@ public class MainActivity extends Activity {
         if (splash == null || splashGoing) return;
         splashGoing = true;
         long shown = splashAt == 0 ? 0 : SystemClock.uptimeMillis() - splashAt; // 0: not drawn yet
-        splash.postDelayed(() -> splash.animate().alpha(0f).setDuration(400).withEndAction(() -> {
-            splash.setVisibility(View.GONE);
-            if (splashRun != null) splashRun.cancel();
-        }).start(), Math.max(0, 1700 - shown));
+        splash.postDelayed(() -> {
+            // the page's opening animation (the robot) starts as this start screen goes
+            if (web != null) web.evaluateJavascript("window.auroraSplash&&auroraSplash.go()", null);
+            splash.animate().alpha(0f).setDuration(400).withEndAction(() -> {
+                splash.setVisibility(View.GONE);
+                if (splashRun != null) splashRun.cancel();
+            }).start();
+        }, Math.max(0, 1700 - shown));
     }
 
     // ---- connect screen ----

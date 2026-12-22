@@ -182,6 +182,20 @@ func (u *Updater) Check(ctx context.Context) (*Release, error) {
 	return r, nil
 }
 
+// startExe is the program's own file as it was when it started. Ask later and, on Linux, the
+// answer follows the running program to wherever an update moved it (aurora.old), so a restart
+// would start the old version again, which would want the same update again, and so on.
+var startExe, _ = os.Executable()
+
+// Executable is the program's file as it was when it started: where an update puts the new one,
+// and what a restart must run.
+func Executable() (string, error) {
+	if startExe != "" {
+		return startExe, nil
+	}
+	return os.Executable()
+}
+
 // Apply downloads, verifies and swaps in the new binary. The caller must then restart the process.
 func (u *Updater) Apply(ctx context.Context, r *Release) error {
 	if !r.Available {
@@ -193,7 +207,7 @@ func (u *Updater) Apply(ctx context.Context, r *Release) error {
 	exe := u.ExePath
 	if exe == "" {
 		var err error
-		if exe, err = os.Executable(); err != nil {
+		if exe, err = Executable(); err != nil {
 			return err
 		}
 	}
@@ -236,7 +250,7 @@ func (u *Updater) Apply(ctx context.Context, r *Release) error {
 
 // CleanupOld removes the previous binary left behind by an earlier update.
 func CleanupOld() {
-	if exe, err := os.Executable(); err == nil {
+	if exe, err := Executable(); err == nil {
 		os.Remove(exe + ".old")
 	}
 }

@@ -30,6 +30,10 @@ Updates marked as **required**, usually important fixes, install within 6 hours 
 
 A new version is offered to a few servers first, and to everyone over the next days. If `Check now` says **No new version is being offered to this server right now**, yours will come soon.
 
+::: note Still on the old version after an update?
+If you start Aurora by opening its program yourself (not as a service), a version before 1.0.27 could restart itself on the old version after installing an update, and then install it again. Close Aurora and open it once more: it starts on the new version. From 1.0.27 on, it restarts on the new version by itself.
+:::
+
 ## On Linux with Docker
 
 A container cannot update itself. Run `docker compose pull`, then `docker compose up -d`.

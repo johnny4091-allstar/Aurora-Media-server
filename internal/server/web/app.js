@@ -99,6 +99,8 @@ function popup(anchor, items, host = anchor.parentElement) {
 /* The splash: the wordmark on a dark, softly lit screen while the first page loads. It stays
    at least long enough to be seen, and never more than a few seconds. */
 function hideSplash() {
+  const A = window.auroraSplash;
+  if (A && A.full && !A.ended) { A.ready = true; return; } // the opening animation plays to its end (or a key skips it), then calls again
   const s = $('#splash'); if (!s || s.dataset.going) return; s.dataset.going = 1;
   setTimeout(() => { s.classList.add('out'); setTimeout(() => s.remove(), 600); }, Math.max(0, 900 - performance.now()));
 }
@@ -805,10 +807,33 @@ const toggle = () => P.casting ? CAST.rc.playOrPause() : (video.paused ? video.p
 const skip = d => { const c = cur(); seekTo(Math.max(0, Math.min(c.d || 1e9, c.t + d))); };
 const setVol = v => { v = Math.max(0, Math.min(1, v)); store.set('vol', v); $('#pvol').value = v; if (P.casting) { CAST.rp.volumeLevel = v; CAST.rc.setVolumeLevel(); } else { video.volume = v; video.muted = false; } $('#pmute').innerHTML = ic(v ? 'vol' : 'mute'); };
 $('#ppp').onclick = toggle; $('#pback').onclick = () => skip(-10); $('#pfwd').onclick = () => skip(10); $('#pnext').onclick = () => P.nextId && play(P.nextId);
-$('#pclose').onclick = closePlayer; video.onclick = toggle; video.ondblclick = () => fullscreen();
+$('#pclose').onclick = closePlayer; video.ondblclick = () => fullscreen();
+// A click on the picture plays or pauses. A finger's tap only shows the buttons, or hides them
+// again, as in other video apps on a phone; the play button pauses.
+let tapBy = 'mouse', tapIdle = false;
+video.addEventListener('pointerdown', e => { tapBy = e.pointerType; tapIdle = $('#player').classList.contains('idle'); });
+video.onclick = () => {
+  if (tapBy !== 'touch') return toggle();
+  if (tapIdle) return wake(); // the buttons were hidden: show them
+  clearTimeout(idleT); $('#player').classList.add('idle'); // they were showing: hide them
+};
 $('#pvol').oninput = e => setVol(+e.target.value);
 $('#pmute').onclick = () => { if (P.casting) { CAST.rc.muteOrUnmute(); } else { video.muted = !video.muted; $('#pmute').innerHTML = ic(video.muted ? 'mute' : 'vol'); } };
-const fullscreen = () => document.fullscreenElement ? document.exitFullscreen() : $('#player').requestFullscreen?.();
+// Full screen: the whole player where the browser allows it. An iPhone lets only the video itself
+// go full screen, with its own buttons. A phone turns sideways for it.
+function toggleFull(box, vid) {
+  const d = document;
+  if (d.fullscreenElement || d.webkitFullscreenElement) return (d.exitFullscreen || d.webkitExitFullscreen).call(d);
+  const go = box.requestFullscreen || box.webkitRequestFullscreen;
+  if (go) {
+    const r = go.call(box);
+    if (r && r.then && window.screen && screen.orientation && screen.orientation.lock && matchMedia('(pointer:coarse)').matches) r.then(() => screen.orientation.lock('landscape')).catch(() => { });
+    return;
+  }
+  if (vid && vid.webkitEnterFullscreen) vid.webkitEnterFullscreen();
+}
+document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement) try { screen.orientation.unlock(); } catch { } });
+const fullscreen = () => toggleFull($('#player'), video);
 $('#pfs').onclick = fullscreen;
 $('#seek').addEventListener('pointerdown', () => seeking = true);
 ['pointerup', 'pointercancel'].forEach(ev => addEventListener(ev, () => { if (seeking) setTimeout(() => seeking = false, 0); })); // a press that moved nothing sends no change
@@ -981,7 +1006,7 @@ function liveEl() {
   ['mousemove', 'touchstart', 'keydown', 'click'].forEach(ev => el.addEventListener(ev, wakeL)); LV.wake = wakeL;
   $('#lrec').onclick = liveRecMenu; $('#lrecmenu').onclick = e => { const b = e.target.closest('[data-rs]'); if (b) liveRecPick(b.dataset.rs); };
   $('#lclose').onclick = closeLive; $('#lprev').onclick = () => stepLive(-1); $('#lnext').onclick = () => stepLive(1);
-  $('#lfs').onclick = () => document.fullscreenElement ? document.exitFullscreen() : el.requestFullscreen?.();
+  $('#lfs').onclick = () => toggleFull(el, v);
   const vol = x => { v.volume = x; v.muted = x === 0; store.set('vol', x); $('#lvol').value = x; $('#lmute').innerHTML = ic(x ? 'vol' : 'mute'); };
   $('#lvol').oninput = e => vol(+e.target.value); $('#lmute').onclick = () => vol(v.volume && !v.muted ? 0 : (store.get('lastvol', 1) || 1));
   v.addEventListener('volumechange', () => { if (v.volume) store.set('lastvol', v.volume); });
@@ -1586,7 +1611,7 @@ async function adminPage(tab, nid) {
         $('#fixes0').innerHTML = draw(); wire(); recount();
       }).catch(() => { });
     };
-    const page = head.replace(/<div class="admhead">.*$/s, '') + `<div class="ovhero ${n0 ? items.some(x => x.tone === 'bad') ? 'bad' : 'warn' : 'ok'}" id="hero">
+    const page = head.replace(/<div class="admhead">[\s\S]*$/, '') + `<div class="ovhero ${n0 ? items.some(x => x.tone === 'bad') ? 'bad' : 'warn' : 'ok'}" id="hero">
         <span class="ovic" id="heroic">${ic(n0 ? 'warn' : 'check', 30)}</span>
         <div class="ovt"><h1 id="herot">${heroLine(n0)}</h1><p id="herop">${n0 ? 'Everything else is running normally. Each one has a button that sorts it out.' : 'Nothing needs you right now.'}</p></div>
         <div class="ovmeta"><b>${esc(d.name)}</b><span>Version ${esc(d.version)} · <span id="upline">checking for updates…</span></span>
@@ -1682,7 +1707,11 @@ async function adminPage(tab, nid) {
       $('#pm').onchange = () => savePrefs({ subMode: val('#pm') });
       $('#pl').onchange = () => savePrefs({ subLang: val('#pl') });
       $('#pn').onchange = () => savePrefs({ autoNext: $('#pn').checked });
+      $('#pi').onchange = () => store.set('intro', val('#pi'));
+      $('#pis').onchange = () => store.set('introSound', $('#pis').checked);
+      $('#piplay').onclick = () => { if (!window.auroraIntro || !auroraIntro()) toast('This device shows the Aurora logo instead of the animation.'); };
     };
+    const intro = store.get('intro', document.documentElement.dataset.intro || 'update'), io = (v, n) => `<option value="${v}" ${intro === v ? 'selected' : ''}>${n}</option>`;
     return head + `<div class="panel"><h2>Sound</h2>
     <div class="frow"><label>Preferred language</label><select id="pa"><option value="">The file's own default</option>${langs(prefs.audioLang || '')}</select></div>
     <p class="mut">When a film has more than one soundtrack, Aurora starts with this language if the film has it.</p></div>
@@ -1690,7 +1719,12 @@ async function adminPage(tab, nid) {
     <div class="frow"><label>Show subtitles</label><select id="pm"><option value="remember" ${mode === 'remember' ? 'selected' : ''}>The way I left them last time</option><option value="on" ${mode === 'on' ? 'selected' : ''}>Always, when the film has them</option><option value="off" ${mode === 'off' ? 'selected' : ''}>Never, unless I turn them on</option></select></div>
     <div class="frow"><label>Preferred language</label><select id="pl">${langs(prefs.subLang || 'eng')}</select></div></div>
     <div class="panel"><h2>TV shows</h2>${sw('pn', prefs.autoNext !== false, 'Play the next episode automatically')}
-    <p class="mut">When an episode ends, the next one starts after a short countdown.</p></div>` + foot;
+    <p class="mut">When an episode ends, the next one starts after a short countdown.</p></div>
+    <div class="panel"><h2>Opening animation</h2>
+    <div class="frow"><label>Play it</label><select id="pi">${io('update', 'The first time after Aurora updates')}${io('always', 'Every time Aurora opens')}${io('off', 'Never: show the logo only')}</select></div>
+    ${sw('pis', store.get('introSound', true), 'With sounds')}
+    <p class="mut">A little robot writes Aurora's name with a laser while Aurora starts. Any button skips it. These choices are for this device only.</p>
+    <p><button class="ghost" id="piplay">${ic('play', 18)}&nbsp;Play it now</button></p></div>` + foot;
   }
 
   if (tab === 'subtitles') {

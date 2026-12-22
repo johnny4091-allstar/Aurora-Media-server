@@ -14,7 +14,7 @@ android {
 
     defaultConfig {
         applicationId 'com.auroramediaserver.app'
-        minSdk 23
+        minSdk 22
         targetSdk 34
         versionCode Math.max(1, nums[0] * 1000000 + nums[1] * 1000 + nums[2])
         versionName ver
