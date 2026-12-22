@@ -432,7 +432,7 @@ support = """<section class="pagehero"><div class="glow"></div><div class="wrap"
     <details><summary>A video keeps stopping to load. What can I do?</summary><p>That usually means your PC is converting the video and cannot keep up. Try the Android app, which plays most files without conversion, or switch on graphics card conversion in Settings.</p></details>
     <details><summary>How do I update?</summary><p>Aurora checks for updates by itself. You can also press "Check now" under Settings, Updates. The Android app offers new versions when it starts.</p></details>
     <details><summary>Where does Aurora keep my data?</summary><p>On your PC, in the Aurora data folder. Your files are never moved or changed, and nothing is uploaded anywhere.</p></details>
-    <details><summary>Is there an app for iPhone, Apple TV or Roku?</summary><p>Not yet. On those devices, use the web browser, Chromecast or DLNA for now.</p></details>
+    <details><summary>Is there an app for iPhone, Apple TV or Roku?</summary><p>Not yet. On those devices, use the web browser, Chromecast or DLNA for now. The guide shows <a href="/guide/which-devices.html">the best way to watch on each kind of TV and phone</a>.</p></details>
   </div>
 </div></section>
 {band}
