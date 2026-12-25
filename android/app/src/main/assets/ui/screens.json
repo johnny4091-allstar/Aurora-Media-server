@@ -1,0 +1,25 @@
+{
+ "needsServer": "1.0.27",
+ "files": [
+  "/app.js",
+  "/app.legacy.js",
+  "/art.js",
+  "/compat.js",
+  "/fonts/OFL.txt",
+  "/fonts/inter-400.woff2",
+  "/fonts/inter-500.woff2",
+  "/fonts/inter-600.woff2",
+  "/fonts/inter-700.woff2",
+  "/fonts/inter-display-700.woff2",
+  "/fonts/inter-display-900.woff2",
+  "/hls.min.js",
+  "/icon-192.png",
+  "/icon-512.png",
+  "/index.html",
+  "/intro.js",
+  "/manifest.webmanifest",
+  "/requests.js",
+  "/requests.legacy.js",
+  "/style.css"
+ ]
+}

@@ -464,6 +464,11 @@ print("ok: signed in on a TV-sized screen using only remote control keys")
 # of where the highlight is after each one.
 cdp = DevTools()
 cdp.wait("!!document.querySelector('#nav a[data-r=\"/\"]') && !!document.querySelector('a.card')", "the library did not load in the app")
+# The menus and screens are the app's own copy (assets/ui), with the server's version on the page.
+own = cdp.eval("document.documentElement.getAttribute('data-screens') + ' ' + document.documentElement.getAttribute('data-version')")
+if not own.startswith("app "):
+    sys.exit("FAIL: the app is not showing its own screens (%s)" % own)
+print("ok: the app shows its own menus and screens (server %s)" % own.split(" ")[1])
 focus = lambda: cdp.eval(FOCUS_JS)
 key(DPAD_DOWN)
 if focus() == "body":

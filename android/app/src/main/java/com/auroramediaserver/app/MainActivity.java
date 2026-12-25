@@ -12,6 +12,9 @@ import android.content.pm.PackageManager;
 import android.content.res.Configuration;
 import android.os.Build;
 import android.webkit.RenderProcessGoneDetail;
+import android.webkit.ServiceWorkerClient;
+import android.webkit.ServiceWorkerController;
+import android.webkit.WebResourceResponse;
 import android.content.SharedPreferences;
 import android.graphics.Bitmap;
 import android.net.Uri;
@@ -44,6 +47,9 @@ import android.widget.TextView;
 
 import org.json.JSONObject;
 
+import java.io.IOException;
+import java.net.HttpURLConnection;
+import java.net.URL;
 import java.security.MessageDigest;
 
 /**
@@ -76,6 +82,9 @@ public class MainActivity extends Activity {
     private WebView intro;              // the opening animation, while it plays
     private boolean splashWanted;       // the app is ready for its start screen to go
     private int introKey = -1;          // the key that skipped the animation: its release is not passed on
+    private Screens screens;            // the app's own copy of Aurora's screens (menus, home, settings)
+    private volatile boolean ownScreens; // the page showing now is the app's copy
+    private volatile String userAgent = "";
     private boolean unreachable;        // the form shows "can't reach the server"
     /** The oldest web engine the interface runs on (its copy for older TV browsers needs Chrome 53). */
     static final int MIN_WEBVIEW = 53;
@@ -447,10 +456,27 @@ public class MainActivity extends Activity {
         CookieManager.getInstance().setAcceptCookie(true);
         web.setBackgroundColor(0xFF07080C);
         web.addJavascriptInterface(new Bridge(), "AuroraApp");
+        userAgent = ws.getUserAgentString();
+        if (screens == null) screens = new Screens(this);
+        Pins.install(this); // the app's own look at the server's page trusts what the person trusted
+        if (Build.VERSION.SDK_INT >= 24) {
+            // a page an older Aurora installed for working offline fetches through here
+            ServiceWorkerController.getInstance().setServiceWorkerClient(new ServiceWorkerClient() {
+                @Override
+                public WebResourceResponse shouldInterceptRequest(WebResourceRequest req) {
+                    return intercept(req, true);
+                }
+            });
+        }
         // Test builds let the automated tests look inside the page (Chrome's remote debugging).
         if ((getApplicationInfo().flags & android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0) WebView.setWebContentsDebuggingEnabled(true);
 
         web.setWebViewClient(new WebViewClient() {
+            @Override
+            public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest req) {
+                return intercept(req, false);
+            }
+
             @Override
             public void onPageStarted(WebView view, String url, Bitmap favicon) {
                 pageFailed = false;
@@ -521,6 +547,54 @@ public class MainActivity extends Activity {
     }
 
     private boolean pageFailed;
+
+    /**
+     * The app's own screens: Aurora's page, its scripts, styles, fonts and icons come from the
+     * app (assets/ui, made by scripts/app-ui.py), so the menus, home screen and settings change
+     * when the app updates, whatever the server's version. The films, pictures, settings and
+     * progress still come from the server. Runs off the main thread.
+     */
+    private WebResourceResponse intercept(WebResourceRequest req, boolean worker) {
+        if (screens == null || base.isEmpty() || !"GET".equals(req.getMethod())) return null;
+        Uri u = req.getUrl();
+        if (!sameSite(u)) return null;
+        String path = u.getPath() == null || u.getPath().isEmpty() ? "/" : u.getPath();
+        if ("/".equals(path) || "/index.html".equals(path)) return worker || req.isForMainFrame() ? page(u) : null;
+        return ownScreens ? screens.serve(path) : null;
+    }
+
+    /**
+     * The page: the server's, read here first for its version. A server the app's screens work
+     * with (1.0.27 on) gets the app's copy; an older one, or "the server's screens" chosen in the
+     * app menu, keeps its own. Not reached (or a certificate not trusted yet): the web view tries
+     * itself, and says what went wrong as before.
+     */
+    private WebResourceResponse page(Uri u) {
+        ownScreens = false;
+        if ("server".equals(prefs.getString("screens", "app"))) return null;
+        HttpURLConnection c = null;
+        try {
+            c = (HttpURLConnection) new URL(u.toString()).openConnection();
+            c.setConnectTimeout(6000);
+            c.setReadTimeout(10000);
+            c.setRequestProperty("User-Agent", userAgent);
+            if (c.getResponseCode() != 200) return null;
+            String theirs = Screens.read(c.getInputStream());
+            String tag = Screens.htmlTag(theirs);
+            if (screens.fits(Screens.versionOf(tag))) {
+                WebResourceResponse mine = screens.page(tag);
+                if (mine != null) {
+                    ownScreens = true;
+                    return mine;
+                }
+            }
+            return Screens.html(theirs);
+        } catch (IOException | RuntimeException e) {
+            return null;
+        } finally {
+            if (c != null) c.disconnect();
+        }
+    }
 
     private void exitFullscreen() {
         if (fullscreenView == null) return;
@@ -692,7 +766,8 @@ public class MainActivity extends Activity {
                     .setTitle("Aurora")
                     .setItems(new String[]{"Change server or user", "Check for app update",
                             "off".equals(prefs.getString("intro", "always")) ? "Opening animation: off (turn on)" : "Opening animation: on (turn off)",
-                            prefs.getBoolean("introSound", true) ? "Its sounds: on (turn off)" : "Its sounds: off (turn on)", "Exit"}, (d, which) -> {
+                            prefs.getBoolean("introSound", true) ? "Its sounds: on (turn off)" : "Its sounds: off (turn on)",
+                            "server".equals(prefs.getString("screens", "app")) ? "Screens: the server's (use the app's)" : "Screens: the app's (use the server's)", "Exit"}, (d, which) -> {
                         if (which == 0) {
                             prefs.edit().remove("base").apply();
                             web.loadUrl("about:blank");
@@ -703,6 +778,10 @@ public class MainActivity extends Activity {
                             prefs.edit().putString("intro", "off".equals(prefs.getString("intro", "always")) ? "always" : "off").apply();
                         } else if (which == 3) {
                             prefs.edit().putBoolean("introSound", !prefs.getBoolean("introSound", true)).apply();
+                        } else if (which == 4) {
+                            // the app's own menus and screens, or the server's (should an update of one not suit the other)
+                            prefs.edit().putString("screens", "server".equals(prefs.getString("screens", "app")) ? "app" : "server").apply();
+                            web.reload();
                         } else {
                             finish();
                         }

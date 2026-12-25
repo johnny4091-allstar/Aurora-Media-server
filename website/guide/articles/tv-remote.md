@@ -36,7 +36,7 @@ On a list, such as the channel groups or the sort order, press **OK** to see its
 
 **Back** closes a menu first, then goes back a page, to the same place on it you were before.
 
-In the app, the **Menu** button (or **Back** on the first page) opens Aurora's own menu: `Change server or user`, `Check for app update` and `Exit`.
+In the app, the **Menu** button (or **Back** on the first page) opens Aurora's own menu: `Change server or user`, `Check for app update`, the opening animation and its sounds, the app's screens or the server's, and `Exit`. See [Install the Android and Android TV app](android-app#use-it).
 
 ## While a film plays (Android app)
 
