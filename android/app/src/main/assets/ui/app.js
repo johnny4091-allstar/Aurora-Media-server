@@ -335,7 +335,7 @@ function freeOpen(id) {
   if (!a || !freeHere()) return;
   if (AuroraApp.openFreeApp(id) === 'ok') return; // coming back to Aurora draws the page again
   const where = TV ? 'TV' : 'device', store = { google: 'Google Play', amazon: 'the Amazon Appstore' }[freeState().store], what = a.app || a.name;
-  modal(`<div class="frmodal"><div class="thumb fr" style="background:linear-gradient(135deg,${a.bg})"><span>${esc(a.name)}</span></div>
+  modal(`<div class="frmodal"><div class="frtile" style="background:linear-gradient(135deg,${a.bg})"><span>${esc(a.name)}</span></div>
     <h2>${esc(a.name)} isn't on this ${where} yet</h2>
     ${store ? `<p>${esc(a.name)} is free.${a.app ? ` It's in ${esc(a.app)}.` : ''} Get it from ${store}, then come back here: it opens straight from the More free TV row.</p>
     <div class="frow"><button id="frget">${ic('download')}&nbsp;Get ${esc(what)}</button><button class="ghost" data-close>Not now</button></div>
