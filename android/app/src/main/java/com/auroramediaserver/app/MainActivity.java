@@ -649,6 +649,24 @@ public class MainActivity extends Activity {
             });
         }
 
+        /** More free TV: which of the free apps are on this device, and which store it has. */
+        @JavascriptInterface
+        public String freeApps() {
+            return FreeTv.state(MainActivity.this);
+        }
+
+        /** Opens a free app: "ok", or "missing" when it is not installed. */
+        @JavascriptInterface
+        public String openFreeApp(final String id) {
+            return FreeTv.open(MainActivity.this, id);
+        }
+
+        /** Opens a free app's page in the store, to install it: "ok", or "nostore". */
+        @JavascriptInterface
+        public String getFreeApp(final String id) {
+            return FreeTv.get(MainActivity.this, id);
+        }
+
         /** My preferences, Playback, changed inside the app: the app's own start screen follows it. */
         @JavascriptInterface
         public void setIntro(final String mode, final boolean sound) {

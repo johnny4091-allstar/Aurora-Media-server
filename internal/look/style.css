@@ -508,6 +508,14 @@ header{background:linear-gradient(#07080cd0,#07080c00)}
 #side .brand .mark{width:40px;height:43px;margin:0;filter:drop-shadow(0 6px 16px #5eead433)}
 .mbrand svg.mword{width:auto;height:26px;aspect-ratio:333/80;filter:none}
 .center svg.logo.lword{width:250px;height:auto;aspect-ratio:333/80;background:none;border-radius:0;box-shadow:none;filter:none;margin:4px auto 26px;display:block}
+/* More free TV: a free app's tile, its name on a plain tile (not the company's logo) */
+.thumb.fr{display:flex;align-items:center;justify-content:center}
+.thumb.fr span{font-size:24px;font-size:clamp(18px,1.6vw,34px);font-weight:800;letter-spacing:-.4px;color:#fff;text-align:center;padding:0 10px;line-height:1.1}
+.card .s.frok{color:#5eead4;font-weight:600}.card .s.frget{color:#7aa8ff;font-weight:600}
+.rowsub{margin-left:12px;font-size:13px;font-weight:400;color:var(--mut)}
+.frmodal .thumb.fr{width:180px;height:101px;border-radius:10px;margin-bottom:14px}
+.frmodal h2{margin:0 0 8px}
+
 /* ---------- the opening animation: a little robot writes Aurora with a laser ----------
    Made by the laser-writer generator from Aurora's wordmark; intro.js decides when it plays. The
    1280x720 stage is scaled to the screen (--k, set by intro.js), so phones and TVs see the same. */

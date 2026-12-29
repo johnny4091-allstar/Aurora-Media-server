@@ -178,6 +178,8 @@ func (s *Server) Handler() http.Handler {
 	adm("POST /api/live/sources/{id}/refresh", s.refreshLiveSource)
 	adm("GET /api/live/discover", s.discoverTuners)
 	usr("GET /api/prefs", s.getPrefs)
+	usr("GET /api/freetv", s.getFreeTV)
+	adm("PUT /api/freetv", s.putFreeTV)
 	usr("PUT /api/prefs", s.putPrefs)
 	adm("GET /api/activity", s.listActivity)
 	adm("POST /api/restart", s.restartServer)

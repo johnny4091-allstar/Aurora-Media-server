@@ -25,6 +25,19 @@ public class LogicTest {
     }
 
     @Test
+    public void freeTvStorePages() {
+        assertEquals("market://details?id=com.tubitv", FreeTv.storeUri(FreeTv.GOOGLE, "com.tubitv", "Tubi"));
+        assertEquals("amzn://apps/android?s=Red%20Bull%20TV", FreeTv.storeUri(FreeTv.AMAZON, "com.nousguide.android.rbtv", "Red Bull TV"));
+        assertEquals("", FreeTv.storeUri(FreeTv.NONE, "gov.nasa", "NASA"));
+        // the page's ids, the apps and their package names; Plex is not among them
+        assertEquals(4, FreeTv.APPS.length);
+        for (String[] a : FreeTv.APPS) {
+            assertTrue(a.length >= 3 && a[0].matches("[a-z]+") && a[2].contains("."));
+            assertTrue(!a[1].toLowerCase().contains("plex"));
+        }
+    }
+
+    @Test
     public void versionComparison() {
         assertTrue(Updater.compare("v1.0.6", "1.0.5") > 0);
         assertTrue(Updater.compare("1.10.0", "1.9.9") > 0);

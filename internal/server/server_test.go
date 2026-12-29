@@ -1526,3 +1526,39 @@ func TestAppScreensCopy(t *testing.T) {
 		}
 	}
 }
+
+// More free TV: on, with every app, until the administrator chooses otherwise; everyone signed in
+// reads it, only an administrator changes it.
+func TestFreeTV(t *testing.T) {
+	e := setup(t)
+	if c := e.do("GET", "/api/freetv", nil, nil); c != 401 {
+		t.Fatalf("signed out: %d", c)
+	}
+	e.do("POST", "/api/setup", map[string]string{"name": "admin", "password": "secret123"}, nil)
+	var f struct {
+		On   bool
+		Hide []string
+	}
+	if c := e.do("GET", "/api/freetv", nil, &f); c != 200 || !f.On || len(f.Hide) != 0 {
+		t.Fatalf("default: %d %+v", c, f)
+	}
+	if c := e.do("PUT", "/api/freetv", map[string]any{"on": false, "hide": []string{"nasa", "redbull"}}, &f); c != 200 || f.On || len(f.Hide) != 2 {
+		t.Fatalf("save: %d %+v", c, f)
+	}
+	if c := e.do("PUT", "/api/freetv", map[string]any{"on": true, "hide": []string{"<script>"}}, nil); c != 400 {
+		t.Fatalf("a bad app id was accepted: %d", c)
+	}
+	e.do("GET", "/api/freetv", nil, &f)
+	if f.On || len(f.Hide) != 2 || f.Hide[0] != "nasa" {
+		t.Fatalf("kept: %+v", f)
+	}
+	e.do("POST", "/api/users", map[string]any{"name": "kid", "password": "kidpass1"}, nil)
+	e.do("POST", "/api/logout", nil, nil)
+	e.do("POST", "/api/login", map[string]string{"name": "kid", "password": "kidpass1"}, nil)
+	if c := e.do("GET", "/api/freetv", nil, &f); c != 200 || f.On {
+		t.Fatalf("a viewer reads it: %d %+v", c, f)
+	}
+	if c := e.do("PUT", "/api/freetv", map[string]any{"on": true}, nil); c != 403 {
+		t.Fatalf("a viewer changed it: %d", c)
+	}
+}

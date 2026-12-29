@@ -38,6 +38,8 @@ type Config struct {
 	RemoteAccess bool                    `json:"remoteAccess"`    // ask the router (UPnP) to forward the HTTPS port
 	Pass         Pass                    `json:"pass"`            // Aurora Pass: the key and the signed pass it earned
 	Requests     RequestServer           `json:"requestServer"`   // the Aurora Requests server shown inside Aurora, if any
+	FreeTVOff    bool                    `json:"freeTvOff"`       // hide the More free TV row in the Android and Fire TV app
+	FreeTVHide   []string                `json:"freeTvHide"`      // apps left out of that row, by the app's id for them
 	Schema       int                     `json:"schema"`          // settings format; bumped when a default is migrated
 	DataDir      string                  `json:"-"`
 	mu           sync.Mutex
