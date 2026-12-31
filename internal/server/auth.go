@@ -3,6 +3,7 @@ package server
 import (
 	"context"
 	"fmt"
+	"github.com/johnny4091-allstar/aurora-media-server/internal/webguard"
 	"net"
 	"net/http"
 	"runtime"
@@ -36,7 +37,7 @@ func (s *Server) auth(admin bool, h http.HandlerFunc) http.Handler {
 		}
 		u.Admin = admInt == 1
 		s.seen(c.Value, r)
-		s.extend(w, c.Value, exp)
+		s.extend(w, r, c.Value, exp)
 		if admin && !u.Admin {
 			fail(w, 403, "admin only")
 			return
@@ -52,7 +53,26 @@ func (s *Server) userCount() int {
 }
 
 func (s *Server) status(w http.ResponseWriter, r *http.Request) {
-	writeJSON(w, 200, map[string]any{"version": version.Current, "os": runtime.GOOS, "id": s.Cfg.DLNAUUID, "needsSetup": s.userCount() == 0, "ffmpeg": s.ffmpeg() != "", "castTargets": s.castTargets(), "httpsPort": s.Cfg.HTTPSPort, "pass": s.PassOK(), "passRequired": s.passRequired()})
+	st := map[string]any{"version": version.Current, "needsSetup": s.userCount() == 0, "ffmpeg": s.ffmpeg() != "", "httpsPort": s.Cfg.HTTPSPort, "pass": s.PassOK(), "passRequired": s.passRequired()}
+	// The home network's addresses, the server's id and its system only for those signed in (or
+	// holding a key): with remote access on, this page answers the whole internet.
+	if s.knows(r) {
+		st["os"], st["id"], st["castTargets"] = runtime.GOOS, s.Cfg.DLNAUUID, s.castTargets()
+	}
+	writeJSON(w, 200, st)
+}
+
+// knows reports whether a request comes from someone signed in, or holding an API key.
+func (s *Server) knows(r *http.Request) bool {
+	if _, ok := s.keyUser(r); ok {
+		return true
+	}
+	c, err := r.Cookie("aurora_session")
+	if err != nil {
+		return false
+	}
+	var exp int64
+	return s.DB.QueryRow(`SELECT expires FROM sessions WHERE token=?`, c.Value).Scan(&exp) == nil && exp >= time.Now().Unix()
 }
 
 type creds struct {
@@ -62,8 +82,8 @@ type creds struct {
 
 func (s *Server) setup(w http.ResponseWriter, r *http.Request) {
 	var c creds
-	if !readJSON(r, &c) || strings.TrimSpace(c.Name) == "" || len(c.Password) < 6 {
-		fail(w, 400, "name required and password must be at least 6 characters")
+	if !readJSON(r, &c) || strings.TrimSpace(c.Name) == "" || len(c.Password) < 6 || len(c.Password) > 72 {
+		fail(w, 400, "a name is needed, and the password must be 6 to 72 characters")
 		return
 	}
 	if s.userCount() > 0 {
@@ -72,6 +92,10 @@ func (s *Server) setup(w http.ResponseWriter, r *http.Request) {
 	}
 	if !localSetup(r) {
 		fail(w, 403, fmt.Sprintf("For safety, Aurora is set up on the PC it runs on: open http://localhost:%d there.", s.Cfg.Port))
+		return
+	}
+	if !webguard.ThisPC(r) { // a website's own name pointed at this PC (DNS rebinding)
+		fail(w, 403, fmt.Sprintf("To set Aurora up, open it by this PC's address, such as http://localhost:%d.", s.Cfg.Port))
 		return
 	}
 	if err := s.createUser(c, true); err != nil {
@@ -103,6 +127,7 @@ func (s *Server) login(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	ip, _, _ := net.SplitHostPort(r.RemoteAddr)
+	ip = limitKey(ip)
 	who := ip + "|" + strings.ToLower(strings.TrimSpace(c.Name))
 	if !s.limiter.take(who, 10) {
 		fail(w, 429, "too many failed attempts — try again in 15 minutes")
@@ -116,8 +141,7 @@ func (s *Server) login(w http.ResponseWriter, r *http.Request) {
 	var u user
 	var hash string
 	var adm int
-	err := s.DB.QueryRow(`SELECT id,name,hash,admin FROM users WHERE name=?`, strings.TrimSpace(c.Name)).Scan(&u.ID, &u.Name, &hash, &adm)
-	if err != nil || bcrypt.CompareHashAndPassword([]byte(hash), []byte(c.Password)) != nil {
+	if !s.checkPassword(c, &u, &hash, &adm) {
 		app, device := clientOf(r)
 		name := strings.TrimSpace(c.Name)
 		if len(name) > 40 {
@@ -134,8 +158,12 @@ func (s *Server) login(w http.ResponseWriter, r *http.Request) {
 	exp := time.Now().Add(sessionDays * 24 * time.Hour)
 	s.DB.Exec(`DELETE FROM sessions WHERE expires<?`, time.Now().Unix())
 	app0, device0 := clientOf(r)
-	s.DB.Exec(`INSERT INTO sessions(token,user_id,expires,app,device,ip,created_at,last_seen) VALUES(?,?,?,?,?,?,?,?)`, tok, u.ID, exp.Unix(), app0, device0, ip, time.Now().Unix(), time.Now().Unix())
-	http.SetCookie(w, &http.Cookie{Name: "aurora_session", Value: tok, Path: "/", Expires: exp, HttpOnly: true, SameSite: http.SameSiteLaxMode})
+	ip, _, _ = net.SplitHostPort(r.RemoteAddr)
+	if _, err := s.DB.Exec(`INSERT INTO sessions(token,user_id,expires,app,device,ip,created_at,last_seen) VALUES(?,?,?,?,?,?,?,?)`, tok, u.ID, exp.Unix(), app0, device0, ip, time.Now().Unix(), time.Now().Unix()); err != nil {
+		fail(w, 500, "could not sign in: "+err.Error()) // a cookie that leads nowhere would only confuse
+		return
+	}
+	http.SetCookie(w, &http.Cookie{Name: "aurora_session", Value: tok, Path: "/", Expires: exp, HttpOnly: true, SameSite: http.SameSiteLaxMode, Secure: r.TLS != nil}) // over https: never sent over plain http
 	app, device := clientOf(r)
 	s.logEvent("signin", "info", u.Name, fmt.Sprintf("%s signed in on %s", u.Name, device), app+" · "+ip)
 	writeJSON(w, 200, u)
@@ -146,7 +174,7 @@ func (s *Server) login(w http.ResponseWriter, r *http.Request) {
 const sessionDays = 30
 
 // extend renews a session that is in use, at most once a day.
-func (s *Server) extend(w http.ResponseWriter, token string, exp int64) {
+func (s *Server) extend(w http.ResponseWriter, r *http.Request, token string, exp int64) {
 	now := time.Now()
 	if time.Unix(exp, 0).Sub(now) > (sessionDays-1)*24*time.Hour {
 		return
@@ -155,7 +183,7 @@ func (s *Server) extend(w http.ResponseWriter, token string, exp int64) {
 	if _, err := s.DB.Exec(`UPDATE sessions SET expires=? WHERE token=?`, nexp.Unix(), token); err != nil {
 		return
 	}
-	http.SetCookie(w, &http.Cookie{Name: "aurora_session", Value: token, Path: "/", Expires: nexp, HttpOnly: true, SameSite: http.SameSiteLaxMode})
+	http.SetCookie(w, &http.Cookie{Name: "aurora_session", Value: token, Path: "/", Expires: nexp, HttpOnly: true, SameSite: http.SameSiteLaxMode, Secure: r.TLS != nil})
 }
 
 type credsCtx int
@@ -180,8 +208,8 @@ func (s *Server) changePassword(w http.ResponseWriter, r *http.Request) {
 		Old string `json:"old"`
 		New string `json:"new"`
 	}
-	if !readJSON(r, &b) || len(b.New) < 6 {
-		fail(w, 400, "new password must be at least 6 characters")
+	if !readJSON(r, &b) || len(b.New) < 6 || len(b.New) > 72 {
+		fail(w, 400, "the new password must be 6 to 72 characters")
 		return
 	}
 	var hash string
@@ -279,8 +307,31 @@ func (l *limiter) reset(key string) {
 func localSetup(r *http.Request) bool {
 	host, _, _ := net.SplitHostPort(r.RemoteAddr)
 	ip := net.ParseIP(host)
-	if ip == nil {
+	if ip == nil || webguard.Proxied(r) { // through a proxy on this PC, anyone on the internet looks local
 		return false
 	}
 	return ip.IsLoopback() || runtime.GOOS != "windows" && (ip.IsPrivate() || ip.IsLinkLocalUnicast())
+}
+
+// dummyHash is compared against when no account has the name, so a wrong name takes as long as a
+// wrong password and nobody can find out which names exist by timing the answer.
+var dummyHash, _ = bcrypt.GenerateFromPassword([]byte("not anyone's password"), bcrypt.DefaultCost)
+
+// checkPassword looks up an account by name and checks its password.
+func (s *Server) checkPassword(c creds, u *user, hash *string, adm *int) bool {
+	err := s.DB.QueryRow(`SELECT id,name,hash,admin FROM users WHERE name=?`, strings.TrimSpace(c.Name)).Scan(&u.ID, &u.Name, hash, adm)
+	if err != nil {
+		bcrypt.CompareHashAndPassword(dummyHash, []byte(c.Password))
+		return false
+	}
+	return bcrypt.CompareHashAndPassword([]byte(*hash), []byte(c.Password)) == nil
+}
+
+// limitKey is the address failed sign-ins are counted under: an IPv6 address by its /64, which
+// one home or one attacker normally has whole.
+func limitKey(ip string) string {
+	if p := net.ParseIP(ip); p != nil && p.To4() == nil {
+		return p.Mask(net.CIDRMask(64, 128)).String() + "/64"
+	}
+	return ip
 }

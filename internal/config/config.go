@@ -80,6 +80,7 @@ func Load(dataDir string) (*Config, error) {
 		os.Remove(restore)
 	} else if b, err := os.ReadFile(restore); err == nil {
 		port, https, secret, uuid, pass := c.Port, c.HTTPSPort, c.StreamSecret, c.DLNAUUID, c.Pass
+		repo, dvr := c.UpdateRepo, c.DVRFolder
 		ffmpeg, ffprobe, cert, key, schema := c.FFmpegPath, c.FFprobePath, c.TLSCert, c.TLSKey, c.Schema
 		tasks := c.Tasks
 		c.Tasks = nil
@@ -87,6 +88,9 @@ func Load(dataDir string) (*Config, error) {
 			c.Tasks = tasks
 		}
 		c.Port, c.HTTPSPort, c.StreamSecret, c.DLNAUUID, c.Pass = port, https, secret, uuid, pass
+		// Where updates come from and where recordings go belong to this PC too: a backup from
+		// somewhere else must not point updates at another repository.
+		c.UpdateRepo, c.DVRFolder = repo, dvr
 		c.FFmpegPath, c.FFprobePath, c.TLSCert, c.TLSKey, c.Schema = ffmpeg, ffprobe, cert, key, schema
 		defer os.Remove(restore) // after the merged settings are saved below
 	}

@@ -6,6 +6,8 @@ import (
 	"database/sql"
 	"encoding/xml"
 	"fmt"
+	"github.com/johnny4091-allstar/aurora-media-server/internal/scanner"
+	"github.com/johnny4091-allstar/aurora-media-server/internal/webguard"
 	"html"
 	"io"
 	"net"
@@ -28,6 +30,9 @@ type Server struct {
 	VideoArgs func() []string // video encoder arguments for the live-transcode stream
 }
 
+// dlnaSlots limits the live conversions DLNA runs at once.
+var dlnaSlots = make(chan struct{}, 3)
+
 const (
 	cdsType = "urn:schemas-upnp-org:service:ContentDirectory:1"
 	cmType  = "urn:schemas-upnp-org:service:ConnectionManager:1"
@@ -40,7 +45,7 @@ func (s *Server) guard(h http.HandlerFunc) http.HandlerFunc {
 		host, _, _ := net.SplitHostPort(r.RemoteAddr)
 		ip := net.ParseIP(host)
 		proxied := r.Header.Get("X-Forwarded-For") != "" || r.Header.Get("Forwarded") != "" || r.Header.Get("X-Real-Ip") != "" || r.Header.Get("Cf-Connecting-Ip") != ""
-		if !s.Enabled() || ip == nil || proxied || !(ip.IsPrivate() || ip.IsLoopback() || ip.IsLinkLocalUnicast()) {
+		if !s.Enabled() || ip == nil || proxied || !(ip.IsPrivate() || ip.IsLoopback() || ip.IsLinkLocalUnicast()) || !webguard.ThisPC(r) { // ThisPC: not a website's name pointed here
 			http.NotFound(w, r)
 			return
 		}
@@ -398,7 +403,7 @@ func writeItem(b *strings.Builder, m row, parent, base string) {
 func (s *Server) path(r *http.Request) (string, bool) {
 	id, _ := strconv.ParseInt(r.PathValue("id"), 10, 64)
 	var p string
-	return p, s.DB.QueryRow(`SELECT path FROM media WHERE id=?`, id).Scan(&p) == nil
+	return p, s.DB.QueryRow(`SELECT path FROM media WHERE id=?`, id).Scan(&p) == nil && scanner.RealMedia(p)
 }
 
 func (s *Server) media(w http.ResponseWriter, r *http.Request) {
@@ -421,6 +426,13 @@ func (s *Server) transcode(w http.ResponseWriter, r *http.Request) {
 	bin := s.FFmpeg()
 	if !ok || bin == "" {
 		http.NotFound(w, r)
+		return
+	}
+	select { // DLNA has no sign-in: a TV (or anything on the network) may convert a few at a time
+	case dlnaSlots <- struct{}{}:
+		defer func() { <-dlnaSlots }()
+	default:
+		http.Error(w, "busy", http.StatusServiceUnavailable)
 		return
 	}
 	args := []string{"-hide_banner", "-loglevel", "error", "-i", p, "-map", "0:v:0?", "-map", "0:a:0?"}

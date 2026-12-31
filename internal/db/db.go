@@ -12,7 +12,9 @@ import (
 func Open(dataDir string) (*sql.DB, error) {
 	// A restore asked for in the admin panel: swap the restored database in before opening it.
 	live, restored := filepath.Join(dataDir, "aurora.db"), filepath.Join(dataDir, "aurora.db.restore")
+	swapped := false
 	if _, err := os.Stat(restored); err == nil {
+		swapped = true
 		// The copy kept from before keeps its write-ahead log, which may hold the latest changes.
 		before := live + ".before-restore"
 		os.Remove(before + "-wal")
@@ -23,14 +25,21 @@ func Open(dataDir string) (*sql.DB, error) {
 		if err := os.Rename(restored, live); err != nil {
 			os.Rename(before, live)
 			os.Rename(before+"-wal", live+"-wal")
+			swapped = false
 		}
 	}
-	d, err := sql.Open("sqlite", "file:"+filepath.ToSlash(filepath.Join(dataDir, "aurora.db"))+"?_pragma=busy_timeout(5000)&_pragma=journal_mode(WAL)&_pragma=foreign_keys(1)")
-	if err != nil {
-		return nil, err
+	d, err := open(dataDir)
+	if err != nil && swapped {
+		// The restored copy does not open: put back the database from before, so Aurora starts.
+		before := live + ".before-restore"
+		os.Rename(live, live+".bad-restore")
+		os.Remove(live + "-wal")
+		os.Remove(live + "-shm")
+		os.Rename(before, live)
+		os.Rename(before+"-wal", live+"-wal")
+		d, err = open(dataDir)
 	}
-	d.SetMaxOpenConns(4)
-	if _, err := d.Exec(schema); err != nil {
+	if err != nil {
 		return nil, err
 	}
 	// A library can have several folders; libraries made before that have just the one.
@@ -107,3 +116,17 @@ CREATE TABLE IF NOT EXISTS mylist(
   kind TEXT NOT NULL CHECK(kind IN('media','show')), ref TEXT NOT NULL, added_at INTEGER NOT NULL,
   PRIMARY KEY(user_id, kind, ref));
 `
+
+// open opens the database and makes sure its tables exist.
+func open(dataDir string) (*sql.DB, error) {
+	d, err := sql.Open("sqlite", "file:"+filepath.ToSlash(filepath.Join(dataDir, "aurora.db"))+"?_pragma=busy_timeout(5000)&_pragma=journal_mode(WAL)&_pragma=foreign_keys(1)")
+	if err != nil {
+		return nil, err
+	}
+	d.SetMaxOpenConns(4)
+	if _, err := d.Exec(schema); err != nil {
+		d.Close()
+		return nil, err
+	}
+	return d, nil
+}

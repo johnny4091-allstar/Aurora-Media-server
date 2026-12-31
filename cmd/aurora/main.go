@@ -63,6 +63,8 @@ func main() {
 func run(ctx context.Context, dataDir string, restart func()) error {
 	ctx, cancel := context.WithCancel(ctx) // also ends the background work when the port cannot be opened
 	defer cancel()
+	os.MkdirAll(dataDir, 0o755)
+	protectFolder(dataDir) // before reading anything in it
 	cfg, err := config.Load(dataDir)
 	if err != nil {
 		return err

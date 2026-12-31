@@ -23,6 +23,7 @@ import (
 	"os"
 	"runtime"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/johnny4091-allstar/aurora-media-server/internal/version"
@@ -39,6 +40,8 @@ type Updater struct {
 	App        string // which program the update controller is asked about: server (default) or requests
 	Asset      string // the release file to install; default AssetName()
 	Manual     string // set when this install cannot replace itself (in Docker): how to update it instead
+
+	repoMu sync.Mutex // Repo changes from Settings while a check may be reading it
 }
 
 func (u *Updater) asset() string {
@@ -138,7 +141,7 @@ func (u *Updater) Check(ctx context.Context) (*Release, error) {
 			endpoint = "releases/tags/" + url.PathEscape(tag)
 		}
 	}
-	req, _ := http.NewRequestWithContext(ctx, "GET", fmt.Sprintf("%s/repos/%s/%s", u.APIBase, u.Repo, endpoint), nil)
+	req, _ := http.NewRequestWithContext(ctx, "GET", fmt.Sprintf("%s/repos/%s/%s", u.APIBase, u.repo(), endpoint), nil)
 	req.Header.Set("Accept", "application/vnd.github+json")
 	req.Header.Set("User-Agent", "aurora-media-server")
 	resp, err := u.Client.Do(req)
@@ -196,11 +199,31 @@ func Executable() (string, error) {
 	return os.Executable()
 }
 
+// SetRepo changes the GitHub repository updates come from.
+func (u *Updater) SetRepo(repo string) {
+	u.repoMu.Lock()
+	u.Repo = repo
+	u.repoMu.Unlock()
+}
+
+func (u *Updater) repo() string {
+	u.repoMu.Lock()
+	defer u.repoMu.Unlock()
+	return u.Repo
+}
+
+// applying keeps two updates (Update now, and the automatic one) from swapping the program at once.
+var applying sync.Mutex
+
 // Apply downloads, verifies and swaps in the new binary. The caller must then restart the process.
 func (u *Updater) Apply(ctx context.Context, r *Release) error {
 	if !r.Available {
 		return errors.New("no update available")
 	}
+	if !applying.TryLock() {
+		return errors.New("an update is already being installed")
+	}
+	defer applying.Unlock()
 	if u.Manual != "" {
 		return errors.New(u.Manual)
 	}

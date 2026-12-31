@@ -5,6 +5,7 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"net/http"
+	"net/url"
 	"strconv"
 	"strings"
 	"sync"
@@ -32,6 +33,36 @@ func keep(sent, saved string) string {
 		return saved
 	}
 	return strings.TrimSpace(sent)
+}
+
+// keepIf is keep, but a saved key or password only stays with the same kind of thing at the same
+// place: changing the address (or the kind) must not send the saved secret somewhere else.
+func keepIf(same bool, sent, saved string) string {
+	if !same && strings.HasPrefix(sent, maskMark) {
+		return ""
+	}
+	return keep(sent, saved)
+}
+
+// sameHost reports whether two addresses lead to the same server.
+func sameHost(a, b string) bool {
+	pa, ea := url.Parse(strings.TrimSpace(a))
+	pb, eb := url.Parse(strings.TrimSpace(b))
+	return ea == nil && eb == nil && pa.Host != "" && strings.EqualFold(pa.Scheme, pb.Scheme) && strings.EqualFold(pa.Host, pb.Host)
+}
+
+// sameAgent reports whether a channel in the form goes where the saved one went.
+func sameAgent(a, was Agent) bool {
+	if a.ID == "" || a.ID != was.ID || a.Kind != was.Kind {
+		return false
+	}
+	switch a.Kind {
+	case "email":
+		return strings.EqualFold(strings.TrimSpace(a.Host), strings.TrimSpace(was.Host))
+	case "gotify", "ntfy", "webhook":
+		return sameHost(a.URL, was.URL)
+	}
+	return true // the address is fixed (Telegram, Pushover) or is itself the secret (Discord, Slack)
 }
 
 func newID() string {
@@ -114,8 +145,8 @@ func (s *Server) putReqSettings(w http.ResponseWriter, r *http.Request) {
 		if sv.ID == "" {
 			sv.ID = newID()
 		}
-		sv.APIKey = keep(sv.APIKey, was.APIKey)
 		sv.URL = strings.TrimRight(strings.TrimSpace(sv.URL), "/")
+		sv.APIKey = keepIf(was.ID != "" && sv.Kind == was.Kind && sameHost(sv.URL, was.URL), sv.APIKey, was.APIKey)
 		sv.Name = strings.TrimSpace(sv.Name)
 		if sv.Name == "" {
 			sv.Name = map[string]string{"radarr": "Movies", "sonarr": "Series"}[sv.Kind]
@@ -137,9 +168,10 @@ func (s *Server) putReqSettings(w http.ResponseWriter, r *http.Request) {
 		if a.ID == "" {
 			a.ID = newID()
 		}
-		a.Token, a.Pass = keep(a.Token, was.Token), keep(a.Pass, was.Pass)
+		same := sameAgent(*a, was)
+		a.Token, a.Pass = keepIf(same, a.Token, was.Token), keepIf(same, a.Pass, was.Pass)
 		if secretURL(a.Kind) {
-			a.URL = keep(a.URL, was.URL)
+			a.URL = keepIf(same, a.URL, was.URL)
 		} else {
 			a.URL = strings.TrimSpace(a.URL)
 		}
@@ -175,7 +207,8 @@ func (s *Server) probeService(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if strings.HasPrefix(b.APIKey, maskMark) {
-		if sv := s.serviceByID(b.ID); sv != nil {
+		b.APIKey = ""
+		if sv := s.serviceByID(b.ID); sv != nil && sv.Kind == b.Kind && sameHost(b.URL, sv.URL) { // the saved key only to where it belongs
 			b.APIKey = sv.APIKey
 		}
 	}
@@ -295,9 +328,10 @@ func (s *Server) testAgent(w http.ResponseWriter, r *http.Request) {
 	s.Cfg.Lock()
 	for _, was := range s.Cfg.Requests.Notify {
 		if was.ID == a.ID {
-			a.Token, a.Pass = keep(a.Token, was.Token), keep(a.Pass, was.Pass)
+			same := sameAgent(a, was)
+			a.Token, a.Pass = keepIf(same, a.Token, was.Token), keepIf(same, a.Pass, was.Pass)
 			if secretURL(a.Kind) {
-				a.URL = keep(a.URL, was.URL)
+				a.URL = keepIf(same, a.URL, was.URL)
 			}
 		}
 	}

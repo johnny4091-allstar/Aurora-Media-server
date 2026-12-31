@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/johnny4091-allstar/aurora-media-server/internal/webguard"
 	"io"
 	"net/http"
 	"strconv"
@@ -21,7 +22,7 @@ type Client struct {
 }
 
 func New(url, key string) *Client {
-	return &Client{URL: strings.TrimRight(strings.TrimSpace(url), "/"), Key: strings.TrimSpace(key), HTTP: &http.Client{Timeout: 20 * time.Second}}
+	return &Client{URL: strings.TrimRight(strings.TrimSpace(url), "/"), Key: strings.TrimSpace(key), HTTP: &http.Client{Timeout: 20 * time.Second, CheckRedirect: webguard.SameHostRedirects}}
 }
 
 func (c *Client) do(ctx context.Context, method, path string, body, out any) error {

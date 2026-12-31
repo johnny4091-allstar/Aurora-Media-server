@@ -20,13 +20,39 @@ func protect(dir string, port int) {
 	if !isService {
 		return
 	}
-	setDACL(dir, "D:P(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)")
 	p := filepath.Join(dir, "tray.json")
 	if err := safefile.Write(p, []byte(fmt.Sprintf("{\"port\":%d}\n", port)), 0o644); err != nil {
 		log.Printf("tray.json: %v", err)
 		return
 	}
 	setDACL(p, "D:P(A;;FA;;;SY)(A;;FA;;;BA)(A;;FR;;;BU)")
+}
+
+// protectFolder runs before anything in the folder is read. It also makes the administrators
+// the folder's owner: an account that made the folder before Aurora was installed would
+// otherwise stay its owner, and an owner can always give itself access again.
+func protectFolder(dir string) {
+	if !isService {
+		return
+	}
+	sd, err := windows.SecurityDescriptorFromString("D:P(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)")
+	if err != nil {
+		log.Printf("protect %s: %v", dir, err)
+		return
+	}
+	dacl, _, err := sd.DACL()
+	if err != nil {
+		log.Printf("protect %s: %v", dir, err)
+		return
+	}
+	admins, err := windows.CreateWellKnownSid(windows.WinBuiltinAdministratorsSid)
+	if err != nil {
+		log.Printf("protect %s: %v", dir, err)
+		return
+	}
+	if err := windows.SetNamedSecurityInfo(dir, windows.SE_FILE_OBJECT, windows.OWNER_SECURITY_INFORMATION|windows.DACL_SECURITY_INFORMATION|windows.PROTECTED_DACL_SECURITY_INFORMATION, admins, nil, dacl, nil); err != nil {
+		log.Printf("protect %s: %v", dir, err)
+	}
 }
 
 func setDACL(path, sddl string) {

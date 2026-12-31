@@ -10,6 +10,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"github.com/johnny4091-allstar/aurora-media-server/internal/webguard"
 	"html"
 	"io/fs"
 	"log"
@@ -241,7 +242,7 @@ func (s *Server) Handler() http.Handler {
 		}
 		static.ServeHTTP(w, r)
 	})
-	return mux
+	return webguard.Protect(mux)
 }
 
 // StartBackground launches the periodic rescan and (optional) auto-update loops.

@@ -6,16 +6,17 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/johnny4091-allstar/aurora-media-server/internal/webguard"
 	"io"
 	"net"
 	"net/http"
 	"net/http/cookiejar"
+	"net/url"
 	"strconv"
 	"strings"
 	"time"
 
 	"github.com/johnny4091-allstar/aurora-media-server/internal/config"
-	"golang.org/x/crypto/bcrypt"
 )
 
 // Aurora Requests is a separate server. It asks Aurora what is in the libraries and checks
@@ -105,21 +106,29 @@ func (s *Server) catalog(w http.ResponseWriter, r *http.Request) {
 // verifyLogin checks a name and password for Aurora Requests, which signs people in with
 // their Aurora accounts. Failed guesses count against the account, as at Aurora's own sign-in.
 func (s *Server) verifyLogin(w http.ResponseWriter, r *http.Request) {
-	var c creds
+	var c struct {
+		creds
+		IP string `json:"ip"` // where the person signing in at Aurora Requests is (sent from 1.0.31 on)
+	}
 	if !readJSON(r, &c) {
 		fail(w, 400, "bad request")
 		return
 	}
 	who := strings.ToLower(strings.TrimSpace(c.Name))
-	if !s.limiter.take("requests:"+who, 10) {
+	// Counted per address too, like Aurora's own sign-in: wrong guesses from somewhere else must
+	// not lock the person out of Aurora Requests everywhere.
+	key := "requests:" + who
+	if ip := net.ParseIP(c.IP); ip != nil {
+		key = "requests:" + limitKey(ip.String()) + "|" + who
+	}
+	if !s.limiter.take(key, 10) {
 		fail(w, 429, "too many failed attempts — try again in 15 minutes")
 		return
 	}
 	var u user
 	var hash string
 	var adm int
-	err := s.DB.QueryRow(`SELECT id,name,hash,admin FROM users WHERE name=?`, strings.TrimSpace(c.Name)).Scan(&u.ID, &u.Name, &hash, &adm)
-	if err != nil || bcrypt.CompareHashAndPassword([]byte(hash), []byte(c.Password)) != nil {
+	if !s.checkPassword(c.creds, &u, &hash, &adm) {
 		if len(who) > 40 {
 			who = who[:40]
 		}
@@ -127,7 +136,7 @@ func (s *Server) verifyLogin(w http.ResponseWriter, r *http.Request) {
 		fail(w, 401, "wrong name or password")
 		return
 	}
-	s.limiter.reset("requests:" + who)
+	s.limiter.reset(key)
 	u.Admin = adm == 1
 	writeJSON(w, 200, u)
 }
@@ -143,7 +152,7 @@ func (s *Server) artworkKey(w http.ResponseWriter, r *http.Request) {
 
 // ---- reaching the request server ----
 
-var rqHTTP = &http.Client{Timeout: 30 * time.Second}
+var rqHTTP = &http.Client{Timeout: 30 * time.Second, CheckRedirect: webguard.SameHostRedirects} // its key never goes to another server
 
 func rqCall(ctx context.Context, base, key, method, path string, body, out any) (int, error) {
 	var rd io.Reader
@@ -361,7 +370,12 @@ func (s *Server) requestProxy(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	req.Header.Set("X-Api-Key", rs.Key)
-	req.Header.Set("X-Api-User", strconv.FormatInt(userFrom(r).ID, 10))
+	u := userFrom(r)
+	req.Header.Set("X-Api-User", strconv.FormatInt(u.ID, 10))
+	// Who the number belongs to now: a number freed by deleting someone can be given to a new
+	// person, and Aurora Requests must not take them for the one before.
+	req.Header.Set("X-Api-User-Name", url.QueryEscape(u.Name))
+	req.Header.Set("X-Api-User-Admin", strconv.FormatBool(u.Admin))
 	if ct := r.Header.Get("Content-Type"); ct != "" {
 		req.Header.Set("Content-Type", ct)
 	}

@@ -26,7 +26,14 @@ func protect(dir string) {
 		log.Printf("protect data folder: %v", err)
 		return
 	}
-	if err := windows.SetNamedSecurityInfo(dir, windows.SE_FILE_OBJECT, windows.DACL_SECURITY_INFORMATION|windows.PROTECTED_DACL_SECURITY_INFORMATION, nil, nil, dacl, nil); err != nil {
+	// The administrators become the owner too: an account that made the folder before Aurora
+	// Requests was installed would otherwise stay its owner, and could give itself access again.
+	admins, err := windows.CreateWellKnownSid(windows.WinBuiltinAdministratorsSid)
+	if err != nil {
+		log.Printf("protect data folder: %v", err)
+		return
+	}
+	if err := windows.SetNamedSecurityInfo(dir, windows.SE_FILE_OBJECT, windows.OWNER_SECURITY_INFORMATION|windows.DACL_SECURITY_INFORMATION|windows.PROTECTED_DACL_SECURITY_INFORMATION, admins, nil, dacl, nil); err != nil {
 		log.Printf("protect data folder: %v", err)
 	}
 }
