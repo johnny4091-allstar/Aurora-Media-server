@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import crypto from "node:crypto";
-import { handle, cleanKey, newKey } from "../netlify/lib/core.mjs";
+import { handle, cleanKey, newKey, ipGroup } from "../netlify/lib/core.mjs";
 import { memoryStore } from "../dev-server.mjs";
 
 const DAY = 86400e3, T0 = Date.UTC(2027, 0, 10);
@@ -127,7 +127,7 @@ test("Stripe: a payment makes a key, the buyer collects it, renewals extend it",
 });
 
 test("Stripe: plans are told apart, and a refund cancels the pass", async () => {
-  const { call, stripe } = rig();
+  const { ctx, call, stripe } = rig();
   await stripe("checkout.session.completed", { id: "cs_test_yearly00001", payment_status: "paid", mode: "subscription", amount_total: 2499, subscription: "sub_y", customer: "cus_y" });
   await stripe("checkout.session.completed", { id: "cs_test_lifetime001", payment_status: "paid", mode: "payment", amount_total: 7999, payment_intent: "pi_l", customer: "cus_l" });
   await stripe("checkout.session.completed", { id: "cs_test_tagged00001", payment_status: "paid", mode: "subscription", amount_total: 1, metadata: { plan: "yearly" } });
@@ -142,6 +142,18 @@ test("Stripe: plans are told apart, and a refund cancels the pass", async () => 
   assert.equal((await stripe("charge.refunded", { payment_intent: "pi_l", refunded: true })).result, "revoked");
   assert.equal((await call("POST", "license/activate", { key: life.key, server: S1 })).error, "revoked");
   assert.equal((await stripe("charge.refunded", { customer: "cus_y", refunded: true })).result, "revoked");
+  // paid by bank: the checkout completes unpaid, and the key comes when the money does
+  const bank = { id: "cs_test_bank0000001", payment_status: "unpaid", mode: "payment", payment_intent: "pi_bank" };
+  assert.equal((await stripe("checkout.session.completed", bank)).result, "ignored");
+  assert.equal((await stripe("checkout.session.async_payment_succeeded", { ...bank, payment_status: "paid" })).result, "created");
+  // a refunded renewal finds its own pass by the payment, not the customer's newest
+  await stripe("checkout.session.completed", { id: "cs_test_twopass0001", payment_status: "paid", mode: "subscription", amount_total: 2499, subscription: "sub_a", customer: "cus_2" });
+  await stripe("invoice.paid", { subscription: "sub_a", payment_intent: "pi_renew_a", lines: { data: [{ period: { end: Math.floor(ctx.now / 1000) + 400 * 86400 } }] } });
+  await stripe("checkout.session.completed", { id: "cs_test_twopass0002", payment_status: "paid", mode: "subscription", amount_total: 2499, subscription: "sub_b", customer: "cus_2" });
+  assert.equal((await stripe("charge.refunded", { payment_intent: "pi_renew_a", customer: "cus_2", refunded: true })).result, "revoked");
+  const lic = async (sid) => ctx.store.get("lic/" + (await ctx.store.get("idx/sub/" + sid)));
+  assert.equal((await lic("sub_a")).status, "revoked");
+  assert.equal((await lic("sub_b")).status, "active"); // the customer's other pass is untouched
 });
 
 test("admin: needs the password, locks after repeated wrong ones, and is off until set", async () => {
@@ -156,6 +168,24 @@ test("admin: needs the password, locks after repeated wrong ones, and is off unt
   ctx.env = { AURORA_ADMIN_PASSWORD: "short" };
   assert.equal((await adm("GET", "licenses")).error, "not_set_up");
   assert.equal((await call("POST", "stripe/webhook", "{}")).error, "not_set_up");
+});
+
+test("admin: wrong passwords count per IPv6 /64, and for everyone together", async () => {
+  assert.equal(ipGroup("2001:db8:1:2:aaaa::1"), "2001:db8:1:2::/64");
+  assert.equal(ipGroup("2001:db8:1:2:bbbb:cccc:dddd:eeee"), "2001:db8:1:2::/64");
+  assert.equal(ipGroup("2001:db8::1"), "2001:db8:0:0::/64");
+  assert.equal(ipGroup("10.0.0.1"), "10.0.0.1");
+  const { ctx, call, adm } = rig();
+  for (let i = 0; i < 10; i++) { ctx.ip = "2001:db8:1:2::" + (i + 1).toString(16); await call("GET", "admin/licenses", undefined, { authorization: "Bearer nope" }); }
+  ctx.ip = "2001:db8:1:2::99";
+  assert.equal((await adm("GET", "licenses")).error, "locked"); // a new address in the same /64
+  ctx.ip = "2001:db8:9:9::1";
+  assert.equal((await adm("GET", "licenses")).status, 200);
+  for (let i = 0; i < 40; i++) { ctx.ip = "10.1." + i + ".1"; await call("GET", "admin/licenses", undefined, { authorization: "Bearer nope" }); }
+  ctx.ip = "10.200.0.1";
+  assert.equal((await adm("GET", "licenses")).error, "locked"); // 50 wrong in the hour, from anywhere
+  ctx.now = T0 + 61 * 60e3;
+  assert.equal((await adm("GET", "licenses")).status, 200);
 });
 
 test("nothing is locked until the pass is put on sale", async () => {

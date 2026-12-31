@@ -236,15 +236,24 @@ main() {
 
 	# ---------------------------------------------------------------- download
 	TMP="$(mktemp -d)"
-	trap 'rm -rf "$TMP"' EXIT
+	STAGE=""
+	trap 'rm -rf "$TMP" ${STAGE:+"$STAGE"}' EXIT
 	FILE="$APP-linux-$ARCH"
 	fetch "$DOWNLOAD/$FILE" "$TMP/$APP" || die "Could not download $FILE. Check the internet connection and try again."
 	fetch "$DOWNLOAD/$FILE.sha256" "$TMP/sum" || die "Could not download the checksum for $FILE."
 	[ "$(sha256 "$TMP/$APP")" = "$(cut -d' ' -f1 "$TMP/sum" | tr 'A-F' 'a-f')" ] || die "The download is damaged (its checksum does not match). Please try again."
 	chmod 0755 "$TMP/$APP"
 	VERSION="$("$TMP/$APP" -version 2>/dev/null || echo "")"
+	# The installed program belongs to the service account (it updates itself), so it is never run
+	# as root here: only as that account, to read its version.
 	WAS=""
-	[ -x "$PREFIX/$APP" ] && WAS="$("$PREFIX/$APP" -version 2>/dev/null || echo "")"
+	if [ -x "$PREFIX/$APP" ] && id "$APP" >/dev/null 2>&1; then
+		if command -v runuser >/dev/null 2>&1; then
+			WAS="$(runuser -u "$APP" -- "$PREFIX/$APP" -version 2>/dev/null || echo "")"
+		elif command -v setpriv >/dev/null 2>&1; then
+			WAS="$(setpriv --reuid="$APP" --regid="$(id -g "$APP")" --clear-groups -- "$PREFIX/$APP" -version 2>/dev/null || echo "")"
+		fi
+	fi
 	ok "Downloaded $NAME ${VERSION:-} and checked it"
 
 	# ---------------------------------------------------------------- ffmpeg
@@ -287,8 +296,15 @@ main() {
 		done
 	fi
 	mkdir -p "$PREFIX" "$DATA"
-	cp "$TMP/$APP" "$PREFIX/$APP.new"
-	mv -f "$PREFIX/$APP.new" "$PREFIX/$APP" # replacing a running program this way is safe
+	# The new program is made ready in a folder only root can write to, on the same disk, then
+	# renamed into place: a rename replaces whatever is there (even a link the service account
+	# put there) and never writes through it. Replacing a running program this way is safe.
+	STAGE="$(mktemp -d "$(dirname "$PREFIX")/.$APP-install.XXXXXX")"
+	cp "$TMP/$APP" "$STAGE/$APP"
+	chmod 0755 "$STAGE/$APP"
+	if [ -d "$PREFIX/$APP" ] && [ ! -L "$PREFIX/$APP" ]; then rm -rf "${PREFIX:?}/${APP:?}"; fi
+	mv -f "$STAGE/$APP" "$PREFIX/$APP"
+	rmdir "$STAGE" && STAGE=""
 	# The service owns its program so that it can install updates itself.
 	chown -R "$APP:" "$PREFIX" "$DATA"
 	chmod 0750 "$DATA"

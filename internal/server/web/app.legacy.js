@@ -1,4 +1,4 @@
-// Made by scripts/legacy-js.sh from app.js (sha256 cf08404435a395541ac8af730ffc0df0146681a908bae34c8d69524de8e2e796), for older TV browsers. Do not edit.
+// Made by scripts/legacy-js.sh from app.js (sha256 0adafdacc492034e5e4e4682f59561e858160f9cdfbb5e3a7d5627bed178d30a), for older TV browsers. Do not edit.
 "use strict";
 var __defProp = Object.defineProperty;
 var __defProps = Object.defineProperties;
@@ -106,6 +106,7 @@ const IC = {
   spark: "M10 3l1.9 5.6L17.5 10.5l-5.6 1.9L10 18l-1.9-5.6L2.5 10.5l5.6-1.9zM18 13l.95 2.55L21.5 16.5l-2.55.95L18 20l-.95-2.55L14.5 16.5l2.55-.95zM18 2l.7 1.8 1.8.7-1.8.7L18 7l-.7-1.8-1.8-.7 1.8-.7z",
   calendar: "M19 4h-1V2h-2v2H8V2H6v2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2zm0 16H5V10h14v10zm0-12H5V6h14v2zM7 12h5v5H7z"
 };
+const cssURL = (u) => `url("${String(u || "").replace(/["'\\\n\r]/g, (c) => ({ '"': "%22", "'": "%27", "\\": "%5C" })[c] || "")}")`;
 const ic = (n, sz = 22) => `<svg viewBox="0 0 24 24" width="${sz}" height="${sz}" fill="currentColor" aria-hidden="true"><path d="${IC[n]}"/></svg>`;
 const clock = (s) => {
   s = Math.max(0, Math.round(s || 0));
@@ -599,7 +600,7 @@ function pageHome() {
         cur2 = (i + feats.length) % feats.length;
         const f = feats[cur2], bgs = $$("#feat .fbg");
         const back = bgs.find((b) => !b.classList.contains("on")) || bgs[0];
-        back.style.backgroundImage = `url("${f.art.replace(/"/g, "%22")}")`;
+        back.style.backgroundImage = cssURL(f.art);
         $("#fart").innerHTML = artFor(f.title);
         back.classList.toggle("soft", !f.real);
         bgs.forEach((b) => b.classList.toggle("on", b === back));
@@ -664,7 +665,7 @@ function pageForYou() {
         if ($("#fchips")) $("#fchips").innerHTML = c;
       });
     };
-    return `<div class="hero big spot"><div class="bd ${f.real ? "clear" : ""}" style="background-image:url('${esc(f.art)}')"></div><div class="in"><div class="info">
+    return `<div class="hero big spot"><div class="bd ${f.real ? "clear" : ""}" style="background-image:${esc(cssURL(f.art))}"></div><div class="in"><div class="info">
     <div class="ftag"><i></i>${rows[0].title === "Picked for you" ? "Top pick for you" : "A good place to start"}</div><h1>${esc(f.title)}</h1>
     <div class="fmeta">${metaLine(f.tags.filter(Boolean), f.rating)}</div><div class="fchips" id="fchips"></div>
     ${f.overview ? `<p class="overview">${esc(f.overview)}</p>` : ""}
@@ -854,7 +855,7 @@ function pageItem(id) {
     const ep = m.kind === "show" ? `<p class="epline">Season ${m.season} · Episode ${m.episode}${m.title && m.title !== m.show ? " — " + esc(m.title) : ""}</p>` : "";
     const tags = [m.year, m.genres, m.duration ? dur(m.duration) : ""].filter(Boolean);
     const round = (id2, icon, tip, extra = "") => `<button class="round" ${id2 ? `id="${id2}"` : ""} aria-label="${tip}" data-tip="${tip}" ${extra}>${ic(icon, 24)}</button>`;
-    return `<div class="hero big"><div class="bd ${m.backdrop ? "clear" : ""}" style="background-image:url('${esc(m.backdrop || src)}')"></div><div class="in">
+    return `<div class="hero big"><div class="bd ${m.backdrop ? "clear" : ""}" style="background-image:${esc(cssURL(m.backdrop || src))}"></div><div class="in">
     <div class="pic ${m.poster ? "" : "w"}">${phArt(title, !!m.poster)}${imgTag(m.poster || m.backdrop || src)}</div>
     <div class="info"><h1>${esc(title)}</h1>${ep}
     <div class="fmeta">${metaLine(tags, m.rating)}${m.watched ? '<i class="dot"></i><span>✓ Watched</span>' : ""}</div><div class="fchips" id="tchips"></div>
@@ -904,7 +905,7 @@ function pageShow(name) {
     };
     const years = eps.map((e) => e.year).filter(Boolean), y0 = years.length ? Math.min(...years) : 0;
     const tags = [y0, first.genres, `${seasons.filter((x) => x > 0).length || seasons.length} Season${seasons.length > 1 ? "s" : ""}`, left === 0 ? "✓ All watched" : `${left} unwatched`];
-    return `<div class="hero big"><div class="bd ${first.backdrop ? "clear" : ""}" style="background-image:url('${esc(first.backdrop || first.poster || thumbOf(first))}')"></div><div class="in"><div class="pic">${phArt(name, true)}${imgTag(first.poster || thumbOf(first))}</div>
+    return `<div class="hero big"><div class="bd ${first.backdrop ? "clear" : ""}" style="background-image:${esc(cssURL(first.backdrop || first.poster || thumbOf(first)))}"></div><div class="in"><div class="pic">${phArt(name, true)}${imgTag(first.poster || thumbOf(first))}</div>
     <div class="info"><h1>${esc(name)}</h1><div class="fmeta">${metaLine(tags, first.rating)}</div>
     <p class="overview">${esc(first.overview || "")}</p>
     <div class="actions"><button id="a-play" class="big">${ic("play", 22)}&nbsp;${next.position > 10 ? "Resume" : left === eps.length ? "Play" : "Play next"} S${next.season} · E${next.episode}</button>${listBtn("show:" + name, "round")}${me.admin ? `<button class="round" id="a-fix" aria-label="Fix match" data-tip="Fix match">${ic("edit", 24)}</button>` : ""}${can(PM.issues) ? `<button class="round" id="a-report" aria-label="Report a problem" data-tip="Report a problem">${ic("flag", 24)}</button>` : ""}</div></div></div></div>

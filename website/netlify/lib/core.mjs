@@ -148,7 +148,9 @@ async function stripeEvent(store, ev, now) {
   if (await store.get("evt/" + ev.id)) return "seen";
   const o = ev.data.object || {};
   let did = "ignored";
-  if (ev.type === "checkout.session.completed" && (o.payment_status === "paid" || o.payment_status === "no_payment_required")) {
+  // A payment by bank (SEPA, ACH…) completes the checkout unpaid, and is paid days later.
+  const checkout = ev.type === "checkout.session.completed" || ev.type === "checkout.session.async_payment_succeeded";
+  if (checkout && (o.payment_status === "paid" || o.payment_status === "no_payment_required")) {
     if (!(await store.get("idx/session/" + o.id))) {
       const plan = planOf(o);
       const rec = {
@@ -173,6 +175,9 @@ async function stripeEvent(store, ev, now) {
       rec.expires = Math.max(rec.expires || 0, Math.max(...ends) * 1000);
       rec.cancelled = false;
       await store.set("lic/" + rec.key, rec); did = "renewed";
+      // each payment of the subscription, so refunding one finds this pass and no other
+      const pi = typeof o.payment_intent === "string" ? o.payment_intent : "";
+      if (pi) await store.set("idx/pi/" + pi, rec.key);
     }
   } else if (ev.type === "customer.subscription.updated") {
     const rec = await byIndex(store, "sub", o.id);
@@ -185,6 +190,7 @@ async function stripeEvent(store, ev, now) {
       await store.set("lic/" + rec.key, rec); did = "ended";
     }
   } else if (ev.type === "charge.refunded" && o.refunded) {
+    // By the payment refunded; by the customer only for payments from before those were noted.
     const rec = (await byIndex(store, "pi", o.payment_intent)) || (await byIndex(store, "cust", o.customer));
     if (rec) { rec.status = "revoked"; rec.note = "Refunded"; await store.set("lic/" + rec.key, rec); did = "revoked"; }
   }
@@ -339,17 +345,41 @@ function describeChange(a, b) {
 }
 
 // ------------------------------------------------------------- admin
+// ipGroup is the address wrong passwords are counted under: an IPv6 address by its /64, which
+// one home (or one attacker) normally has whole.
+export function ipGroup(ip) {
+  if (!ip || !ip.includes(":")) return ip || "?";
+  let [head, tail] = ip.split("::");
+  const h = head ? head.split(":") : [], t = tail !== undefined && tail ? tail.split(":") : [];
+  const full = tail === undefined ? h : [...h, ...Array(Math.max(0, 8 - h.length - t.length)).fill("0"), ...t];
+  return full.slice(0, 4).map((x) => (parseInt(x, 16) || 0).toString(16)).join(":") + "::/64";
+}
+
+// Wrong passwords, each a record of its own (counting records loses none, as adding to one
+// counter would when many arrive at once): per address group, and for everyone together.
+async function failures(store, prefix, since) {
+  const keys = await store.list(prefix);
+  let n = 0;
+  for (const k of keys) {
+    const t = Number(k.slice(prefix.length).split("-")[0]);
+    if (t >= since) n++;
+    else if (store.del && n < 50) await store.del(k); // tidy as it goes
+  }
+  return n;
+}
+
 async function adminOK(store, req, env, ip, now) {
   const want = env.AURORA_ADMIN_PASSWORD || "";
   if (want.length < 12) return fail(503, "not_set_up", "The admin password has not been set yet. Add AURORA_ADMIN_PASSWORD (12 characters or more) in the hosting settings.");
-  const fk = "sys/fail/" + crypto.createHash("sha256").update(ip || "?").digest("hex").slice(0, 24);
-  const f = (await store.get(fk)) || { n: 0, since: now };
-  if (now - f.since > 15 * 60e3) { f.n = 0; f.since = now; }
-  if (f.n >= 10) return fail(429, "locked", "Too many wrong passwords. Try again in 15 minutes.");
+  const mine = "sys/fails/" + crypto.createHash("sha256").update(ipGroup(ip)).digest("hex").slice(0, 24) + "/";
+  const all = "sys/failsall/";
+  if (await failures(store, mine, now - 15 * 60e3) >= 10) return fail(429, "locked", "Too many wrong passwords. Try again in 15 minutes.");
+  if (await failures(store, all, now - 60 * 60e3) >= 50) return fail(429, "locked", "Too many wrong passwords from everywhere. The admin page is closed for up to an hour.");
   const got = (req.headers.get("authorization") || "").replace(/^Bearer /, "");
   const h = (s) => crypto.createHash("sha256").update(s).digest();
   if (!crypto.timingSafeEqual(h(got), h(want))) {
-    f.n++; await store.set(fk, f);
+    const id = now + "-" + crypto.randomBytes(4).toString("hex");
+    await Promise.all([store.set(mine + id, 1), store.set(all + id, 1)]);
     return fail(401, "wrong_password", "That password is not right.");
   }
   return null;
