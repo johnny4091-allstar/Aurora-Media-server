@@ -3,14 +3,17 @@ package server
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"fmt"
 	"io"
 	"log"
+	"net"
 	"net/http"
 	"path/filepath"
 	"regexp"
 	"strconv"
 	"strings"
+	"syscall"
 	"time"
 
 	"github.com/johnny4091-allstar/aurora-media-server/internal/livetv"
@@ -247,6 +250,13 @@ func (s *Server) refreshGuide(ctx context.Context, id int64) {
 	g, err := livetv.FetchGuide(c, epg, now.Add(-2*time.Hour), now.Add(48*time.Hour))
 	if err != nil {
 		s.DB.Exec(`UPDATE live_sources SET guide_error=? WHERE id=?`, err.Error(), id)
+		return
+	}
+	var had int
+	s.DB.QueryRow(`SELECT COUNT(*) FROM live_programs WHERE source_id=? AND stop>?`, id, now.Unix()).Scan(&had)
+	if g.Partial && had > 0 { // a download cut short does not replace a whole guide with part of one
+		log.Printf("live tv: the guide for source %d was cut short; keeping the one from before", id)
+		s.DB.Exec(`UPDATE live_sources SET guide_error=? WHERE id=?`, "The last download of the guide was cut short; the one from before is kept.", id)
 		return
 	}
 	// Only keep programmes for channels this source really has; guides often cover thousands more.
@@ -491,7 +501,19 @@ func (s *Server) setLiveFav(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 200, map[string]bool{"ok": true})
 }
 
-var logoClient = &http.Client{Timeout: 15 * time.Second}
+// logoClient fetches channel logos, whose addresses come from the provider's playlist: never
+// from a link-local address (where clouds and routers keep their own settings), also after a
+// redirect. Logos from tuner software on this PC or the home network still load.
+var logoClient = &http.Client{Timeout: 15 * time.Second, Transport: &http.Transport{
+	Proxy: http.ProxyFromEnvironment,
+	DialContext: (&net.Dialer{Timeout: 10 * time.Second, Control: func(_, address string, _ syscall.RawConn) error {
+		host, _, _ := net.SplitHostPort(address)
+		if ip := net.ParseIP(host); ip == nil || ip.IsLinkLocalUnicast() || ip.IsUnspecified() || ip.IsMulticast() {
+			return errors.New("not a logo address")
+		}
+		return nil
+	}}).DialContext,
+}}
 
 // liveLogo fetches a channel's logo through the server, so a secure page can show logos
 // that the provider only serves over plain http.
@@ -560,6 +582,10 @@ func (s *Server) liveHLS(w http.ResponseWriter, r *http.Request) {
 	dir, err := st.Open(id, url, viewerOf(r))
 	if err == nil {
 		err = st.Wait(id, 40*time.Second)
+	}
+	if errors.Is(err, livetv.ErrBusy) {
+		fail(w, 503, "Too many channels are being watched at once on this server. Stop one, then try again.")
+		return
 	}
 	if err != nil {
 		msg := secretInURL.ReplaceAllString(err.Error(), "${1}•••")

@@ -203,10 +203,7 @@ func recordingFile(folder, title, channel string, start time.Time) string {
 	clean := func(v string) string {
 		return strings.Trim(strings.Join(strings.Fields(unsafeName.ReplaceAllString(v, " ")), " "), " .")
 	}
-	t := clean(title)
-	if len(t) > 80 {
-		t = strings.TrimSpace(t[:80])
-	}
+	t := strings.TrimSpace(clip(clean(title), 80)) // by letters: cutting bytes could split one
 	if t == "" {
 		t = "Recording"
 	}
@@ -267,6 +264,10 @@ func (s *Server) record(ctx context.Context, id, channel int64, until time.Time)
 		size = fi.Size()
 	}
 	lastErr, tries := "", 0
+	if !livetv.Streamable(url) {
+		fail("This channel's address is not a network stream.")
+		return
+	}
 	ctx, stopAt := context.WithDeadline(ctx, until)
 	defer stopAt()
 	for ctx.Err() == nil && time.Now().Before(until) {
@@ -500,6 +501,20 @@ func (s *Server) addRecording(w http.ResponseWriter, r *http.Request) {
 			s.DB.Exec(`UPDATE live_recordings SET rule_id=? WHERE id=?`, ruleID, id)
 		}
 	} else {
+		// Each recording is an ffmpeg and a provider connection (or tuner) for hours: as many at
+		// the same time as channels can be watched at once, and a sane number booked per person.
+		var overlap, mine int
+		s.DB.QueryRow(`SELECT COUNT(*) FROM live_recordings WHERE status IN('scheduled','recording') AND start<? AND stop>?`, b.Stop, b.Start).Scan(&overlap)
+		s.DB.QueryRow(`SELECT COUNT(*) FROM live_recordings WHERE status='scheduled' AND user=?`, u.Name).Scan(&mine)
+		if overlap >= livetv.MaxStreams {
+			fail(w, 409, fmt.Sprintf("%d recordings are already booked for that time, the most this server records at once.", overlap))
+			return
+		}
+		if mine >= 500 {
+			fail(w, 409, "You have 500 recordings booked already. Cancel some first.")
+			return
+		}
+		b.Title, b.Desc = clip(b.Title, 200), clip(strings.TrimSpace(b.Desc), 4000)
 		res, err := s.DB.Exec(`INSERT INTO live_recordings(channel_id,channel,title,descr,start,stop,user,rule_id,created_at) VALUES(?,?,?,?,?,?,?,?,?)`,
 			b.ChannelID, chName, b.Title, strings.TrimSpace(b.Desc), b.Start, b.Stop, u.Name, ruleID, now)
 		if err != nil {
@@ -677,4 +692,13 @@ func (s *Server) liveGrid(w http.ResponseWriter, r *http.Request) {
 	var lo, hi sql.NullInt64
 	s.DB.QueryRow(`SELECT MIN(start),MAX(stop) FROM live_programs`).Scan(&lo, &hi)
 	writeJSON(w, 200, map[string]any{"from": from, "to": to, "total": total, "channels": out, "guideFrom": lo.Int64, "guideTo": hi.Int64, "canRecord": s.canRecord(userFrom(r))})
+}
+
+// clip cuts text to at most n characters (not bytes), so a name is never cut inside a letter.
+func clip(t string, n int) string {
+	r := []rune(t)
+	if len(r) <= n {
+		return t
+	}
+	return string(r[:n])
 }

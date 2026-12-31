@@ -184,3 +184,23 @@ func showFromFolder(path, fromFile string) string {
 	}
 	return fromFile
 }
+
+// RealMedia reports whether p, following any links, is a video or audio file. A link in a media
+// folder named like a film but leading somewhere else (Aurora's database, say) is not one, so it
+// is neither listed nor served. Links to films on another drive still work.
+func RealMedia(p string) bool {
+	return realExt(p, func(e string) bool { return VideoExt[e] || AudioExt[e] })
+}
+
+// RealSubtitle is RealMedia for subtitle files next to a film.
+func RealSubtitle(p string) bool {
+	return realExt(p, func(e string) bool { return e == ".srt" || e == ".vtt" })
+}
+
+func realExt(p string, ok func(string) bool) bool {
+	t, err := filepath.EvalSymlinks(p)
+	if err != nil {
+		return false
+	}
+	return ok(strings.ToLower(filepath.Ext(t)))
+}

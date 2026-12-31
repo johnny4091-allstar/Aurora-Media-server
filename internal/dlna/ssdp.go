@@ -130,12 +130,15 @@ func (s *Server) RunSSDP(ctx context.Context) {
 		}
 	}()
 	buf := make([]byte, 2048)
+	answering := make(chan struct{}, 32) // answers being sent at once; more searches wait their turn or are dropped
 	for {
 		n, src, err := conn.ReadFromUDP(buf)
 		if err != nil {
 			return
 		}
-		if !s.Enabled() {
+		// Only devices on the home network are answered: never the internet (where a forged
+		// search would turn this PC into an amplifier for attacks on someone else).
+		if !s.Enabled() || !(src.IP.IsPrivate() || src.IP.IsLoopback() || src.IP.IsLinkLocalUnicast()) {
 			continue
 		}
 		st, mx, ok := ParseSearch(buf[:n])
@@ -146,7 +149,13 @@ func (s *Server) RunSSDP(ctx context.Context) {
 		if ip == "" {
 			continue
 		}
+		select {
+		case answering <- struct{}{}:
+		default:
+			continue
+		}
 		go func(st string, mx int, src *net.UDPAddr, ip string) {
+			defer func() { <-answering }()
 			if mx > 3 {
 				mx = 3
 			}
