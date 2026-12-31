@@ -21,8 +21,9 @@ type probeEntry struct {
 }
 
 var (
-	probeCache sync.Map // path -> probeEntry
-	subLocks   sync.Map // cache file -> *sync.Mutex
+	probeCache sync.Map                 // path -> probeEntry
+	subLocks   sync.Map                 // cache file -> *sync.Mutex
+	subSlots   = make(chan struct{}, 2) // subtitle extractions running at once, for everyone
 )
 
 // probeInfo returns cached ffprobe data for a file (nil if ffprobe is unavailable or fails).
@@ -126,6 +127,13 @@ func (s *Server) embSub(w http.ResponseWriter, r *http.Request) {
 	if _, err := os.Stat(out); err != nil {
 		ctx, cancel := context.WithTimeout(r.Context(), 4*time.Minute)
 		defer cancel()
+		select { // each reads the whole film: a few at a time, however many are asked for
+		case subSlots <- struct{}{}:
+			defer func() { <-subSlots }()
+		case <-ctx.Done():
+			fail(w, 503, "busy, try again")
+			return
+		}
 		tmp := out + ".tmp.vtt"
 		if b, err := exec.CommandContext(ctx, s.ffmpeg(), "-y", "-loglevel", "error", "-i", p, "-map", fmt.Sprintf("0:s:%d", n), "-f", "webvtt", tmp).CombinedOutput(); err != nil {
 			os.Remove(tmp)

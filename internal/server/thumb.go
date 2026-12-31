@@ -1,6 +1,7 @@
 package server
 
 import (
+	"context"
 	"fmt"
 	"net/http"
 	"os"
@@ -37,18 +38,11 @@ func (s *Server) thumb(w http.ResponseWriter, r *http.Request) {
 			at = dur * 0.12
 		}
 		tmp := out + ".tmp.jpg"
-		cmd := exec.Command(s.ffmpeg(), "-y", "-loglevel", "error", "-ss", fmt.Sprint(at), "-i", path, "-frames:v", "1", "-vf", "scale=480:-2", "-q:v", "5", tmp)
-		done := make(chan error, 1)
-		go func() { done <- cmd.Run() }()
-		select {
-		case err := <-done:
-			if err != nil {
-				os.Remove(tmp)
-				http.NotFound(w, r)
-				return
-			}
-		case <-time.After(20 * time.Second):
-			cmd.Process.Kill()
+		ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second) // ends ffmpeg on time, whatever the viewer does
+		err := exec.CommandContext(ctx, s.ffmpeg(), "-y", "-loglevel", "error", "-ss", fmt.Sprint(at), "-i", path, "-frames:v", "1", "-vf", "scale=480:-2", "-q:v", "5", tmp).Run()
+		cancel()
+		if err != nil {
+			os.Remove(tmp)
 			http.NotFound(w, r)
 			return
 		}

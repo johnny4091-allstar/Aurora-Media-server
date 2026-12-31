@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"fmt"
 	"github.com/johnny4091-allstar/aurora-media-server/internal/probe"
+	"github.com/johnny4091-allstar/aurora-media-server/internal/scanner"
 	"github.com/johnny4091-allstar/aurora-media-server/internal/transcode"
 	"net/http"
 	"net/url"
@@ -163,7 +164,7 @@ func (s *Server) getMedia(w http.ResponseWriter, r *http.Request) {
 func (s *Server) mediaPath(r *http.Request) (string, bool) {
 	var p string
 	err := s.DB.QueryRow(`SELECT path FROM media WHERE id=?`, pathID(r)).Scan(&p)
-	return p, err == nil
+	return p, err == nil && scanner.RealMedia(p) // a link changed since the scan to lead elsewhere is not served
 }
 
 var hlsName = regexp.MustCompile(`^(index\.m3u8|init\.mp4|seg\d{5}\.(ts|m4s))$`)
@@ -420,7 +421,7 @@ func sidecarSubs(video string) []string {
 		if e.IsDir() || len(n) <= len(stem) || !strings.EqualFold(n[:len(stem)], stem) {
 			continue
 		}
-		if ext := strings.ToLower(filepath.Ext(n)); ext == ".srt" || ext == ".vtt" {
+		if ext := strings.ToLower(filepath.Ext(n)); (ext == ".srt" || ext == ".vtt") && scanner.RealSubtitle(filepath.Join(dir, n)) {
 			out = append(out, filepath.Join(dir, n))
 		}
 	}

@@ -60,6 +60,7 @@ func (m *Manager) Dir(key, input string, o Options) (string, error) {
 		return "", err
 	}
 	dir := filepath.Join(m.TempDir, key)
+	os.RemoveAll(dir) // what a conversion that failed left behind
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return "", err
 	}
@@ -72,8 +73,19 @@ func (m *Manager) Dir(key, input string, o Options) (string, error) {
 		cancel()
 		return "", err
 	}
-	go func() { cmd.Wait() }()
-	m.subs[key] = &session{dir: dir, cancel: cancel, lastUsed: time.Now()}
+	s := &session{dir: dir, cancel: cancel, lastUsed: time.Now()}
+	m.subs[key] = s
+	go func() {
+		// A conversion that failed by itself (not one Aurora stopped) is forgotten, so asking
+		// again starts it afresh instead of waiting on one that will never produce anything.
+		if err := cmd.Wait(); err != nil && ctx.Err() == nil {
+			m.mu.Lock()
+			if m.subs[key] == s {
+				delete(m.subs, key)
+			}
+			m.mu.Unlock()
+		}
+	}()
 	return dir, nil
 }
 

@@ -59,11 +59,12 @@ func main() {
 }
 
 func run(ctx context.Context, dataDir string, port int, restart func()) error {
+	os.MkdirAll(dataDir, 0o700)
+	protect(dataDir) // before reading anything in it
 	cfg, err := requests.LoadConfig(dataDir)
 	if err != nil {
 		return err
 	}
-	protect(dataDir)
 	if port > 0 && port != cfg.Port {
 		cfg.Port = port
 		cfg.Save()

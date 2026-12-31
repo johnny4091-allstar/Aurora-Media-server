@@ -5,6 +5,7 @@ Usage: emulator_test.py <apk> <server data dir> <screenshot dir>
 The server must already run on the host's port 2026 (10.0.2.2 from the emulator) with an
 administrator "admin" / "secret123".
 """
+import json
 import os
 import re
 import sqlite3
@@ -543,6 +544,25 @@ else:
     print("note: the remote did not reach search on the way up (at %s)" % focus())
 
 hide_keyboard()
+# 7c. More free TV: the home screen's row of free apps. None is installed on the test device, so OK
+# on one offers to get it (or, with no app store on the device, says so); Back closes that.
+cdp.eval("document.activeElement && document.activeElement.blur(), location.hash = '/', 1")
+cdp.wait("document.querySelectorAll('[data-free]').length > 0", "the More free TV row is not on the home screen")
+free = json.loads(cdp.eval("AuroraApp.freeApps()"))
+ids = [a["id"] for a in free["apps"]]
+if ids != ["tubi", "pluto", "redbull", "nasa"] or any(a["installed"] for a in free["apps"]):
+    sys.exit("FAIL: the app's free apps: %s" % free)
+if cdp.eval("[...document.querySelectorAll('[data-free]')].map(e => e.dataset.free).join()") != "tubi,pluto,redbull,nasa":
+    sys.exit("FAIL: the More free TV row: %s" % cdp.eval("[...document.querySelectorAll('[data-free]')].map(e => e.dataset.free).join()"))
+cdp.eval("(() => { const t = document.querySelector('[data-free=\"tubi\"]'); t.scrollIntoView({ block: 'center' }); t.focus(); return 1; })()")
+time.sleep(1)
+key(DPAD_CENTER)
+cdp.wait("!document.querySelector('#modal').hidden && /Tubi isn.t on this (TV|device) yet/.test(document.querySelector('#mbody').innerText)", "OK on Tubi did not offer to get it")
+shot("7c-free-tv")
+key(BACK)
+cdp.wait("document.querySelector('#modal').hidden", "Back did not close the get-the-app dialog")
+print("ok: More free TV: four free apps (store: %s); OK offers to get one that is not installed, Back closes it" % free["store"])
+
 # 8. Back at the top level offers changing server; choosing it returns to the connect screen.
 key(BACK)
 time.sleep(2)

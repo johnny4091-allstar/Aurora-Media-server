@@ -63,6 +63,14 @@ The app shows its own screens with Aurora 1.0.27 or newer on your server; with a
 
 If the PC with Aurora is off when you open the app, it says it **can't reach** the server, and keeps trying by itself every few seconds: switch the PC on and the app carries on.
 
+## More free TV
+
+The home screen has a **More free TV** row with free apps made by other companies: **Tubi**, **Pluto TV**, **Red Bull TV** and **NASA+** (in the NASA app). Choose one to open it. Its shows play in that app; open Aurora again to come back.
+
+If an app isn't on the TV or phone yet, its tile says `Get the app`. Choosing it opens the app's page in Google Play (on a Fire TV, the Amazon Appstore), where you can install it for free. Aurora never installs anything itself. Some of these apps are not offered in every country.
+
+Don't want the row? Turn it off for yourself under `My preferences`, `Home`. An administrator can turn it off for everyone, or leave out some of the apps, under `Settings`, `Phones & TVs`.
+
 ## Updates
 
 When there is a new version, the app says **Update available** as it starts. Choose `Update`. The first time, Android asks you to allow updates from Aurora: choose `Open settings`, switch it on, and go back.

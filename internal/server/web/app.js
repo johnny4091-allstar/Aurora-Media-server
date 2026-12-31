@@ -7,6 +7,7 @@ let PC = 'PC';
 const egPath = (win, other) => status.os && status.os !== 'windows' ? other : win;
 const enc = encodeURIComponent, undo = s => { try { return decodeURIComponent(s); } catch { return s; } }; // a stray "%" in a link must not stop the page
 const IC = {
+  download: 'M5 20h14v-2H5v2zM19 9h-4V3H9v6H5l7 7 7-7z',
   key: 'M12.65 10A5.99 5.99 0 0 0 7 6c-3.31 0-6 2.69-6 6s2.69 6 6 6a5.99 5.99 0 0 0 5.65-4H17v4h4v-4h2v-4H12.65zM7 14c-1.1 0-2-.9-2-2s.9-2 2-2 2 .9 2 2-.9 2-2 2z',
   clock: 'M11.99 2C6.47 2 2 6.48 2 12s4.47 10 9.99 10C17.52 22 22 17.52 22 12S17.52 2 11.99 2zM12 20c-4.42 0-8-3.58-8-8s3.58-8 8-8 8 3.58 8 8-3.58 8-8 8zm.5-13H11v6l5.25 3.15.75-1.23-4.5-2.67z',
   db: 'M2 20h20v-4H2v4zm2-3h2v2H4v-2zM2 4v4h20V4H2zm4 3H4V5h2v2zm-4 7h20v-4H2v4zm2-3h2v2H4v-2z',
@@ -47,6 +48,9 @@ const IC = {
   spark: 'M10 3l1.9 5.6L17.5 10.5l-5.6 1.9L10 18l-1.9-5.6L2.5 10.5l5.6-1.9zM18 13l.95 2.55L21.5 16.5l-2.55.95L18 20l-.95-2.55L14.5 16.5l2.55-.95zM18 2l.7 1.8 1.8.7-1.8.7L18 7l-.7-1.8-1.8-.7 1.8-.7z',
   calendar: 'M19 4h-1V2h-2v2H8V2H6v2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2zm0 16H5V10h14v10zm0-12H5V6h14v2zM7 12h5v5H7z'
 };
+// A picture's address as a CSS url(): quotes and backslashes would end the CSS text early, so they
+// are written as %-codes (which mean the same in an address).
+const cssURL = u => `url("${String(u || '').replace(/["'\\\n\r]/g, c => ({ '"': '%22', "'": '%27', '\\': '%5C' })[c] || '')}")`;
 const ic = (n, sz = 22) => `<svg viewBox="0 0 24 24" width="${sz}" height="${sz}" fill="currentColor" aria-hidden="true"><path d="${IC[n]}"/></svg>`;
 const clock = s => { s = Math.max(0, Math.round(s || 0)); const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = s % 60; return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(x).padStart(2, '0'); };
 const dur = s => { s = Math.round(s || 0); if (!s) return ''; if (s < 60) return s + 's'; const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60); return h ? `${h}h ${m}m` : `${m}m`; };
@@ -304,10 +308,50 @@ window.addEventListener('hashchange', () => {
   }
   if (P.id && !P.casting) closePlayer(); closeLive(); if (!$('#modal').hidden) closeModal(); $$('.popup').forEach(p => p.remove()); if (me) route(); });   // Back closes the player and any dialog
 
+/* ---------- More free TV, in the Android and Fire TV app ---------- */
+// Free apps made by their own companies. A tile opens the app when it is on the device, or its page
+// in the device's app store (Google Play, or the Amazon Appstore on a Fire TV); the shows stay in
+// those apps. Names on plain tiles, not the companies' logos. The app (AuroraApp) knows which are
+// installed; the server keeps which ones the administrator shows (Settings, Phones & TVs).
+const FREE_TV = [
+  { id: 'tubi', name: 'Tubi', about: 'Free films and series', bg: '#1c1640,#4b3fb0' },
+  { id: 'pluto', name: 'Pluto TV', about: 'Free live channels', bg: '#0a2a3a,#1f8fae' },
+  { id: 'redbull', name: 'Red Bull TV', about: 'Sport, music and adventure', bg: '#2b0d1a,#b2335f' },
+  { id: 'nasa', name: 'NASA+', about: 'Space, science and launches', app: 'the NASA app', bg: '#07102a,#2c4fa8' },
+];
+const freeHere = () => !!(window.AuroraApp && AuroraApp.freeApps);
+function freeState() { try { return JSON.parse(AuroraApp.freeApps()); } catch (e) { return { store: 'none', apps: [] }; } }
+const freeCard = (a, on) => `<a class="card w free" data-free="${a.id}" tabindex="0" role="button" aria-label="${esc(a.name)}: ${on ? 'opens the app' : 'get the app'}">
+  <div class="thumb fr" style="background:linear-gradient(135deg,${a.bg})"><span>${esc(a.name)}</span></div>
+  <div class="t">${esc(a.name)}</div><div class="s">${esc(a.about)}</div><div class="s ${on ? 'frok' : 'frget'}">${on ? (TV ? '● On this TV' : '● Installed') : '↓ Get the app'}</div></a>`;
+async function freeRow() {
+  if (!freeHere()) return '';
+  const set = await api('/freetv').catch(() => ({ on: true, hide: [] })); // a server from before this setting: all of them
+  if (!set.on) return '';
+  const have = new Map(freeState().apps.map(a => [a.id, a.installed]));
+  const list = FREE_TV.filter(a => have.has(a.id) && !(set.hide || []).includes(a.id));
+  return list.length ? row('More free TV', list.map(a => freeCard(a, have.get(a.id))).join(''))
+    .replace('<h2>More free TV</h2>', '<h2>More free TV<span class="rowsub">Free apps, opened from Aurora</span></h2>') : '';
+}
+function freeOpen(id) {
+  const a = FREE_TV.find(x => x.id === id);
+  if (!a || !freeHere()) return;
+  if (AuroraApp.openFreeApp(id) === 'ok') return; // coming back to Aurora draws the page again
+  const where = TV ? 'TV' : 'device', store = { google: 'Google Play', amazon: 'the Amazon Appstore' }[freeState().store], what = a.app || a.name;
+  modal(`<div class="frmodal"><div class="frtile" style="background:linear-gradient(135deg,${a.bg})"><span>${esc(a.name)}</span></div>
+    <h2>${esc(a.name)} isn't on this ${where} yet</h2>
+    ${store ? `<p>${esc(a.name)} is free.${a.app ? ` It's in ${esc(a.app)}.` : ''} Get it from ${store}, then come back here: it opens straight from the More free TV row.</p>
+    <div class="frow"><button id="frget">${ic('download')}&nbsp;Get ${esc(what)}</button><button class="ghost" data-close>Not now</button></div>
+    <p class="mut">Aurora only opens the store's page. Nothing is installed unless you choose to install it there.</p>`
+    : `<p>This ${where} has no app store Aurora can open. Look for ${esc(what)} in its own app store.</p><div class="frow"><button class="ghost" data-close>OK</button></div>`}</div>`);
+  const g = $('#frget');
+  if (g) g.onclick = () => { const r = AuroraApp.getFreeApp(id); closeModal(); if (r !== 'ok') toast(`This ${where} has no app store Aurora can open.`, { type: 'error' }); };
+}
+
 /* ---------- pages ---------- */
 async function pageHome() {
   document.title = 'Home · Aurora'; afterRender = () => { };
-  const [cont, next, movies, eps, shows] = await Promise.all([api('/continue'), api('/nextup'), api('/media?kind=movie&sort=recent&limit=20'), api('/media?kind=show&sort=recent&limit=20'), api('/shows')]);
+  const [cont, next, movies, eps, shows, free] = await Promise.all([api('/continue'), api('/nextup'), api('/media?kind=movie&sort=recent&limit=20'), api('/media?kind=show&sort=recent&limit=20'), api('/shows'), freeRow()]);
   const libOf = kind => libs.find(l => l.kind === kind), href = kind => libOf(kind) ? '#/lib/' + libOf(kind).id : '';
   // Featured: a mix of the newest movies and shows, those with wide artwork first.
   const best = list => list.filter(f => f.art).sort((a, b) => b.real - a.real);
@@ -321,6 +365,7 @@ async function pageHome() {
     <div class="fdots">${feats.map((_, i) => `<button data-feat="${i}" aria-label="Featured ${i + 1}"></button>`).join('')}</div></section>`;
   if (cont.length && !hid.has('continue')) out += row('Continue Watching', cont.map(m => cardItem(m, { ratio: 'w', play: true })).join(''));
   if (next.length && !hid.has('nextup')) out += row('Next Up', next.map(m => cardItem(m, { ratio: 'w' })).join(''));
+  if (free && !hid.has('freetv')) out += free;
   if (movies.length && !hid.has('movies')) out += row('Recently Added Movies', movies.map(m => cardItem(m, { ratio: ratioOf(movies) })).join(''), href('movie'));
   if (shows.length && !hid.has('shows')) out += row('TV Shows', shows.map(s => cardShow(s, !shows.some(x => x.poster))).join(''), href('show'));
   if (eps.length && !hid.has('episodes')) out += row('Recently Added Episodes', eps.map(m => cardItem(m, { ratio: 'w' })).join(''), href('show'));
@@ -336,7 +381,7 @@ async function pageHome() {
     const show = i => {
       cur = (i + feats.length) % feats.length; const f = feats[cur], bgs = $$('#feat .fbg');
       const back = bgs.find(b => !b.classList.contains('on')) || bgs[0];
-      back.style.backgroundImage = `url("${f.art.replace(/"/g, '%22')}")`; $('#fart').innerHTML = artFor(f.title); back.classList.toggle('soft', !f.real);
+      back.style.backgroundImage = cssURL(f.art); $('#fart').innerHTML = artFor(f.title); back.classList.toggle('soft', !f.real);
       bgs.forEach(b => b.classList.toggle('on', b === back));
       $('#fin').innerHTML = `<div class="ftag"><i></i>New on Aurora</div><h1 class="ftitle">${esc(f.title)}</h1>
         <div class="fmeta">${metaLine(f.tags, f.rating)}</div><div class="fchips" id="fchips"></div>
@@ -378,7 +423,7 @@ async function pageForYou() {
   const f = m ? { key: 'media:' + m.id, title: m.title, art: m.backdrop || thumbOf(m), real: !!m.backdrop, overview: m.overview, href: '#/item/' + m.id, rating: m.rating, tags: [m.year, m.genres, dur(m.duration)] }
     : { key: 'show:' + sh.name, title: sh.name, art: showArt(sh), real: !!sh.backdrop, overview: sh.overview, href: '#/show/' + enc(sh.name), rating: sh.rating, tags: [sh.year, sh.genres, showSub(sh).split(' · ').pop()] };
   afterRender = () => { if (m) techChips(m.id).then(c => { if ($('#fchips')) $('#fchips').innerHTML = c; }); };
-  return `<div class="hero big spot"><div class="bd ${f.real ? 'clear' : ''}" style="background-image:url('${esc(f.art)}')"></div><div class="in"><div class="info">
+  return `<div class="hero big spot"><div class="bd ${f.real ? 'clear' : ''}" style="background-image:${esc(cssURL(f.art))}"></div><div class="in"><div class="info">
     <div class="ftag"><i></i>${rows[0].title === 'Picked for you' ? 'Top pick for you' : 'A good place to start'}</div><h1>${esc(f.title)}</h1>
     <div class="fmeta">${metaLine(f.tags.filter(Boolean), f.rating)}</div><div class="fchips" id="fchips"></div>
     ${f.overview ? `<p class="overview">${esc(f.overview)}</p>` : ''}
@@ -503,7 +548,7 @@ async function pageItem(id) {
   const ep = m.kind === 'show' ? `<p class="epline">Season ${m.season} · Episode ${m.episode}${m.title && m.title !== m.show ? ' — ' + esc(m.title) : ''}</p>` : '';
   const tags = [m.year, m.genres, m.duration ? dur(m.duration) : ''].filter(Boolean);
   const round = (id2, icon, tip, extra = '') => `<button class="round" ${id2 ? `id="${id2}"` : ''} aria-label="${tip}" data-tip="${tip}" ${extra}>${ic(icon, 24)}</button>`;
-  return `<div class="hero big"><div class="bd ${m.backdrop ? 'clear' : ''}" style="background-image:url('${esc(m.backdrop || src)}')"></div><div class="in">
+  return `<div class="hero big"><div class="bd ${m.backdrop ? 'clear' : ''}" style="background-image:${esc(cssURL(m.backdrop || src))}"></div><div class="in">
     <div class="pic ${m.poster ? '' : 'w'}">${phArt(title, !!m.poster)}${imgTag(m.poster || m.backdrop || src)}</div>
     <div class="info"><h1>${esc(title)}</h1>${ep}
     <div class="fmeta">${metaLine(tags, m.rating)}${m.watched ? '<i class="dot"></i><span>✓ Watched</span>' : ''}</div><div class="fchips" id="tchips"></div>
@@ -546,7 +591,7 @@ async function pageShow(name) {
   };
   const years = eps.map(e => e.year).filter(Boolean), y0 = years.length ? Math.min(...years) : 0;
   const tags = [y0, first.genres, `${seasons.filter(x => x > 0).length || seasons.length} Season${seasons.length > 1 ? 's' : ''}`, left === 0 ? '✓ All watched' : `${left} unwatched`];
-  return `<div class="hero big"><div class="bd ${first.backdrop ? 'clear' : ''}" style="background-image:url('${esc(first.backdrop || first.poster || thumbOf(first))}')"></div><div class="in"><div class="pic">${phArt(name, true)}${imgTag(first.poster || thumbOf(first))}</div>
+  return `<div class="hero big"><div class="bd ${first.backdrop ? 'clear' : ''}" style="background-image:${esc(cssURL(first.backdrop || first.poster || thumbOf(first)))}"></div><div class="in"><div class="pic">${phArt(name, true)}${imgTag(first.poster || thumbOf(first))}</div>
     <div class="info"><h1>${esc(name)}</h1><div class="fmeta">${metaLine(tags, first.rating)}</div>
     <p class="overview">${esc(first.overview || '')}</p>
     <div class="actions"><button id="a-play" class="big">${ic('play', 22)}&nbsp;${next.position > 10 ? 'Resume' : left === eps.length ? 'Play' : 'Play next'} S${next.season} · E${next.episode}</button>${listBtn('show:' + name, 'round')}${me.admin ? `<button class="round" id="a-fix" aria-label="Fix match" data-tip="Fix match">${ic('edit', 24)}</button>` : ''}${can(PM.issues) ? `<button class="round" id="a-report" aria-label="Report a problem" data-tip="Report a problem">${ic('flag', 24)}</button>` : ''}</div></div></div></div>
@@ -585,6 +630,8 @@ document.addEventListener('click', e => {
   if (li) { e.preventDefault(); e.stopPropagation(); toggleList(li.dataset.list).catch(x => toast(x.message, { type: 'error' })); return; }
   const ps = e.target.closest('[data-playshow]');
   if (ps) { e.preventDefault(); playShow(ps.dataset.playshow); return; }
+  const fr = e.target.closest('[data-free]');
+  if (fr) { e.preventDefault(); freeOpen(fr.dataset.free); return; }
   const p = e.target.closest('[data-play]');
   if (p) { e.preventDefault(); playById(+p.dataset.play); }
   if (!e.target.closest('.searchbox')) $('#sres').hidden = true;
@@ -1692,6 +1739,7 @@ async function adminPage(tab, nid) {
   /* ----- my preferences ----- */
   if (tab === 'home') {
     const rows = [['featured', 'Featured banner', 'The large rotating picture at the top.'], ['continue', 'Continue Watching', 'Things you started and did not finish.'], ['nextup', 'Next Up', 'The next episode of shows you are watching.'],
+      ['freetv', 'More free TV', 'Free apps such as Tubi and Pluto TV. In the Android and Fire TV app.'],
       ['movies', 'Recently Added Movies', ''], ['shows', 'TV Shows', ''], ['episodes', 'Recently Added Episodes', ''], ['browse', 'Browse', 'Shortcuts to each library and My List.']];
     const hid = new Set(prefs.hideRows || []);
     afterRender = () => $$('[data-row]').forEach(c => c.onchange = () => { c.checked ? hid.delete(c.dataset.row) : hid.add(c.dataset.row); savePrefs({ hideRows: [...hid] }); });
@@ -1967,13 +2015,16 @@ async function adminPage(tab, nid) {
   }
 
   if (tab === 'remote') {
-    const [st, s] = await Promise.all([api('/remote'), api('/settings')]);
+    const [st, s, ft] = await Promise.all([api('/remote'), api('/settings'), api('/freetv').catch(() => null)]);
     const lan = (status.castTargets || []);
     const sec = `https://${location.hostname}:${status.httpsPort}/`;
     afterRender = () => {
       if ($('#ra')) $('#ra').onchange = async () => { await api('/remote', 'POST', { enabled: $('#ra').checked }).catch(e => alert(e.message)); route(); };
       const again = $('#raretry'); if (again) again.onclick = async () => { await api('/remote', 'POST', { enabled: true }); route(); };
       if (st.state === 'working' && location.hash === '#/admin/remote') setTimeout(() => { if (location.hash === '#/admin/remote') route(); }, 2500);
+      const saveFree = () => api('/freetv', 'PUT', { on: $('#fto').checked, hide: $$('[data-fta]').filter(c => !c.checked).map(c => c.dataset.fta) })
+        .then(() => toast('Saved')).catch(e => toast(e.message, { type: 'error' }));
+      if ($('#fto')) { $('#fto').onchange = saveFree; $$('[data-fta]').forEach(c => c.onchange = saveFree); }
     };
     const box = st.state === 'ok' ? `<div class="note ok"><b>It works.</b> ${esc(st.message)}</div><p>Address to use when you are away from home:</p><div class="addr"><a href="${esc(st.url)}"><code>${esc(st.url)}</code></a></div>
       <ul class="tips"><li>Test it with the phone's Wi-Fi <b>turned off</b>. Many routers do not allow this address from inside the home.</li>
@@ -1988,6 +2039,10 @@ async function adminPage(tab, nid) {
     <p class="mut">The app plays more formats without conversion and updates itself. Download it on the phone or TV, install it, then enter this server's address and your username and password.</p>
     <p><a href="https://github.com/johnny4091-allstar/Aurora-Media-server/releases/latest/download/Aurora-android.apk"><button class="ghost">Download the Android app</button></a></p>
     <p class="mut">Android asks once for permission to install apps from your browser.</p></div>
+    <div class="panel"><h2>More free TV</h2>
+    <p class="mut">A row on the home screen of the Android and Fire TV app. Each tile opens a free app made by its own company, and the shows play there. If an app isn't on the TV yet, the tile offers to get it from the TV's app store (Google Play, or the Amazon Appstore on a Fire TV).</p>
+    ${ft ? sw('fto', ft.on, 'Show the More free TV row') + `<div class="panel flush">${FREE_TV.map(a => `<label class="hrow pick"><div class="g"><b>${esc(a.name)}</b><span>${esc(a.about)}${a.app ? ', in ' + esc(a.app) : ''}</span></div><input type="checkbox" class="sw" data-fta="${a.id}" ${(ft.hide || []).includes(a.id) ? '' : 'checked'} aria-label="${esc(a.name)}"></label>`).join('')}</div>`
+      : `<div class="note warn">Update Aurora on this ${PC} to choose these.</div>`}</div>
     <div class="panel"><h2><span class="step">3</span>Away from home</h2>
     ${passLocked() ? `<div class="note warn">Watching away from home is part of Aurora Pass. <a class="acc" href="#/admin/pass">Enter your key</a></div>` : sw('ra', st.enabled, 'Let me reach Aurora from the internet')}
     <p class="mut">Aurora asks your router to pass the secure port (${status.httpsPort}) to this ${PC}. Anyone on the internet can then reach the sign-in page, so give every user a strong password. Sign-in locks for 15 minutes after 10 wrong passwords.</p>
@@ -2176,7 +2231,7 @@ const FOCUSABLE = 'a.card, a[href], button:not([disabled]), input:not([type=hidd
 // Stops inside another stop that the remote still reaches (right from the row they are in).
 const INNER = '.eplist>div button';
 // Plain things a remote presses with OK.
-const PRESS = '[data-play]:not(button):not(a[href]), .tracks>div, .eplist>div, .chip[data-s], [data-pick], .chan, .popup>div, input[type=checkbox], input[type=radio], [data-fs], #sres [data-all], label.enc';
+const PRESS = '[data-play]:not(button):not(a[href]), [data-free], .tracks>div, .eplist>div, .chip[data-s], [data-pick], .chan, .popup>div, input[type=checkbox], input[type=radio], [data-fs], #sres [data-all], label.enc';
 function visibleFocusables(free) {
   const box = free ? null : $('.popup') || (!$('#modal').hidden ? $('#modal') : $('#bellpanel')); // an open menu or dialog keeps the remote inside it
   const list = $$(FOCUSABLE).filter(el => {

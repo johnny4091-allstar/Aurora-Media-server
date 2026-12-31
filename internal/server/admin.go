@@ -33,12 +33,17 @@ func (s *Server) addUser(w http.ResponseWriter, r *http.Request) {
 		creds
 		Admin bool `json:"admin"`
 	}
-	if !readJSON(r, &b) || strings.TrimSpace(b.Name) == "" || len(b.Password) < 6 {
-		fail(w, 400, "name required and password must be at least 6 characters")
+	if !readJSON(r, &b) || strings.TrimSpace(b.Name) == "" || len(b.Password) < 6 || len(b.Password) > 72 {
+		fail(w, 400, "a name is needed, and the password must be 6 to 72 characters")
 		return
 	}
 	if err := s.createUser(b.creds, b.Admin); err != nil {
-		fail(w, 409, "user already exists")
+		var n int
+		if s.DB.QueryRow(`SELECT COUNT(*) FROM users WHERE name=?`, strings.TrimSpace(b.Name)).Scan(&n); n > 0 {
+			fail(w, 409, "user already exists")
+		} else {
+			fail(w, 500, err.Error())
+		}
 		return
 	}
 	writeJSON(w, 201, map[string]bool{"ok": true})
@@ -74,7 +79,11 @@ type settings struct {
 
 func (s *Server) getSettings(w http.ResponseWriter, r *http.Request) {
 	c := s.Cfg
-	writeJSON(w, 200, settings{c.FFmpegPath, c.TMDBKey, c.UpdateRepo, c.AutoUpdate, c.ScanMinutes, c.HTTPSPort, c.HWEncoder, c.DLNAEnabled, c.DLNAName, c.TLSCert, c.TLSKey, s.ffmpeg() != "", updater.FFmpegStatus(), meta.BuiltinKey != "", c.ServerName})
+	c.Lock() // read together, not while Settings is being saved
+	st := settings{c.FFmpegPath, c.TMDBKey, c.UpdateRepo, c.AutoUpdate, c.ScanMinutes, c.HTTPSPort, c.HWEncoder, c.DLNAEnabled, c.DLNAName, c.TLSCert, c.TLSKey, false, "", meta.BuiltinKey != "", c.ServerName}
+	c.Unlock()
+	st.FFmpegFound, st.FFmpegState = s.ffmpeg() != "", updater.FFmpegStatus()
+	writeJSON(w, 200, st)
 }
 
 func (s *Server) putSettings(w http.ResponseWriter, r *http.Request) {
@@ -95,7 +104,7 @@ func (s *Server) putSettings(w http.ResponseWriter, r *http.Request) {
 		c.DLNAName = strings.TrimSpace(b.DLNAName)
 	}
 	c.Unlock()
-	s.Upd.Repo = c.UpdateRepo
+	s.Upd.SetRepo(c.UpdateRepo)
 	if err := c.Save(); err != nil {
 		fail(w, 500, err.Error())
 		return

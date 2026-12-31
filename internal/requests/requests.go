@@ -704,6 +704,21 @@ func (s *Server) sendRequest(id int64) {
 		}
 		return def
 	}
+	// A folder chosen with the request must be one of the service's own root folders: Radarr
+	// and Sonarr would otherwise make whatever folder they are given.
+	if o.Root != "" {
+		ok := false
+		if fs, err := c.Folders(ctx); err == nil {
+			for _, f := range fs {
+				if f.Path == o.Root {
+					ok = true
+				}
+			}
+		}
+		if !ok {
+			o.Root = ""
+		}
+	}
 	var err error
 	if o.Kind == "movie" {
 		err = c.AddMovie(ctx, arr.MovieOpts{TMDBID: o.TMDBID, Profile: pick(o.Profile, sv.Profile), Root: pickS(o.Root, sv.Root), MinAvail: sv.MinAvail, Tags: sv.Tags, Search: sv.Search})

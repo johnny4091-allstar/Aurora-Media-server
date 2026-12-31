@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/johnny4091-allstar/aurora-media-server/internal/webguard"
 	"io"
 	"log"
 	"mime"
@@ -147,7 +148,7 @@ func setAgentState(id string, err error) {
 	}
 }
 
-var agentHTTP = &http.Client{Timeout: 20 * time.Second}
+var agentHTTP = &http.Client{Timeout: 20 * time.Second, CheckRedirect: webguard.SameHostRedirects}
 
 func post(ctx context.Context, u string, body any, hdr map[string]string) error {
 	var rd io.Reader

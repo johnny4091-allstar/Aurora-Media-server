@@ -12,10 +12,12 @@ import (
 	"embed"
 	"encoding/hex"
 	"encoding/json"
+	"github.com/johnny4091-allstar/aurora-media-server/internal/webguard"
 	"io/fs"
 	"log"
 	"net"
 	"net/http"
+	"net/url"
 	"runtime"
 	"strconv"
 	"strings"
@@ -142,7 +144,7 @@ func (s *Server) Handler() http.Handler {
 		}
 		static.ServeHTTP(w, r)
 	})
-	return mux
+	return webguard.Protect(mux)
 }
 
 // ---- background work ----
@@ -246,9 +248,17 @@ func (s *Server) auth(admin bool, h http.HandlerFunc) http.Handler {
 			found := false
 			if id, _ := strconv.ParseInt(r.Header.Get("X-Api-User"), 10, 64); id > 0 {
 				found = s.userByID(id, &u)
-				if !found { // someone new in Aurora
+				// Aurora says who has that number now: someone else than the one remembered
+				// (a number freed by deleting someone, given to a new person) means looking again.
+				name, _ := url.QueryUnescape(r.Header.Get("X-Api-User-Name"))
+				adm := r.Header.Get("X-Api-User-Admin")
+				stale := found && (name != "" && !strings.EqualFold(name, u.Name) || adm != "" && adm != strconv.FormatBool(u.Admin))
+				if !found || stale { // someone new in Aurora, or changed
 					s.syncUsers(r.Context())
 					found = s.userByID(id, &u)
+					if found && name != "" && !strings.EqualFold(name, u.Name) {
+						found = false // still not the same person: refuse rather than guess
+					}
 				}
 			} else {
 				found = s.DB.QueryRow(`SELECT id,name,admin FROM users WHERE admin=1 ORDER BY id LIMIT 1`).Scan(&u.ID, &u.Name, &u.Admin) == nil
@@ -302,6 +312,10 @@ func (s *Server) setup(w http.ResponseWriter, r *http.Request) {
 		fail(w, 403, "For safety, Aurora Requests is set up on the PC it runs on: open http://localhost:"+strconv.Itoa(s.Cfg.Port)+" there.")
 		return
 	}
+	if !webguard.ThisPC(r) { // a website's own name pointed at this PC (DNS rebinding)
+		fail(w, 403, "To set Aurora Requests up, open it by this PC's address, such as http://localhost:"+strconv.Itoa(s.Cfg.Port)+".")
+		return
+	}
 	var b struct {
 		URL      string `json:"url"`
 		Name     string `json:"name"`
@@ -337,7 +351,7 @@ func (s *Server) setup(w http.ResponseWriter, r *http.Request) {
 	s.fetchArtKey(ctx)
 	s.upsertUser(me)
 	s.logEvent("setup", "info", me.Name, "Aurora Requests was connected to "+normURL(b.URL), "")
-	s.startSession(w, me.ID)
+	s.startSession(w, r, me.ID)
 	writeJSON(w, 200, user{me.ID, me.Name, me.Admin})
 }
 
@@ -371,7 +385,7 @@ func (s *Server) login(w http.ResponseWriter, r *http.Request) {
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), 20*time.Second)
 	defer cancel()
-	u, err := s.aurora().verify(ctx, strings.TrimSpace(b.Name), b.Password)
+	u, err := s.aurora().verify(ctx, strings.TrimSpace(b.Name), b.Password, ip)
 	if err != nil {
 		if err == errWrongLogin {
 			fail(w, 401, "wrong name or password")
@@ -385,18 +399,18 @@ func (s *Server) login(w http.ResponseWriter, r *http.Request) {
 	s.limiter.reset(who)
 	s.limiter.undo("ip|" + ip)
 	s.upsertUser(u)
-	s.startSession(w, u.ID)
+	s.startSession(w, r, u.ID)
 	writeJSON(w, 200, user{u.ID, u.Name, u.Admin})
 }
 
-func (s *Server) startSession(w http.ResponseWriter, uid int64) {
+func (s *Server) startSession(w http.ResponseWriter, r *http.Request, uid int64) {
 	b := make([]byte, 32)
 	rand.Read(b)
 	tok := hex.EncodeToString(b)
 	exp := time.Now().Add(30 * 24 * time.Hour)
 	s.DB.Exec(`DELETE FROM sessions WHERE expires<?`, time.Now().Unix())
 	s.DB.Exec(`INSERT INTO sessions(token,user_id,expires) VALUES(?,?,?)`, tok, uid, exp.Unix())
-	http.SetCookie(w, &http.Cookie{Name: "aurora_requests", Value: tok, Path: "/", Expires: exp, HttpOnly: true, SameSite: http.SameSiteLaxMode})
+	http.SetCookie(w, &http.Cookie{Name: "aurora_requests", Value: tok, Path: "/", Expires: exp, HttpOnly: true, SameSite: http.SameSiteLaxMode, Secure: r.TLS != nil})
 }
 
 func (s *Server) logout(w http.ResponseWriter, r *http.Request) {
@@ -614,7 +628,7 @@ func (l *limiter) reset(key string) {
 func localSetup(r *http.Request) bool {
 	host, _, _ := net.SplitHostPort(r.RemoteAddr)
 	ip := net.ParseIP(host)
-	if ip == nil {
+	if ip == nil || webguard.Proxied(r) { // through a proxy on this PC, anyone on the internet looks local
 		return false
 	}
 	return ip.IsLoopback() || runtime.GOOS != "windows" && (ip.IsPrivate() || ip.IsLinkLocalUnicast())

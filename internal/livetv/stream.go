@@ -55,9 +55,18 @@ type Streams struct {
 	FFprobe func() string
 	Encoder func() string
 
+	Max int // channels converted at once, for everyone together; 0 = MaxStreams
+
 	mu   sync.Mutex
 	subs map[int64]*session
 }
+
+// MaxStreams is how many channels are converted at once when Max is not set: each one is an
+// ffmpeg and a connection to the provider (or a tuner).
+const MaxStreams = 6
+
+// ErrBusy is returned when that many channels are already being watched.
+var ErrBusy = errors.New("too many channels are being watched at once on this server: stop one, then try again")
 
 func NewStreams(dir string, ffmpeg, ffprobe, encoder func() string) *Streams {
 	os.RemoveAll(dir)
@@ -86,7 +95,7 @@ func (m *Streams) probe(ctx context.Context, input string) Layout {
 	if isHTTP(input) {
 		args = append(args, "-user_agent", UserAgent)
 	}
-	args = append(args, "-analyzeduration", "3000000", "-probesize", "3000000", "-show_entries", "stream=codec_type,codec_name,field_order", "-of", "json", input)
+	args = append(args, "-analyzeduration", "3000000", "-probesize", "3000000", "-show_entries", "stream=codec_type,codec_name,field_order", "-of", "json", "-i", input) // -i: never read as an option
 	out, err := exec.CommandContext(c, bin, args...).Output()
 	if err != nil {
 		return Layout{}
@@ -113,6 +122,19 @@ func (m *Streams) probe(ctx context.Context, input string) Layout {
 
 func isHTTP(s string) bool {
 	return strings.HasPrefix(s, "http://") || strings.HasPrefix(s, "https://")
+}
+
+// Streamable reports whether a channel address from a playlist is a network stream. The playlist
+// comes from the provider (and over plain http, from anyone in between): an address that is a
+// file on this PC, a Windows share or one of ffmpeg's special inputs is not used.
+func Streamable(u string) bool {
+	l := strings.ToLower(strings.TrimSpace(u))
+	for _, p := range []string{"http://", "https://", "udp://", "rtp://", "rtsp://", "rtmp://", "rtmps://", "srt://"} {
+		if strings.HasPrefix(l, p) {
+			return true
+		}
+	}
+	return false
 }
 
 // Args builds the ffmpeg command line for one channel. H.264 that is not interlaced is passed
@@ -149,6 +171,9 @@ func (m *Streams) Open(id int64, input, viewer string) (string, error) {
 	if bin == "" {
 		return "", errors.New("the sound and video converter is not installed yet")
 	}
+	if !Streamable(input) {
+		return "", errors.New("this channel's address is not a network stream")
+	}
 	m.mu.Lock()
 	if s, ok := m.subs[id]; ok {
 		s.clients[viewer] = time.Now()
@@ -164,6 +189,26 @@ func (m *Streams) Open(id int64, input, viewer string) (string, error) {
 	if s, ok := m.subs[id]; ok { // someone else started it meanwhile
 		s.clients[viewer] = time.Now()
 		return s.dir, nil
+	}
+	// A device watches one channel at a time: the channels it was watching before stop now if
+	// nobody else is watching them, rather than 45 seconds later. So switching channels quickly,
+	// or a script asking for every channel, never piles up converters.
+	for oid, o := range m.subs {
+		if _, ok := o.clients[viewer]; ok {
+			delete(o.clients, viewer)
+			if len(o.clients) == 0 {
+				o.cancel()
+				delete(m.subs, oid)
+				go func(o *session) { <-o.done; os.RemoveAll(o.dir) }(o)
+			}
+		}
+	}
+	max := m.Max
+	if max <= 0 {
+		max = MaxStreams
+	}
+	if len(m.subs) >= max {
+		return "", ErrBusy
 	}
 	dir := filepath.Join(m.Dir, fmt.Sprint(id))
 	os.RemoveAll(dir)

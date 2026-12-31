@@ -109,6 +109,10 @@ func (s *Scanner) walk(ctx context.Context, libID int64, kind, root string, seen
 		if (kind == "music" && !AudioExt[ext]) || (kind != "music" && !VideoExt[ext]) {
 			return nil
 		}
+		if d.Type()&fs.ModeSymlink != 0 && !RealMedia(p) {
+			log.Printf("scan: %s is a link to something that is not a video or audio file; skipped", p)
+			return nil
+		}
 		seen[p] = true
 		fi, e := d.Info()
 		if e != nil {

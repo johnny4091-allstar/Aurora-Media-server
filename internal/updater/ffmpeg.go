@@ -47,7 +47,7 @@ func (u *Updater) FetchFFmpeg(ctx context.Context, dir string) (err error) {
 			setFF("installed")
 		}
 	}()
-	req, _ := http.NewRequestWithContext(ctx, "GET", fmt.Sprintf("%s/repos/%s/releases/latest", u.APIBase, u.Repo), nil)
+	req, _ := http.NewRequestWithContext(ctx, "GET", fmt.Sprintf("%s/repos/%s/releases/latest", u.APIBase, u.repo()), nil)
 	req.Header.Set("Accept", "application/vnd.github+json")
 	req.Header.Set("User-Agent", "aurora-media-server")
 	resp, err := u.Client.Do(req)

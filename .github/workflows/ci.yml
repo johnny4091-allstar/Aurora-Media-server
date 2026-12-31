@@ -287,9 +287,10 @@ jobs:
           systemctl is-active aurora
           test "$(stat -c %U /opt/aurora/aurora)" = aurora   # so it can install its own updates
           curl -sf http://127.0.0.1:2026/api/status | tee status.json; echo
-          grep -q '"os":"linux"' status.json
           grep -q '"ffmpeg":true' status.json
+          ! grep -q '"castTargets"' status.json   # the home network's addresses only for those signed in
           curl -sf -c ck -H 'Content-Type: application/json' -d '{"name":"admin","password":"secret123"}' http://127.0.0.1:2026/api/setup
+          curl -sf -b ck http://127.0.0.1:2026/api/status | grep -q '"os":"linux"'
       - name: Run it again, as an update, and keep everything
         run: |
           sudo env AURORA_DOWNLOAD="$DL" sh installer/install.sh | tee again.txt

@@ -47,7 +47,7 @@ One design that fits the screen it is on. On a TV it is made for the remote: big
   <img alt="Aurora on a TV, a phone and in a web browser" src="docs/readme/devices.png" width="900">
 </p>
 
-The Android and Android TV app plays video with the device's own decoders, and works with older TVs and boxes too, from Android 5.1 on.
+The Android and Android TV app carries its own copy of the screens, so its menus change when the app updates, whatever version the server runs. It plays video with the device's own decoders, and works with older TVs and boxes too, from Android 5.1 on.
 
 ## Plays everything
 

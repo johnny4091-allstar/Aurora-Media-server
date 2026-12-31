@@ -1526,3 +1526,110 @@ func TestAppScreensCopy(t *testing.T) {
 		}
 	}
 }
+
+// More free TV: on, with every app, until the administrator chooses otherwise; everyone signed in
+// reads it, only an administrator changes it.
+func TestFreeTV(t *testing.T) {
+	e := setup(t)
+	if c := e.do("GET", "/api/freetv", nil, nil); c != 401 {
+		t.Fatalf("signed out: %d", c)
+	}
+	e.do("POST", "/api/setup", map[string]string{"name": "admin", "password": "secret123"}, nil)
+	var f struct {
+		On   bool
+		Hide []string
+	}
+	if c := e.do("GET", "/api/freetv", nil, &f); c != 200 || !f.On || len(f.Hide) != 0 {
+		t.Fatalf("default: %d %+v", c, f)
+	}
+	if c := e.do("PUT", "/api/freetv", map[string]any{"on": false, "hide": []string{"nasa", "redbull"}}, &f); c != 200 || f.On || len(f.Hide) != 2 {
+		t.Fatalf("save: %d %+v", c, f)
+	}
+	if c := e.do("PUT", "/api/freetv", map[string]any{"on": true, "hide": []string{"<script>"}}, nil); c != 400 {
+		t.Fatalf("a bad app id was accepted: %d", c)
+	}
+	e.do("GET", "/api/freetv", nil, &f)
+	if f.On || len(f.Hide) != 2 || f.Hide[0] != "nasa" {
+		t.Fatalf("kept: %+v", f)
+	}
+	e.do("POST", "/api/users", map[string]any{"name": "kid", "password": "kidpass1"}, nil)
+	e.do("POST", "/api/logout", nil, nil)
+	e.do("POST", "/api/login", map[string]string{"name": "kid", "password": "kidpass1"}, nil)
+	if c := e.do("GET", "/api/freetv", nil, &f); c != 200 || f.On {
+		t.Fatalf("a viewer reads it: %d %+v", c, f)
+	}
+	if c := e.do("PUT", "/api/freetv", map[string]any{"on": true}, nil); c != 403 {
+		t.Fatalf("a viewer changed it: %d", c)
+	}
+}
+
+// Other websites cannot use Aurora through someone's browser, set it up through a name of their
+// own pointed at it, or read files through links planted in a media folder.
+func TestWebsiteGuards(t *testing.T) {
+	e := setup(t)
+	send := func(method, path, body string, h map[string]string) int {
+		req, _ := http.NewRequest(method, e.ts.URL+path, strings.NewReader(body))
+		for k, v := range h {
+			if k == "Host" {
+				req.Host = v
+			} else {
+				req.Header.Set(k, v)
+			}
+		}
+		resp, err := e.c.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		resp.Body.Close()
+		return resp.StatusCode
+	}
+	setupBody := `{"name":"admin","password":"secret123"}`
+	if c := send("POST", "/api/setup", setupBody, map[string]string{"Host": "rebind.attacker.example"}); c != 403 {
+		t.Fatalf("setup through another name: %d", c)
+	}
+	if c := send("POST", "/api/setup", setupBody, map[string]string{"Origin": "https://evil.example", "Content-Type": "text/plain"}); c != 403 {
+		t.Fatalf("setup from another website: %d", c)
+	}
+	var st map[string]any
+	e.do("GET", "/api/status", nil, &st)
+	if _, ok := st["castTargets"]; ok {
+		t.Fatalf("the public status shows the home network's addresses: %v", st)
+	}
+	if c := send("POST", "/api/setup", setupBody, map[string]string{"Sec-Fetch-Site": "same-origin"}); c != 200 {
+		t.Fatalf("setup from Aurora's own page: %d", c)
+	}
+	e.do("GET", "/api/status", nil, &st)
+	if _, ok := st["castTargets"]; !ok {
+		t.Fatalf("signed in, the status has no addresses: %v", st)
+	}
+	if c := send("POST", "/api/users", `{"name":"x","password":"secret123"}`, map[string]string{"Sec-Fetch-Site": "cross-site"}); c != 403 {
+		t.Fatalf("a cross-site change was accepted: %d", c)
+	}
+	if c := send("POST", "/api/users", `{"name":"x","password":"`+strings.Repeat("p", 80)+`"}`, nil); c != 400 {
+		t.Fatalf("a password longer than bcrypt can take: %d", c)
+	}
+
+	// a link named like a film that leads to the settings file is not listed
+	real := filepath.Join(t.TempDir(), "Elsewhere (2003).mkv")
+	os.WriteFile(real, []byte("x"), 0o644)
+	os.WriteFile(filepath.Join(e.lib, "Plain (2001).mkv"), []byte("x"), 0o644)
+	secret := filepath.Join(t.TempDir(), "config.json")
+	os.WriteFile(secret, []byte(`{"secret":true}`), 0o644)
+	if err := os.Symlink(secret, filepath.Join(e.lib, "Sneaky (2002).mkv")); err != nil {
+		t.Skip("no symbolic links here:", err)
+	}
+	os.Symlink(real, filepath.Join(e.lib, "Linked (2003).mkv")) // a film on another drive still works
+	e.do("POST", "/api/libraries", map[string]string{"name": "M", "kind": "movie", "path": e.lib}, nil)
+	items := waitItems(e, 2)
+	time.Sleep(500 * time.Millisecond)
+	var list []struct{ Title string }
+	e.do("GET", "/api/media?kind=movie&limit=50", nil, &list)
+	for _, m := range list {
+		if strings.Contains(m.Title, "Sneaky") {
+			t.Fatalf("a link to a non-media file was listed: %+v", list)
+		}
+	}
+	if len(list) != 2 || len(items) < 2 {
+		t.Fatalf("want the plain and the linked film: %+v", list)
+	}
+}

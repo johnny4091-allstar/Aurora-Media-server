@@ -24,6 +24,8 @@ import javax.net.ssl.X509TrustManager;
  */
 final class Pins {
     private static boolean installed;
+    /** The certificate the handshake on this thread accepted only as a trusted Aurora one (else null). */
+    private static final ThreadLocal<String> pinned = new ThreadLocal<>();
 
     private Pins() {
     }
@@ -74,10 +76,13 @@ final class Pins {
 
                 @Override
                 public void checkServerTrusted(X509Certificate[] chain, String authType) throws CertificateException {
+                    pinned.set(null);
                     try {
                         system.checkServerTrusted(chain, authType);
                     } catch (CertificateException e) {
-                        if (chain == null || chain.length == 0 || !trustedAnywhere(prefs.getAll(), fingerprint(chain[0].getEncoded()))) throw e;
+                        String print = chain == null || chain.length == 0 ? "" : fingerprint(chain[0].getEncoded());
+                        if (!trustedAnywhere(prefs.getAll(), print)) throw e;
+                        pinned.set(print); // accepted only as a trusted Aurora certificate: the host is checked next
                     }
                 }
 
@@ -91,9 +96,17 @@ final class Pins {
             final HostnameVerifier normal = HttpsURLConnection.getDefaultHostnameVerifier();
             HttpsURLConnection.setDefaultSSLSocketFactory(sc.getSocketFactory());
             HttpsURLConnection.setDefaultHostnameVerifier((host, session) -> {
-                if (normal.verify(host, session)) return true;
+                // A certificate the system does not trust, accepted above only because the person
+                // trusted it for their server: only for that server's address. Otherwise one
+                // trusted for any server would also pass for any name it carries (GitHub's, say,
+                // where updates come from).
+                String print = pinned.get();
+                pinned.set(null);
                 try {
-                    return trustedFor(prefs.getAll(), host, fingerprint(session.getPeerCertificates()[0].getEncoded()));
+                    String got = fingerprint(session.getPeerCertificates()[0].getEncoded());
+                    if (print != null && print.equals(got)) return trustedFor(prefs.getAll(), host, got);
+                    if (normal.verify(host, session)) return true;
+                    return trustedFor(prefs.getAll(), host, got);
                 } catch (Exception e) {
                     return false;
                 }

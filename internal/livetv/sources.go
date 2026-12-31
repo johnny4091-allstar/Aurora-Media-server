@@ -54,7 +54,9 @@ type Program struct {
 	Title, Desc string
 }
 
-var client = &http.Client{Timeout: 3 * time.Minute}
+// client fetches playlists and guides. The callers' contexts end slow ones; a guide of a few
+// hundred megabytes over a slow line needs a while.
+var client = &http.Client{Timeout: 10 * time.Minute}
 
 func get(ctx context.Context, u string) (io.ReadCloser, error) {
 	req, err := http.NewRequestWithContext(ctx, "GET", u, nil)
@@ -141,7 +143,9 @@ func ParseM3U(r io.Reader) ([]Channel, string, error) {
 		case strings.HasPrefix(line, "#EXTM3U"):
 			for _, m := range attrRe.FindAllStringSubmatch(line, -1) {
 				if m[1] == "url-tvg" || m[1] == "x-tvg-url" {
-					epg = strings.TrimSpace(strings.Split(m[2], ",")[0])
+					if u := strings.TrimSpace(strings.Split(m[2], ",")[0]); isHTTP(u) { // never a file on this PC
+						epg = u
+					}
 				}
 			}
 		case strings.HasPrefix(line, "#EXTINF"):
@@ -180,7 +184,7 @@ func ParseM3U(r io.Reader) ([]Channel, string, error) {
 			if cur != nil {
 				c, cur = *cur, nil
 			}
-			if vodRe.MatchString(line) {
+			if vodRe.MatchString(line) || !Streamable(line) {
 				continue
 			}
 			c.URL = line
@@ -432,6 +436,27 @@ func xmltvTime(s string) int64 {
 type Guide struct {
 	Programs []Program
 	Names    map[string]string // lower-case channel display name -> XMLTV channel id
+	Partial  bool              // the file was cut short: only part of the guide was read
+}
+
+// tagGaps fails a guide with a run of text this long without a tag: no real guide has one, and
+// the XML reader would hold all of it in memory.
+type tagGaps struct {
+	r   io.Reader
+	run int
+}
+
+func (t *tagGaps) Read(p []byte) (int, error) {
+	n, err := t.r.Read(p)
+	if i := bytes.LastIndexByte(p[:n], '<'); i >= 0 {
+		t.run = n - i - 1
+	} else {
+		t.run += n
+	}
+	if t.run > 4<<20 {
+		return n, errors.New("the guide has a piece of text far too long")
+	}
+	return n, err
 }
 
 // FetchGuide downloads an XMLTV guide (plain or gzipped) and keeps programmes that overlap [from, to).
@@ -455,7 +480,7 @@ func ParseGuide(r io.Reader, from, to time.Time) (*Guide, error) {
 		br = bufio.NewReaderSize(zr, 64<<10)
 	}
 	g := &Guide{Names: map[string]string{}}
-	dec := xml.NewDecoder(io.LimitReader(br, 2<<30))
+	dec := xml.NewDecoder(&tagGaps{r: io.LimitReader(br, 1<<30)})
 	dec.Strict = false
 	dec.CharsetReader = func(_ string, in io.Reader) (io.Reader, error) { return in, nil }
 	lo, hi := from.Unix(), to.Unix()
@@ -467,7 +492,8 @@ func ParseGuide(r io.Reader, from, to time.Time) (*Guide, error) {
 		}
 		if err != nil {
 			if sawRoot {
-				break // keep what was read from a file that is cut short
+				g.Partial = true // keep what was read from a file that is cut short
+				break
 			}
 			return nil, errors.New("that address did not return a TV guide")
 		}
@@ -485,7 +511,7 @@ func ParseGuide(r io.Reader, from, to time.Time) (*Guide, error) {
 			}
 			if dec.DecodeElement(&c, &se) == nil && c.ID != "" {
 				for _, n := range c.Names {
-					if n = strings.ToLower(strings.TrimSpace(n)); n != "" {
+					if n = strings.ToLower(strings.TrimSpace(n)); n != "" && len(n) < 200 && len(g.Names) < 200000 {
 						if _, dup := g.Names[n]; !dup {
 							g.Names[n] = c.ID
 						}
@@ -502,6 +528,9 @@ func ParseGuide(r io.Reader, from, to time.Time) (*Guide, error) {
 			}
 			if dec.DecodeElement(&p, &se) != nil {
 				continue
+			}
+			if t := []rune(p.Title); len(t) > 300 {
+				p.Title = string(t[:300])
 			}
 			st, en := xmltvTime(p.Start), xmltvTime(p.Stop)
 			if st == 0 || en <= lo || st >= hi || p.Channel == "" {

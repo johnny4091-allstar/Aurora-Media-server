@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/johnny4091-allstar/aurora-media-server/internal/webguard"
 	"io"
 	"net/http"
 	"net/http/cookiejar"
@@ -28,7 +29,7 @@ type auroraClient struct {
 	http     *http.Client
 }
 
-var auroraHTTP = &http.Client{Timeout: 30 * time.Second}
+var auroraHTTP = &http.Client{Timeout: 30 * time.Second, CheckRedirect: webguard.SameHostRedirects} // its key never goes to another server
 
 func (s *Server) aurora() *auroraClient {
 	u, k, _ := s.Cfg.aurora()
@@ -95,9 +96,9 @@ type auroraUser struct {
 }
 
 // verify checks a name and password with Aurora.
-func (a *auroraClient) verify(ctx context.Context, name, pw string) (auroraUser, error) {
+func (a *auroraClient) verify(ctx context.Context, name, pw, ip string) (auroraUser, error) {
 	var u auroraUser
-	err := a.do(ctx, "POST", "/api/auth/verify", map[string]string{"name": name, "password": pw}, &u)
+	err := a.do(ctx, "POST", "/api/auth/verify", map[string]string{"name": name, "password": pw, "ip": ip}, &u)
 	return u, err
 }
 

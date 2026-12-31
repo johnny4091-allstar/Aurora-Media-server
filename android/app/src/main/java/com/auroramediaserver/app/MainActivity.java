@@ -179,10 +179,22 @@ public class MainActivity extends Activity {
         }
         // "Play this item" from a launcher shortcut or another app: am start ... --el play <id>
         final long play = intent == null ? 0 : intent.getLongExtra("play", 0);
-        if (play > 0 && state == CONNECTED) web.evaluateJavascript("play(" + play + ")", null);
         // "Watch this channel": am start ... --el live <channel id>
         final long live = intent == null ? 0 : intent.getLongExtra("live", 0);
-        if (live > 0 && state == CONNECTED) web.evaluateJavascript("playLive(" + live + ")", null);
+        if (play > 0 || live > 0) { // when the app has only just started, as soon as it is connected
+            pendingPlay = play;
+            pendingLive = live;
+            runPending();
+        }
+    }
+
+    private long pendingPlay, pendingLive;
+
+    private void runPending() {
+        if (state != CONNECTED || web == null) return;
+        if (pendingPlay > 0) web.evaluateJavascript("play(" + pendingPlay + ")", null);
+        if (pendingLive > 0) web.evaluateJavascript("playLive(" + pendingLive + ")", null);
+        pendingPlay = pendingLive = 0;
     }
 
     /**
@@ -480,17 +492,30 @@ public class MainActivity extends Activity {
             @Override
             public void onPageStarted(WebView view, String url, Bitmap favicon) {
                 pageFailed = false;
+                pageUrl = url == null ? "" : url;
             }
 
             @Override
             public void onPageFinished(WebView view, String url) {
+                pageUrl = url == null ? "" : url;
                 quietServerIntro();
-                if (state == CONNECTING && !pageFailed) signIn();
+                // signs in only on the server's own page: never on a page somewhere else
+                if (state == CONNECTING && !pageFailed && onServer()) signIn();
+                else if (state == CONNECTED && !pageFailed && onServer()) runPending();
             }
 
             @Override
             public void onReceivedError(WebView view, WebResourceRequest req, WebResourceError err) {
                 if (!req.isForMainFrame()) return;
+                pageFailed = true;
+                if (state == CONNECTING || state == CONNECTED) notReached("Can't reach " + base + ".");
+            }
+
+            /** Android 5.1 calls only this one (the other comes with Android 6). */
+            @Override
+            @SuppressWarnings("deprecation")
+            public void onReceivedError(WebView view, int code, String description, String failingUrl) {
+                if (Build.VERSION.SDK_INT >= 23) return; // the other one has told already
                 pageFailed = true;
                 if (state == CONNECTING || state == CONNECTED) notReached("Can't reach " + base + ".");
             }
@@ -510,18 +535,14 @@ public class MainActivity extends Activity {
 
             @Override
             public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest req) {
-                Uri u = req.getUrl();
-                if (req.isForMainFrame() && !sameSite(u)) { // links to other sites open in the browser
-                    try {
-                        startActivity(new Intent(Intent.ACTION_VIEW, u));
-                    } catch (ActivityNotFoundException e) { // many TVs have no web browser
-                        new AlertDialog.Builder(MainActivity.this).setTitle("Open this on a phone or computer")
-                                .setMessage(u.toString()).setPositiveButton("OK", null).show();
-                    } catch (Exception ignored) {
-                    }
-                    return true;
-                }
-                return false;
+                return req.isForMainFrame() && elsewhere(req.getUrl());
+            }
+
+            /** Android 5.1 and 6 call only this one: links to other sites must leave the app there too. */
+            @Override
+            @SuppressWarnings("deprecation")
+            public boolean shouldOverrideUrlLoading(WebView view, String url) {
+                return Build.VERSION.SDK_INT < 24 && elsewhere(Uri.parse(url));
             }
         });
 
@@ -547,6 +568,31 @@ public class MainActivity extends Activity {
     }
 
     private boolean pageFailed;
+    private volatile String pageUrl = ""; // the page now showing, as the web view last said
+
+    /** Whether the page showing is the server's own: the bridge's actions are for its page only. */
+    private boolean onServer() {
+        return !base.isEmpty() && !pageUrl.isEmpty() && sameSite(Uri.parse(pageUrl));
+    }
+
+    /**
+     * A link to another site opens in the browser, never inside the app (where the page would
+     * reach the app's bridge). Only web addresses are handed on: no intent: or other schemes.
+     * Returns whether the web view must not load it itself.
+     */
+    private boolean elsewhere(Uri u) {
+        if (sameSite(u)) return false;
+        String scheme = u.getScheme() == null ? "" : u.getScheme().toLowerCase(java.util.Locale.ROOT);
+        if (!scheme.equals("http") && !scheme.equals("https")) return true; // not followed at all
+        try {
+            startActivity(new Intent(Intent.ACTION_VIEW, u));
+        } catch (ActivityNotFoundException e) { // many TVs have no web browser
+            new AlertDialog.Builder(MainActivity.this).setTitle("Open this on a phone or computer")
+                    .setMessage(u.toString()).setPositiveButton("OK", null).show();
+        } catch (Exception ignored) {
+        }
+        return true;
+    }
 
     /**
      * The app's own screens: Aurora's page, its scripts, styles, fonts and icons come from the
@@ -575,6 +621,7 @@ public class MainActivity extends Activity {
         HttpURLConnection c = null;
         try {
             c = (HttpURLConnection) new URL(u.toString()).openConnection();
+            c.setInstanceFollowRedirects(false); // another site's page must never be shown as the server's
             c.setConnectTimeout(6000);
             c.setReadTimeout(10000);
             c.setRequestProperty("User-Agent", userAgent);
@@ -628,6 +675,7 @@ public class MainActivity extends Activity {
         /** The web interface hands videos to the built-in player, which plays far more formats. */
         @JavascriptInterface
         public void play(final String id, final double start) {
+            if (!onServer()) return;
             runOnUiThread(() -> {
                 try {
                     startActivity(new Intent(MainActivity.this, PlayerActivity.class)
@@ -640,6 +688,7 @@ public class MainActivity extends Activity {
         /** Live TV channels play in the built-in player too. query is the channel filter in use, for channel up/down. */
         @JavascriptInterface
         public void live(final String id, final String query) {
+            if (!onServer()) return;
             runOnUiThread(() -> {
                 try {
                     startActivity(new Intent(MainActivity.this, LiveActivity.class)
@@ -649,15 +698,36 @@ public class MainActivity extends Activity {
             });
         }
 
+        /** More free TV: which of the free apps are on this device, and which store it has. */
+        @JavascriptInterface
+        public String freeApps() {
+            return FreeTv.state(MainActivity.this);
+        }
+
+        /** Opens a free app: "ok", or "missing" when it is not installed. */
+        @JavascriptInterface
+        public String openFreeApp(final String id) {
+            if (!onServer()) return "missing";
+            return FreeTv.open(MainActivity.this, id);
+        }
+
+        /** Opens a free app's page in the store, to install it: "ok", or "nostore". */
+        @JavascriptInterface
+        public String getFreeApp(final String id) {
+            if (!onServer()) return "nostore";
+            return FreeTv.get(MainActivity.this, id);
+        }
+
         /** My preferences, Playback, changed inside the app: the app's own start screen follows it. */
         @JavascriptInterface
         public void setIntro(final String mode, final boolean sound) {
-            if ("always".equals(mode) || "update".equals(mode) || "off".equals(mode))
+            if (onServer() && "always".equals(mode) || "update".equals(mode) || "off".equals(mode))
                 prefs.edit().putString("intro", mode).putBoolean("introSound", sound).apply();
         }
 
         @JavascriptInterface
         public void result(final String r) {
+            if (r == null || !onServer()) return;
             runOnUiThread(() -> {
                 if (state != CONNECTING) return;
                 switch (r) {
@@ -667,6 +737,7 @@ public class MainActivity extends Activity {
                         break;
                     case "open":
                         showLibrary();
+                        runPending();
                         break;
                     case "needlogin":
                         showForm(prefs.getString("base", "").isEmpty() ? "Enter your Aurora username and password." : "Please sign in again.");
@@ -695,6 +766,13 @@ public class MainActivity extends Activity {
     private void checkCertificate(final SslErrorHandler handler, SslError error) {
         final String print = fingerprint(error.getCertificate());
         Uri u = Uri.parse(error.getUrl());
+        // Only the person's own server may be trusted this way. A poster or a trailer from
+        // another site with a bad certificate (a TV with a wrong clock, a network that inspects
+        // traffic) is simply not shown: no question, and nobody is signed out.
+        if (base.isEmpty() || !sameSite(u)) {
+            handler.cancel();
+            return;
+        }
         final String key = "cert:" + u.getHost() + ":" + u.getPort();
         String known = prefs.getString(key, "");
         if (print.isEmpty()) {

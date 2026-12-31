@@ -142,7 +142,9 @@ func (s *Server) delLibraryPath(w http.ResponseWriter, r *http.Request) {
 		fail(w, 400, "a library needs at least one folder; remove the library instead")
 		return
 	}
-	res, _ := s.DB.Exec(`DELETE FROM library_paths WHERE library_id=? AND path=?`, id, p)
+	// The count is checked again in the same statement: two removals at once must not leave
+	// the library with no folder.
+	res, _ := s.DB.Exec(`DELETE FROM library_paths WHERE library_id=? AND path=? AND (SELECT COUNT(*) FROM library_paths WHERE library_id=?)>1`, id, p, id)
 	if res == nil {
 		fail(w, 500, "could not remove the folder")
 		return

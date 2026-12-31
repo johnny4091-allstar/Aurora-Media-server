@@ -163,8 +163,8 @@ func (s *Server) resetPassword(w http.ResponseWriter, r *http.Request) {
 	var b struct {
 		Password string `json:"password"`
 	}
-	if !readJSON(r, &b) || len(b.Password) < 6 {
-		fail(w, 400, "the password must be at least 6 characters")
+	if !readJSON(r, &b) || len(b.Password) < 6 || len(b.Password) > 72 {
+		fail(w, 400, "the password must be 6 to 72 characters")
 		return
 	}
 	h, err := bcrypt.GenerateFromPassword([]byte(b.Password), bcrypt.DefaultCost)
@@ -183,6 +183,8 @@ func (s *Server) resetPassword(w http.ResponseWriter, r *http.Request) {
 	}
 	if pathID(r) != userFrom(r).ID {
 		s.DB.Exec(`DELETE FROM sessions WHERE user_id=?`, pathID(r)) // their devices must sign in again
+	} else if c, err := r.Cookie("aurora_session"); err == nil { // their own: every other device signs in again
+		s.DB.Exec(`DELETE FROM sessions WHERE user_id=? AND token<>?`, pathID(r), c.Value)
 	}
 	writeJSON(w, 200, map[string]bool{"ok": true})
 }
@@ -664,6 +666,13 @@ func checkBackup(path string) error {
 		return errors.New("this is not a backup file")
 	}
 	defer z.Close()
+	seen := map[string]bool{}
+	for _, f := range z.File {
+		if seen[f.Name] && (f.Name == "aurora.db" || f.Name == "config.json") {
+			return errors.New("this backup holds " + f.Name + " twice, which Aurora never does")
+		}
+		seen[f.Name] = true
+	}
 	for _, f := range z.File {
 		if f.Name != "aurora.db" {
 			continue
@@ -703,7 +712,11 @@ func (s *Server) uploadBackup(w http.ResponseWriter, r *http.Request) {
 		fail(w, 400, err.Error())
 		return
 	}
-	os.Rename(part, filepath.Join(dir, name))
+	if err := os.Rename(part, filepath.Join(dir, name)); err != nil {
+		os.Remove(part)
+		fail(w, 500, err.Error())
+		return
+	}
 	writeJSON(w, 201, map[string]string{"name": name})
 }
 

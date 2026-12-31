@@ -43,6 +43,10 @@ func (s *Server) applyMatch(w http.ResponseWriter, r *http.Request) {
 		fail(w, 400, "bad request")
 		return
 	}
+	if !pictureURL(b.Poster) || !pictureURL(b.Backdrop) {
+		fail(w, 400, "a picture must be a web address (https://…)")
+		return
+	}
 	id := pathID(r)
 	var kind, show string
 	if s.DB.QueryRow(`SELECT kind,COALESCE(show,'') FROM media WHERE id=?`, id).Scan(&kind, &show) != nil {
@@ -117,4 +121,16 @@ func (s *Server) testEncoder(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, 200, map[string]any{"ok": true})
+}
+
+// pictureURL accepts a poster or backdrop address: empty, a web address, or one of Aurora's own
+// (/api/…). Nothing that could break out of the page's markup or styles where it is shown.
+func pictureURL(u string) bool {
+	if u == "" {
+		return true
+	}
+	if strings.ContainsAny(u, "\"'\\()<> \t\r\n") || len(u) > 2000 {
+		return false
+	}
+	return strings.HasPrefix(u, "https://") || strings.HasPrefix(u, "http://") || strings.HasPrefix(u, "/api/")
 }
